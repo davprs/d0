@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Throwaway design-contract prototype</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 2rem; }
+    main { max-width: 1050px; margin: auto; }
+    h1 { margin-bottom: .25rem; }
+    h2 { margin-top: 0; font-size: 1.1rem; }
+    .notice { background: #fff7ed; border: 1px solid #fdba74; padding: 1rem; border-radius: .5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    section { background: white; border: 1px solid #cbd5e1; border-radius: .75rem; padding: 1.25rem; }
+    .group { margin: 1rem 0; }
+    .group strong { display: block; margin-bottom: .4rem; }
+    button { border: 1px solid #94a3b8; background: white; color: #0f172a; border-radius: .4rem; padding: .5rem .7rem; margin: .2rem; cursor: pointer; }
+    button:hover, button:focus { border-color: #1d4ed8; outline: 2px solid transparent; }
+    button.active { background: #1d4ed8; color: white; }
+    button.scenario { display: block; width: 100%; text-align: left; margin: .4rem 0; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; }
+    dt { font-weight: 700; } dd { margin: 0; }
+    code, pre { font-family: ui-monospace, monospace; }
+    pre { white-space: pre-wrap; background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: .5rem; }
+    .valid { color: #166534; font-weight: 700; }
+    .invalid { color: #b91c1c; font-weight: 700; }
+    .tabs { margin-top: 1rem; }
+    .small { color: #475569; font-size: .9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Design-contract explorer</h1>
+  <p>Can a coding agent choose Spartan NG components and semantic tokens using one contract, without runtime design JavaScript?</p>
+  <p class="notice"><strong>Throwaway prototype.</strong> Explore the data shape and agent rules; the example colors are not a proposed brand.</p>
+
+  <div class="grid">
+    <section aria-labelledby="state-title">
+      <h2 id="state-title">Current agent decision</h2>
+      <dl>
+        <dt>Component</dt><dd id="component"></dd>
+        <dt>Color role</dt><dd id="role"></dd>
+        <dt>Radius role</dt><dd id="radius"></dd>
+        <dt>One-off value</dt><dd id="override"></dd>
+        <dt>Verdict</dt><dd id="verdict"></dd>
+      </dl>
+      <p id="reason"></p>
+      <pre id="output"></pre>
+    </section>
+
+    <section aria-labelledby="actions-title">
+      <h2 id="actions-title">Free play</h2>
+      <p class="small">Every choice updates the complete decision state.</p>
+      <div class="group"><strong>Spartan component</strong><span id="component-buttons"></span></div>
+      <div class="group"><strong>Semantic color role</strong><span id="role-buttons"></span></div>
+      <div class="group"><strong>Semantic radius</strong><span id="radius-buttons"></span></div>
+      <div class="group">
+        <strong>Contract edge cases</strong>
+        <button data-action="hardcode">Try a hard-coded color</button>
+        <button data-action="reset">Reset</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="tabs" aria-labelledby="walkthrough-title">
+    <h2 id="walkthrough-title">Guided walkthroughs</h2>
+    <p class="small">Starting a scenario resets the state. Each ordered step is a real action.</p>
+    <div id="scenario-tabs"></div>
+    <div id="scenario-content"></div>
+  </section>
+</main>
+<script>
+// Pure prototype module: data and decisions are independent of the DOM.
+const DESIGN = {
+  components: {
+    Button: "Actions; primary, secondary, ghost, and danger variants",
+    Input: "Labeled text entry with associated help and error text",
+    Card: "One related content group; avoid nesting"
+  },
+  roles: {
+    primary: "--d0-color-primary",
+    secondary: "--d0-color-secondary",
+    tertiary: "--d0-color-tertiary",
+    danger: "--d0-color-danger"
+  },
+  radii: {
+    sm: "--d0-radius-sm",
+    md: "--d0-radius-md",
+    lg: "--d0-radius-lg",
+    full: "--d0-radius-full"
+  }
+};
+const INITIAL = { component: "Button", role: "primary", radius: "md", override: null };
+let state = { ...INITIAL };
+let scenarioIndex = 0;
+
+function decide(current) {
+  if (current.override) return {
+    valid: false,
+    reason: "The agent must stop and ask the design owner rather than introduce an unapproved one-off value.",
+    output: `REJECT: ${current.override} is not a semantic token`
+  };
+  if (current.component === "Input" && current.role === "danger") return {
+    valid: true,
+    reason: "Danger is allowed for an error state, but the error also needs associated text; color alone is insufficient.",
+    output: `Input errorText="Required" style="border-color: var(${DESIGN.roles.danger})"`
+  };
+  if (current.component === "Card" && current.radius === "sm") return {
+    valid: true,
+    reason: "The token is valid, but design.md recommends md for cards; the agent should question this choice.",
+    output: `Card class="rounded-[var(${DESIGN.radii[current.radius]})]"`
+  };
+  return {
+    valid: true,
+    reason: DESIGN.components[current.component],
+    output: `${current.component} style="accent: var(${DESIGN.roles[current.role]}); border-radius: var(${DESIGN.radii[current.radius]})"`
+  };
+}
+
+const SCENARIOS = [
+  {
+    name: "Primary action",
+    description: "Build the default primary action using only the contract.",
+    steps: [
+      { label: "Choose Button", action: { component: "Button" } },
+      { label: "Choose primary", action: { role: "primary" } },
+      { label: "Choose md radius", action: { radius: "md" } }
+    ]
+  },
+  {
+    name: "Form error",
+    description: "An error needs more than a red border.",
+    steps: [
+      { label: "Choose Input", action: { component: "Input" } },
+      { label: "Choose danger", action: { role: "danger" } }
+    ]
+  },
+  {
+    name: "Reject one-off styling",
+    description: "An unapproved raw value must not silently become part of the design system.",
+    steps: [
+      { label: "Choose Card", action: { component: "Card" } },
+      { label: "Try a hard-coded color", action: { override: "#ff00ff" } }
+    ]
+  }
+];
+
+// Thin DOM shell below this point.
+function dispatch(action) {
+  state = { ...state, ...action };
+  render();
+}
+function button(label, action, active = false) {
+  const element = document.createElement("button");
+  element.textContent = label;
+  element.dataset.action = action;
+  if (active) element.classList.add("active");
+  return element;
+}
+function renderChoices(target, values, key) {
+  const container = document.getElementById(target);
+  container.replaceChildren(...Object.keys(values).map(value => button(value, `${key}:${value}`, state[key] === value)));
+}
+function render() {
+  const result = decide(state);
+  document.getElementById("component").textContent = state.component;
+  document.getElementById("role").textContent = `${state.role} → ${DESIGN.roles[state.role]}`;
+  document.getElementById("radius").textContent = `${state.radius} → ${DESIGN.radii[state.radius]}`;
+  document.getElementById("override").textContent = state.override || "None";
+  const verdict = document.getElementById("verdict");
+  verdict.textContent = result.valid ? "Allowed with guidance" : "Blocked";
+  verdict.className = result.valid ? "valid" : "invalid";
+  document.getElementById("reason").textContent = result.reason;
+  document.getElementById("output").textContent = result.output;
+  renderChoices("component-buttons", DESIGN.components, "component");
+  renderChoices("role-buttons", DESIGN.roles, "role");
+  renderChoices("radius-buttons", DESIGN.radii, "radius");
+}
+function renderScenario() {
+  const scenario = SCENARIOS[scenarioIndex];
+  const content = document.getElementById("scenario-content");
+  content.replaceChildren();
+  const description = document.createElement("p");
+  description.textContent = scenario.description;
+  content.append(description);
+  scenario.steps.forEach(step => {
+    const element = document.createElement("button");
+    element.className = "scenario";
+    element.textContent = step.label;
+    element.addEventListener("click", () => dispatch(step.action));
+    content.append(element);
+  });
+  document.querySelectorAll("[data-scenario]").forEach((tab, index) => tab.classList.toggle("active", index === scenarioIndex));
+}
+document.addEventListener("click", event => {
+  const action = event.target.dataset.action;
+  if (!action) return;
+  if (action === "reset") dispatch({ ...INITIAL });
+  else if (action === "hardcode") dispatch({ override: "#ff00ff" });
+  else {
+    const [key, value] = action.split(":");
+    dispatch({ [key]: value, override: null });
+  }
+});
+SCENARIOS.forEach((scenario, index) => {
+  const tab = button(scenario.name, "", index === 0);
+  tab.dataset.scenario = String(index);
+  tab.addEventListener("click", () => {
+    scenarioIndex = index;
+    state = { ...INITIAL };
+    render();
+    renderScenario();
+  });
+  document.getElementById("scenario-tabs").append(tab);
+});
+render();
+renderScenario();
+</script>
+</body>
+</html>

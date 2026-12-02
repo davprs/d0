@@ -1,0 +1,51 @@
+/* THROWAWAY PROTOTYPE: example values only. */
+:root {
+  /* Primitive values are referenced only inside this file. */
+  --d0-white: #ffffff;
+  --d0-slate-50: #f8fafc;
+  --d0-slate-100: #f1f5f9;
+  --d0-slate-300: #cbd5e1;
+  --d0-slate-600: #475569;
+  --d0-slate-900: #0f172a;
+  --d0-blue-700: #1d4ed8;
+  --d0-teal-700: #0f766e;
+  --d0-red-700: #b91c1c;
+  --d0-orange-600: #ea580c;
+
+  /* Application and Spartan NG mappings use semantic roles. */
+  --d0-color-background: var(--d0-slate-50);
+  --d0-color-surface: var(--d0-white);
+  --d0-color-surface-muted: var(--d0-slate-100);
+  --d0-color-text: var(--d0-slate-900);
+  --d0-color-text-muted: var(--d0-slate-600);
+  --d0-color-primary: var(--d0-blue-700);
+  --d0-color-secondary: var(--d0-slate-600);
+  --d0-color-tertiary: var(--d0-teal-700);
+  --d0-color-border: var(--d0-slate-300);
+  --d0-color-focus: var(--d0-orange-600);
+  --d0-color-danger: var(--d0-red-700);
+  --d0-color-on-accent: var(--d0-white);
+
+  --d0-font-body: system-ui, sans-serif;
+  --d0-font-heading: system-ui, sans-serif;
+  --d0-text-body-sm: 0.875rem;
+  --d0-text-body-md: 1rem;
+  --d0-text-body-lg: 1.125rem;
+  --d0-text-heading-sm: 1.25rem;
+  --d0-text-heading-md: 1.75rem;
+  --d0-text-heading-lg: 2.25rem;
+
+  --d0-space-1: 0.25rem;
+  --d0-space-2: 0.5rem;
+  --d0-space-3: 0.75rem;
+  --d0-space-4: 1rem;
+  --d0-space-5: 1.5rem;
+  --d0-space-6: 2rem;
+  --d0-space-7: 3rem;
+  --d0-space-8: 4rem;
+
+  --d0-radius-sm: 0.25rem;
+  --d0-radius-md: 0.5rem;
+  --d0-radius-lg: 1rem;
+  --d0-radius-full: 9999px;
+}
