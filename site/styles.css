@@ -177,7 +177,7 @@ code {
 .brand-mark--logo img {
   width: 44px;
   height: 44px;
-  transform: scale(1.45);
+  transform: scale(1.2);
 }
 
 .brand-word {
@@ -996,7 +996,7 @@ code {
 .ownership-mark--logo img {
   width: 50px;
   height: 50px;
-  transform: scale(1.45);
+  transform: scale(1.2);
 }
 
 .ownership-note p {

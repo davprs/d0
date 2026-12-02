@@ -1,38 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
-  <defs>
-    <!-- Clip for left ring -->
-    <clipPath id="left-ring-clip">
-      <path d="M188 192c-46.4 0-84 37.6-84 84s37.6 84 84 84 84-37.6 84-84-37.6-84-84-84zm0 116c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32z" clip-rule="evenodd"/>
-    </clipPath>
-    <!-- Clip for right ring -->
-    <clipPath id="right-ring-clip">
-      <path d="M324 192c-46.4 0-84 37.6-84 84s37.6 84 84 84 84-37.6 84-84-37.6-84-84-84zm0 116c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32z" clip-rule="evenodd"/>
-    </clipPath>
-  </defs>
+  <!-- Lowercase 'd' (left) -->
+  <!-- Coral accent arc on left bowl -->
+  <path d="M168 212c-53 0-96 40.3-96 90s43 90 96 90h26v-44h-26c-28.7 0-52-20.6-52-46s23.3-46 52-46h26v-44h-26z" fill="#FF5D47"/>
+  <!-- Deep Charcoal stem of 'd' (flat-angled top, clearly asymmetric) -->
+  <path d="M194 116h44v276h-44V116z" fill="#1C1B19"/>
+  <!-- Studio Cobalt inner connector pill on 'd' -->
+  <rect x="194" y="212" width="44" height="180" rx="0" fill="#1C1B19"/>
+  <circle cx="216" cy="116" r="22" fill="#1C1B19"/>
 
-  <!-- LEFT RING (d bowl) -->
-  <g clip-path="url(#left-ring-clip)">
-    <!-- Base Deep Charcoal -->
-    <circle cx="188" cy="276" r="84" fill="#1F242D"/>
-    <!-- Top-right Signal Coral swoop -->
-    <path d="M140 218c18-24 54-32 88-18 28 11 46 38 46 68l-46 6c0-18-12-34-30-38-18-4-34 4-44 18-8 11-24 10-30-2-6-11 2-24 16-34z" fill="#FF6B4A"/>
-    <!-- Bottom-right Signal Coral swoop -->
-    <path d="M150 338c20 22 58 28 90 12 24-12 38-36 38-64l-46-4c0 16-10 30-26 34-16 4-32-4-42-16-8-10-22-8-28 4-6 10 2 22 14 34z" fill="#FF6B4A"/>
-  </g>
-
-  <!-- RIGHT RING (0) -->
-  <g clip-path="url(#right-ring-clip)">
-    <!-- Base Deep Charcoal -->
-    <circle cx="324" cy="276" r="84" fill="#1F242D"/>
-    <!-- Top Signal Coral crescent -->
-    <path d="M276 206c26-20 68-20 98 2 22 16 34 42 34 68h-44c0-18-12-34-30-38-20-4-40 4-54 18l-4-50z" fill="#FF6B4A"/>
-    <!-- Sweeping Studio Cobalt outer/bottom arc -->
-    <path d="M240 276c0 48 38 84 84 84 44 0 80-32 84-74l-36-4c-4 24-24 42-48 42-26 0-48-22-48-48v-84h-36v84z" fill="#2B59FF"/>
-  </g>
-
-  <!-- CENTRAL STEM (interlocking d ascender) -->
-  <!-- Top Charcoal section -->
-  <path d="M256 124c11 0 20 9 20 20v78c-12 10-24 22-40 34V144c0-11 9-20 20-20z" fill="#1F242D"/>
-  <!-- Lower Studio Cobalt section -->
-  <path d="M236 256c16-12 28-24 40-34v62c0 30-18 52-40 58v-86z" fill="#2B59FF"/>
+  <!-- Tall stadium '0' (right, separated by clean gap) -->
+  <rect x="292" y="152" width="144" height="240" rx="72" stroke="#2B59FF" stroke-width="44"/>
+  <!-- Signal Coral diagonal slash / spark inside '0' -->
+  <path d="M332 308l64-72" stroke="#FF5D47" stroke-width="32" stroke-linecap="round"/>
 </svg>
