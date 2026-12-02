@@ -170,8 +170,14 @@ code {
   line-height: 1;
 }
 
-.brand-mark span {
-  color: var(--primary);
+.brand-mark--logo {
+  overflow: hidden;
+}
+
+.brand-mark--logo img {
+  width: 44px;
+  height: 44px;
+  transform: scale(1.45);
 }
 
 .brand-word {
@@ -267,8 +273,7 @@ code {
   background: #ecedff;
 }
 
-.text-link,
-.card-link {
+.text-link {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -277,8 +282,7 @@ code {
   font-weight: 700;
 }
 
-.text-link:hover,
-.card-link:hover {
+.text-link:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -607,14 +611,9 @@ code {
   font-size: 9px;
 }
 
-.profile-preview__topline a {
+.profile-note {
   color: #c4c5d9;
   font-size: 10px;
-}
-
-.profile-preview__topline a:hover {
-  color: var(--white);
-  text-decoration: underline;
 }
 
 .profile-preview pre {
@@ -871,11 +870,6 @@ code {
   font-size: 10px;
 }
 
-.feature-card .card-link {
-  margin-top: 2px;
-  font-size: 11px;
-}
-
 .workflow-panel {
   padding: 30px;
   border: 1px solid var(--hairline);
@@ -993,6 +987,18 @@ code {
   transform: rotate(-8deg);
 }
 
+.ownership-mark--logo {
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  background: var(--white);
+}
+
+.ownership-mark--logo img {
+  width: 50px;
+  height: 50px;
+  transform: scale(1.45);
+}
+
 .ownership-note p {
   margin: 0;
   color: var(--on-surface-variant);
@@ -1010,7 +1016,7 @@ code {
 
 .principle-list article {
   display: grid;
-  grid-template-columns: 30px 1fr auto;
+  grid-template-columns: 30px 1fr;
   gap: 16px;
   padding: 23px 0;
   border-bottom: 1px solid var(--hairline);
@@ -1040,18 +1046,6 @@ code {
   color: var(--on-surface-variant);
   font-size: 12px;
   line-height: 19px;
-}
-
-.principle-list article > a {
-  align-self: start;
-  padding-top: 3px;
-  color: var(--primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.principle-list article > a:hover {
-  text-decoration: underline;
 }
 
 .decisions-panel {
@@ -1092,7 +1086,7 @@ code {
   gap: 12px;
 }
 
-.decision-board > a {
+.decision-board > article {
   display: flex;
   min-height: 164px;
   flex-direction: column;
@@ -1101,12 +1095,6 @@ code {
   border-radius: var(--radius-md);
   background: var(--white);
   color: var(--deep-charcoal);
-  transition: transform 120ms ease-out, background-color 120ms ease-out;
-}
-
-.decision-board > a:hover {
-  background: #ecedff;
-  transform: translateY(-3px) rotate(-0.5deg);
 }
 
 .decision-id {
@@ -1123,18 +1111,13 @@ code {
   line-height: 19px;
 }
 
-.decision-board > a > span:last-child {
+.decision-board > article > span:last-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
   color: var(--on-surface-variant);
   font-size: 10px;
-}
-
-.decision-board b {
-  color: var(--primary);
-  font-size: 14px;
 }
 
 .closing {
@@ -1502,11 +1485,6 @@ code {
     gap: 12px;
   }
 
-  .principle-list article > a {
-    grid-column: 2;
-    padding-top: 0;
-  }
-
   .decisions-panel {
     gap: 28px;
     padding: 22px;
@@ -1520,7 +1498,7 @@ code {
     grid-template-columns: 1fr;
   }
 
-  .decision-board > a {
+  .decision-board > article {
     min-height: 145px;
   }
 
@@ -1561,7 +1539,7 @@ code {
     font-size: 10px;
   }
 
-  .profile-preview__topline a {
+  .profile-note {
     font-size: 9px;
   }
 

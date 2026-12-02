@@ -14,7 +14,7 @@
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
     <title>d0 — A whole web service. One clear profile.</title>
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="./logo.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
     <header class="site-header">
       <div class="shell header-inner">
         <a class="brand" href="#top" aria-label="d0 modular sandbox — home">
-          <span class="brand-mark" aria-hidden="true">d<span>0</span></span>
+          <span class="brand-mark brand-mark--logo" aria-hidden="true"><img src="./logo.svg" alt=""></span>
           <span class="brand-word">modular sandbox</span>
         </a>
         <nav class="primary-nav" aria-label="Primary navigation">
@@ -52,7 +52,7 @@
           <p class="hero-lead">d0 is designing an opinionated generator and coding-agent skill that turn one <code>d0.yaml</code> into a complete, prunable web-project foundation.</p>
           <div class="hero-actions">
             <a class="button button--primary" href="#playground">Sketch a variant <span aria-hidden="true">→</span></a>
-            <a class="text-link" href="https://github.com/davprs/d0/issues/1" target="_blank" rel="noreferrer">Read the project map <span aria-hidden="true">↗</span></a>
+            <a class="text-link" href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
           </div>
           <p class="hero-note">
             <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 9v5M10 6.2v.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -121,7 +121,7 @@
           <div class="profile-preview">
             <div class="profile-preview__topline">
               <span class="mono-label">ILLUSTRATIVE PROFILE</span>
-              <a href="https://github.com/davprs/d0/issues/7" target="_blank" rel="noreferrer">Schema in design #7 <span aria-hidden="true">↗</span></a>
+              <span class="profile-note">Conceptual schema</span>
             </div>
             <pre tabindex="0"><code id="profile-code">version: 1
 project: my-service
@@ -197,7 +197,6 @@ supply_chain:
             <p class="mono-label">AUTH + DATA</p>
             <h3>Security starts in the scaffold.</h3>
             <p>Keycloak OIDC, PostgreSQL, Flask validation, explicit JWT checks, claim mapping, migration identities, and failure behavior all need deliberate contracts.</p>
-            <a class="card-link" href="https://github.com/davprs/d0/issues/21" target="_blank" rel="noreferrer">Backend decision #21 <span aria-hidden="true">↗</span></a>
           </article>
 
           <article class="feature-card feature-card--small feature-card--coral">
@@ -207,7 +206,6 @@ supply_chain:
             <p class="mono-label">WORKERS + SCHEDULING</p>
             <h3>Background work, minus the mystery.</h3>
             <p>Celery workers scale independently. Beat stays singular. Redis durability, Flower exposure, task retries, and shutdown behavior get explicit operational choices.</p>
-            <a class="card-link" href="https://github.com/davprs/d0/issues/19" target="_blank" rel="noreferrer">Reliability decision #19 <span aria-hidden="true">↗</span></a>
           </article>
 
           <article class="feature-card feature-card--small feature-card--blue">
@@ -217,7 +215,6 @@ supply_chain:
             <p class="mono-label">FROM LOCAL TO PRODUCTION</p>
             <h3>Convenient locally. Audited beyond.</h3>
             <p>Local configuration is an explicit overlay. A production audit is planned to catch local-only settings, check security controls, and verify the shape that ships.</p>
-            <a class="card-link" href="https://github.com/davprs/d0/issues/12" target="_blank" rel="noreferrer">Config decision #12 <span aria-hidden="true">↗</span></a>
           </article>
         </div>
       </section>
@@ -262,7 +259,7 @@ supply_chain:
           <h2 id="principles-title">The boring parts,<br>made deliberate.</h2>
           <p>d0 is not trying to make architecture disappear. It is trying to make the first architecture coherent, inspectable, and ready to grow into your own.</p>
           <div class="ownership-note">
-            <span class="ownership-mark" aria-hidden="true">d0</span>
+            <span class="ownership-mark ownership-mark--logo" aria-hidden="true"><img src="./logo.svg" alt=""></span>
             <p><strong>No lock-in magic.</strong><br>Generation ends. Ownership begins.</p>
           </div>
         </div>
@@ -270,22 +267,18 @@ supply_chain:
           <article>
             <span class="principle-index" aria-hidden="true">A</span>
             <div><h3>Versions are d0’s job.</h3><p>You select and prune features. The generator chooses a mutually compatible set, then tests declared combinations in pull requests and full release matrices.</p></div>
-            <a href="https://github.com/davprs/d0/issues/16" target="_blank" rel="noreferrer" aria-label="Read compatibility governance issue 16">#16 ↗</a>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">B</span>
             <div><h3>Supply-chain checks need teeth.</h3><p>Equivalent GitHub Actions and GitLab CI, blocking Trivy policy, SBOMs, immutable image tags, and Harbor publishing restricted to protected release refs.</p></div>
-            <a href="https://github.com/davprs/d0/issues/15" target="_blank" rel="noreferrer" aria-label="Read CI and Harbor issue 15">#15 ↗</a>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">C</span>
             <div><h3>Privacy helpers, not compliance theatre.</h3><p>Privacy-oriented defaults, retention controls, data-rights hooks, and operational documents can help. They never amount to automatic GDPR compliance.</p></div>
-            <a href="https://github.com/davprs/d0/issues/18" target="_blank" rel="noreferrer" aria-label="Read privacy defaults issue 18">#18 ↗</a>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">D</span>
             <div><h3>One deployment model, two expressions.</h3><p>A shared service model is planned to generate Docker Compose and Helm without semantic drift—including health, secrets, persistence, and production overlays.</p></div>
-            <a href="https://github.com/davprs/d0/issues/13" target="_blank" rel="noreferrer" aria-label="Read deployment architecture issue 13">#13 ↗</a>
           </article>
         </div>
       </section>
@@ -295,14 +288,14 @@ supply_chain:
           <div class="decisions-copy">
             <p class="eyebrow eyebrow--light">BUILT IN PUBLIC</p>
             <h2 id="decisions-title">A blueprint you can actually inspect.</h2>
-            <p>The project map links primary-source research, unresolved decisions, and rough prototypes. The important questions are visible before the generator hides them behind a command.</p>
-            <a class="button button--light" href="https://github.com/davprs/d0/issues/1" target="_blank" rel="noreferrer">Open the project map <span aria-hidden="true">↗</span></a>
+            <p>The blueprint brings primary-source research, unresolved decisions, and rough prototypes into the open. The important questions stay visible before the generator hides them behind a command.</p>
+            <a class="button button--light" href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
           </div>
           <div class="decision-board" role="group" aria-label="Selected project decisions">
-            <a href="https://github.com/davprs/d0/issues/7" target="_blank" rel="noreferrer"><span class="decision-id">#07 · GRILLING</span><strong>Profile + free-pruning contract</strong><span>In design <b aria-hidden="true">↗</b></span></a>
-            <a href="https://github.com/davprs/d0/issues/9" target="_blank" rel="noreferrer"><span class="decision-id">#09 · GRILLING</span><strong>Generated repository acceptance</strong><span>In design <b aria-hidden="true">↗</b></span></a>
-            <a href="https://github.com/davprs/d0/issues/11" target="_blank" rel="noreferrer"><span class="decision-id">#11 · PROTOTYPE</span><strong>Agent workflow + handoff</strong><span>In design <b aria-hidden="true">↗</b></span></a>
-            <a href="https://github.com/davprs/d0/issues/14" target="_blank" rel="noreferrer"><span class="decision-id">#14 · GRILLING</span><strong>Supported-pruning test matrix</strong><span>In design <b aria-hidden="true">↗</b></span></a>
+            <article><span class="decision-id">PROJECT PROFILE</span><strong>Profile + free-pruning contract</strong><span>In design</span></article>
+            <article><span class="decision-id">ACCEPTANCE CONTRACT</span><strong>Generated repository acceptance</strong><span>In design</span></article>
+            <article><span class="decision-id">AGENT WORKFLOW</span><strong>Ordered execution + handoff</strong><span>In design</span></article>
+            <article><span class="decision-id">TEST MATRIX</span><strong>Supported-pruning verification</strong><span>In design</span></article>
           </div>
         </div>
       </section>
@@ -316,18 +309,17 @@ supply_chain:
         <p>Follow the blueprint, challenge a decision, or watch the first vertical slice take shape.</p>
         <div class="closing-actions">
           <a class="button button--primary" href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Follow d0 on GitHub <span aria-hidden="true">↗</span></a>
-          <a class="text-link" href="https://github.com/davprs/d0/issues" target="_blank" rel="noreferrer">Browse all issues <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/davprs/d0#readme" target="_blank" rel="noreferrer">Read the README <span aria-hidden="true">↗</span></a>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
       <div class="shell footer-inner">
-        <a class="brand" href="#top" aria-label="d0 — back to top"><span class="brand-mark" aria-hidden="true">d<span>0</span></span></a>
+        <a class="brand" href="#top" aria-label="d0 — back to top"><span class="brand-mark brand-mark--logo" aria-hidden="true"><img src="./logo.svg" alt=""></span></a>
         <p>An opinionated AI-assisted foundation for on-prem web services.</p>
         <div class="footer-links">
           <a href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Repository</a>
-          <a href="https://github.com/davprs/d0/issues/1" target="_blank" rel="noreferrer">Project map</a>
           <a href="#top">Back to top ↑</a>
         </div>
       </div>
