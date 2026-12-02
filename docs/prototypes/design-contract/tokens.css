@@ -6,7 +6,9 @@
   --d0-slate-100: #f1f5f9;
   --d0-slate-300: #cbd5e1;
   --d0-slate-600: #475569;
+  --d0-slate-800: #1e293b;
   --d0-slate-900: #0f172a;
+  --d0-blue-400: #60a5fa;
   --d0-blue-700: #1d4ed8;
   --d0-teal-700: #0f766e;
   --d0-red-700: #b91c1c;
@@ -48,4 +50,19 @@
   --d0-radius-md: 0.5rem;
   --d0-radius-lg: 1rem;
   --d0-radius-full: 9999px;
+}
+
+/* Optional theme feature: semantic roles change, component code does not. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --d0-color-background: var(--d0-slate-900);
+  --d0-color-surface: var(--d0-slate-800);
+  --d0-color-surface-muted: var(--d0-slate-800);
+  --d0-color-text: var(--d0-slate-50);
+  --d0-color-text-muted: var(--d0-slate-300);
+  --d0-color-primary: var(--d0-blue-400);
+  --d0-color-secondary: var(--d0-slate-300);
+  --d0-color-tertiary: var(--d0-blue-400);
+  --d0-color-border: var(--d0-slate-600);
 }

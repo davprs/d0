@@ -44,6 +44,7 @@
         <dt>Color role</dt><dd id="role"></dd>
         <dt>Radius role</dt><dd id="radius"></dd>
         <dt>One-off value</dt><dd id="override"></dd>
+        <dt>design.md</dt><dd id="guidance"></dd>
         <dt>Verdict</dt><dd id="verdict"></dd>
       </dl>
       <p id="reason"></p>
@@ -56,6 +57,11 @@
       <div class="group"><strong>Spartan component</strong><span id="component-buttons"></span></div>
       <div class="group"><strong>Semantic color role</strong><span id="role-buttons"></span></div>
       <div class="group"><strong>Semantic radius</strong><span id="radius-buttons"></span></div>
+      <div class="group">
+        <strong>Optional user guidance</strong>
+        <button data-action="guidance:on">Supply design.md</button>
+        <button data-action="guidance:off">Remove design.md</button>
+      </div>
       <div class="group">
         <strong>Contract edge cases</strong>
         <button data-action="hardcode">Try a hard-coded color</button>
@@ -92,15 +98,20 @@ const DESIGN = {
     full: "--d0-radius-full"
   }
 };
-const INITIAL = { component: "Button", role: "primary", radius: "md", override: null };
+const INITIAL = { component: "Button", role: "primary", radius: "md", override: null, guidance: false };
 let state = { ...INITIAL };
 let scenarioIndex = 0;
 
 function decide(current) {
-  if (current.override) return {
+  if (current.override && !current.guidance) return {
     valid: false,
-    reason: "The agent must stop and ask the design owner rather than introduce an unapproved one-off value.",
-    output: `REJECT: ${current.override} is not a semantic token`
+    reason: "Without design.md, the agent must stop and ask before changing the built-in appearance.",
+    output: `ASK: ${current.override} is not authorized by user guidance`
+  };
+  if (current.override && current.guidance) return {
+    valid: true,
+    reason: "The supplied design.md delegates design changes to the agent; the raw value must still be centralized in code-owned tokens.",
+    output: `CENTRALIZE: add an approved semantic token for ${current.override}`
   };
   if (current.component === "Input" && current.role === "danger") return {
     valid: true,
@@ -139,10 +150,18 @@ const SCENARIOS = [
   },
   {
     name: "Reject one-off styling",
-    description: "An unapproved raw value must not silently become part of the design system.",
+    description: "Without guidance, a raw value must not silently change the default appearance.",
     steps: [
       { label: "Choose Card", action: { component: "Card" } },
       { label: "Try a hard-coded color", action: { override: "#ff00ff" } }
+    ]
+  },
+  {
+    name: "Delegated styling",
+    description: "Supplied guidance lets the agent proceed, but values still become centralized tokens.",
+    steps: [
+      { label: "Supply design.md", action: { guidance: true } },
+      { label: "Apply and centralize a new value", action: { override: "#ff00ff" } }
     ]
   }
 ];
@@ -169,6 +188,7 @@ function render() {
   document.getElementById("role").textContent = `${state.role} → ${DESIGN.roles[state.role]}`;
   document.getElementById("radius").textContent = `${state.radius} → ${DESIGN.radii[state.radius]}`;
   document.getElementById("override").textContent = state.override || "None";
+  document.getElementById("guidance").textContent = state.guidance ? "Supplied; design changes delegated" : "Absent; preserve default";
   const verdict = document.getElementById("verdict");
   verdict.textContent = result.valid ? "Allowed with guidance" : "Blocked";
   verdict.className = result.valid ? "valid" : "invalid";
@@ -201,7 +221,8 @@ document.addEventListener("click", event => {
   else if (action === "hardcode") dispatch({ override: "#ff00ff" });
   else {
     const [key, value] = action.split(":");
-    dispatch({ [key]: value, override: null });
+    if (key === "guidance") dispatch({ guidance: value === "on" });
+    else dispatch({ [key]: value, override: null });
   }
 });
 SCENARIOS.forEach((scenario, index) => {
