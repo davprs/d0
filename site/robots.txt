@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://davprs.github.io/d0/sitemap.xml
