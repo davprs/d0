@@ -1,0 +1,79 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+environment: production
+modules: [scheduling, management]
+namespace: d0-production-test
+release: d0prod
+images:
+  edge: example/edge@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  api: example/api@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  database: example/database@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+  scheduler: example/scheduler@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
+  console: example/console@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+  initialize-database: example/initialize@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+  backup: example/backup@sha256:1111111111111111111111111111111111111111111111111111111111111111
+utility_image: bitnami/kubectl@sha256:2222222222222222222222222222222222222222222222222222222222222222
+replicas:
+  edge: 2
+  api: 2
+  database: 1
+  scheduler: 1
+  console: 1
+resources:
+  edge: &resources
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  api:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "2", memory: 1Gi}
+  database:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  scheduler: *resources
+  console: *resources
+  initialize-database: *resources
+  backup: *resources
+volume_sizes:
+  database-data: 10Gi
+config:
+  PUBLIC_ORIGIN: https://service.example.test
+  API_MODE: production
+  CONSOLE_READ_ONLY: "true"
+secrets:
+  api-database:
+    name: prod-api-database
+    key: credentials
+  database-administration:
+    name: prod-database-administration
+    key: credentials
+  backup-repository:
+    name: prod-backup-repository
+    key: credentials
+public_origins: [https://service.example.test]
+tls:
+  enabled: true
+  verify: true
+  certificate_secret: prod-edge-tls
+exposures:
+  edge:
+    enabled: true
+    host: "::"
+    port: 443
+    allowlist: [192.0.2.10, 2001:db8::10]
+  console:
+    enabled: false
+trusted_proxies: [10.0.0.0/8, 2001:db8:1::/48]
+trusted_proxy_count: 2
+schedules:
+  backup:
+    cron: 0 2 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+retention:
+  generations: 30
+  days: 30
+  prune: true
+  checks: true
+rollout_revision: production-1

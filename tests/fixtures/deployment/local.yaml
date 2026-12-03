@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+environment: local
+modules: [scheduling, management]
+namespace: d0-local-test
+release: d0test
+images:
+  edge: example/edge:local
+  api: example/api:local
+  database: example/database:local
+  scheduler: example/scheduler:local
+  console: example/console:local
+  initialize-database: example/initialize:local
+  backup: example/backup:local
+utility_image: bitnami/kubectl:1.33.4
+config:
+  PUBLIC_ORIGIN: http://localhost:8080
+  API_MODE: local
+  CONSOLE_READ_ONLY: "true"
+secrets:
+  api-database:
+    name: local-api-database
+    key: credentials
+  database-administration:
+    name: local-database-administration
+    key: credentials
+  backup-repository:
+    name: local-backup-repository
+    key: credentials
+public_origins: [http://localhost:8080]
+tls:
+  enabled: false
+  verify: false
+exposures:
+  edge:
+    enabled: true
+    host: 127.0.0.1
+    port: 8080
+  console:
+    enabled: true
+    host: 127.0.0.1
+    port: 9000
+schedules:
+  backup:
+    cron: 0 2 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+retention:
+  generations: 7
+  days: 7
+  prune: true
+  checks: true
+rollout_revision: local-1

@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+services:
+  edge:
+    module: core
+    kind: stateless
+    port: 8080
+    dependencies:
+      services: [api]
+    health: &edge-health
+      startup: &edge-startup
+        test: [CMD, /bin/health, --startup]
+        start_period_seconds: 20
+      readiness: &edge-readiness
+        test: [CMD, /bin/health, --ready]
+      liveness:
+        test: [CMD, /bin/health, --live]
+    networks: [edge, backend]
+    exposure: public
+    config_refs: [PUBLIC_ORIGIN]
+  api:
+    module: core
+    kind: stateless
+    port: 8000
+    dependencies:
+      services: [database]
+      jobs: [initialize-database]
+    health:
+      startup:
+        test: [CMD, /bin/api-health, --startup]
+        start_period_seconds: 30
+      readiness:
+        test: [CMD, /bin/api-health, --ready]
+      liveness:
+        test: [CMD, /bin/api-health, --live]
+    exposure: internal
+    config_refs: [API_MODE]
+    secret_refs: [api-database]
+  database:
+    module: core
+    kind: stateful
+    port: 5432
+    singleton: true
+    scalable: false
+    health:
+      startup:
+        test: [CMD, /bin/database-health, --startup]
+        start_period_seconds: 30
+      readiness:
+        test: [CMD, /bin/database-health, --ready]
+      liveness:
+        test: [CMD, /bin/database-health, --live]
+    volume_mounts:
+      - name: database-data
+        path: /var/lib/database
+    secret_refs: [database-administration]
+  scheduler:
+    module: scheduling
+    kind: stateless
+    singleton: true
+    scalable: false
+    dependencies:
+      services: [api]
+    health:
+      startup:
+        test: [CMD, /bin/scheduler-health, --startup]
+      readiness:
+        test: [CMD, /bin/scheduler-health, --ready]
+      liveness:
+        test: [CMD, /bin/scheduler-health, --live]
+    exposure: internal
+  console:
+    module: management
+    kind: stateless
+    port: 9000
+    singleton: true
+    scalable: false
+    health:
+      startup:
+        test: [CMD, /bin/console-health, --startup]
+      readiness:
+        test: [CMD, /bin/console-health, --ready]
+      liveness:
+        test: [CMD, /bin/console-health, --live]
+    exposure: management
+    config_refs: [CONSOLE_READ_ONLY]
+volumes:
+  database-data:
+    module: core
+    owner: database
+    retained: true
+    purpose: representative retained database state
+jobs:
+  initialize-database:
+    module: core
+    dependencies:
+      services: [database]
+    idempotent: true
+    max_attempts: 3
+    backoff_seconds: 5
+    secret_refs: [database-administration, api-database]
+operational_jobs:
+  backup:
+    module: core
+    dependencies:
+      services: [database]
+    secret_refs: [backup-repository]
+    retention: true
+networks:
+  backend:
+    module: core
+    internal: true
+    control_plane_access: true
+  edge:
+    module: core
+    internal: false

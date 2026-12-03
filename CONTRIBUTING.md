@@ -55,4 +55,6 @@ Preserve upstream copyright, license, NOTICE, and modification markings. Record 
 
 Never commit credentials, private keys, tokens, real production configuration, personal data, or acceptance evidence containing secrets. Use nonsecret examples and ignored local files. Add positive and negative tests for changed behavior and run the affected Compose/Helm/browser checks where applicable. Required flaky checks must be fixed rather than retried or quarantined into success.
 
+Deployment contributions use the shared catalog and typed overlays in [`docs/deployment.md`](docs/deployment.md). Target-specific behavior must preserve the same semantics and be tested against actual rendered artifacts, including negative drift cases. Offline `NOT_RUN` evidence and unavailable local executables are not production waivers; requested live failures remain failures.
+
 Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). Suspected vulnerabilities follow [SECURITY.md](SECURITY.md), not public issues.
