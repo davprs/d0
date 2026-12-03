@@ -13,8 +13,19 @@ ACCEPTANCE_SHARD_INDEX ?= 0
 ACCEPTANCE_SHARD_COUNT ?= 1
 GENERATOR_ACCEPTANCE_MANIFEST ?= acceptance/generator-matrix.json
 GENERATOR_ACCEPTANCE_OUTPUT ?= artifacts/generator-acceptance
+DEPLOYMENT_CATALOG ?= deploy/catalog.yaml
+DEPLOYMENT_OVERLAY ?= deploy/local.yaml
+PRODUCTION_OVERLAY ?= deploy/production.yaml
+DEPLOYMENT_OUTPUT ?= build/deployment
+DEPLOYMENT_SERVICE ?= edge
+DEPLOYMENT_TARGET ?= compose
+PRODUCTION_REPORT ?= artifacts/acceptance/production.txt
+LIVE ?= 0
+DEPLOYMENT_CLI = uv run --frozen python -m d0.deployment
 
-.PHONY: setup format format-check lint typecheck test package check-policy check-licenses check-dco check-review check acceptance-matrix acceptance-shard acceptance-run acceptance-aggregate acceptance-generator-run acceptance-generator-aggregate acceptance-check
+.PHONY: setup format format-check lint typecheck test package check-policy check-licenses check-dco check-review check
+.PHONY: acceptance-matrix acceptance-shard acceptance-run acceptance-aggregate acceptance-generator-run acceptance-generator-aggregate acceptance-check
+.PHONY: deploy-setup check-prod compose-up compose-down helm-up helm-down deploy-rollout
 
 setup:
 	uv sync --frozen
@@ -70,5 +81,26 @@ acceptance-generator-aggregate: acceptance-generator-run
 	uv run --frozen d0-acceptance aggregate --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)" --results-dir "$(GENERATOR_ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(GENERATOR_ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(GENERATOR_ACCEPTANCE_OUTPUT)/summary.json"
 
 acceptance-check: acceptance-aggregate acceptance-generator-aggregate
+
+deploy-setup:
+	$(DEPLOYMENT_CLI) setup --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)"
+
+check-prod:
+	$(DEPLOYMENT_CLI) check-prod --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(PRODUCTION_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)" --report "$(PRODUCTION_REPORT)" $(if $(filter 1,$(LIVE)),--live,)
+
+compose-up:
+	$(DEPLOYMENT_CLI) compose-up --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)"
+
+compose-down:
+	$(DEPLOYMENT_CLI) compose-down --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)"
+
+helm-up:
+	$(DEPLOYMENT_CLI) helm-up --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)"
+
+helm-down:
+	$(DEPLOYMENT_CLI) helm-down --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)"
+
+deploy-rollout:
+	$(DEPLOYMENT_CLI) rollout --catalog "$(DEPLOYMENT_CATALOG)" --overlay "$(DEPLOYMENT_OVERLAY)" --output "$(DEPLOYMENT_OUTPUT)" --target "$(DEPLOYMENT_TARGET)" --service "$(DEPLOYMENT_SERVICE)"
 
 check: check-policy check-licenses format-check lint typecheck test package
