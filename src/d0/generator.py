@@ -36,6 +36,38 @@ def normalize_profile(path: Path, *, release: Release | None = None) -> Resolved
     return active_release.normalize(load_profile(path))
 
 
+_OMIT = object()
+
+
+def _render_merge_value(
+    value: object, *, environment: SandboxedEnvironment, profile: ResolvedProfile
+) -> object:
+    """Render declarative mergers and omit entries owned by inactive modules."""
+    if isinstance(value, dict) and set(value) == {"$when", "value"}:
+        if value["$when"] not in profile.modules:
+            return _OMIT
+        return _render_merge_value(value["value"], environment=environment, profile=profile)
+    if isinstance(value, str):
+        return environment.from_string(value).render(
+            profile=profile,
+            project=profile.project,
+            modules=profile.modules,
+            dependencies=profile.dependencies,
+        )
+    if isinstance(value, list):
+        rendered_list = [
+            _render_merge_value(item, environment=environment, profile=profile) for item in value
+        ]
+        return [item for item in rendered_list if item is not _OMIT]
+    if isinstance(value, dict):
+        rendered_dict = {
+            key: _render_merge_value(item, environment=environment, profile=profile)
+            for key, item in value.items()
+        }
+        return {key: item for key, item in rendered_dict.items() if item is not _OMIT}
+    return value
+
+
 def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
     """Render every selected contribution in memory, failing before any disk output."""
     environment = SandboxedEnvironment(
@@ -79,8 +111,19 @@ def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
             files[artifact.target] = rendered
             origins[artifact.target] = name
         for merge in pack.merges:
+            try:
+                value = _render_merge_value(
+                    merge.value,
+                    environment=environment,
+                    profile=profile,
+                )
+            except TemplateError as error:
+                raise GenerationError(
+                    f"Failed to render Module Pack '{name}' merger for "
+                    f"'{merge.target}': {type(error).__name__}"
+                ) from error
             contributions.append(
-                MergeInput(pack=name, target=merge.target, kind=merge.kind, value=merge.value)
+                MergeInput(pack=name, target=merge.target, kind=merge.kind, value=value)
             )
 
     for target, content in merge_documents(contributions).items():

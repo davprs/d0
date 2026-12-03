@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+namespace: default
+secretName: {{ project.name }}-secrets
+images:
+{% if "api" in modules %}  api: {{ project.name }}-api:local
+{% endif %}{% if "angular-static" in modules %}  frontend: {{ project.name }}-frontend:local
+{% endif %}{% if "postgres" in modules %}  postgres: postgres:{{ dependencies["postgres-image"] }}
+  postgresOperations: {{ project.name }}-postgres-operations:local
+{% endif %}{% if "redis" in modules %}  redis: redis:{{ dependencies["redis-image"] }}
+{% endif %}resources: {}
+volumeSizes:
+  postgresData: 1Gi
+  postgresBackups: 1Gi
+  redisData: 1Gi
+backupSchedule: "0 2 * * *"
+backupKeepDaily: "30"
+backupKeepWithin: "720h"

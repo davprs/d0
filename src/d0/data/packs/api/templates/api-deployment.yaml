@@ -1,0 +1,39 @@
+{% raw %}# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-api}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-api}
+    spec:
+      containers:
+        - name: api
+          image: {{ .Values.images.api | quote }}
+          ports: [{containerPort: 8000}]
+          env:
+            - {name: APP_DATABASE_URL, value: "postgresql+psycopg://app_runtime:$(APP_RUNTIME_PASSWORD)@postgres:5432/app"}
+            - {name: APP_RUNTIME_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_RUNTIME_PASSWORD}}}
+            - {name: REDIS_URL, value: "redis://:$(REDIS_PASSWORD)@redis:6379/0"}
+            - {name: REDIS_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: REDIS_PASSWORD}}}
+          readinessProbe:
+            httpGet: {path: /api/v1/ready, port: 8000}
+          livenessProbe:
+            httpGet: {path: /api/v1/health, port: 8000}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector: {app: {{ .Release.Name }}-api}
+  ports: [{port: 8000, targetPort: 8000}]
+{% endraw %}

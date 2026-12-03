@@ -6,18 +6,8 @@ release: 0.1.0.dev0
 base_pack: core
 packs:
   - core
-  - web
+  - api
+  - angular-static
   - postgres
-  - sqlite
-  - worker
-  - cache-memory
-  - cache-redis
-variant_groups:
-  database:
-    members:
-      - postgres
-      - sqlite
-  cache:
-    members:
-      - cache-memory
-      - cache-redis
+  - redis
+variant_groups: {}

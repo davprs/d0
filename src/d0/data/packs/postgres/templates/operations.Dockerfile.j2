@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM restic/restic:{{ dependencies["restic-image"] }} AS restic
+FROM postgres:{{ dependencies["postgres-image"] }}
+COPY --from=restic /usr/bin/restic /usr/bin/restic
+RUN apk add --no-cache python3 py3-pip && python3 -m venv /venv && /venv/bin/pip install --no-cache-dir alembic=={{ dependencies["alembic"] }} sqlalchemy=={{ dependencies["sqlalchemy"] }} psycopg[binary]=={{ dependencies["psycopg"] }}
+ENV PATH="/venv/bin:$PATH"
+COPY db /app/db
+COPY scripts/postgres /operations
+ENTRYPOINT ["sh"]
+CMD ["/operations/backup.sh"]

@@ -15,7 +15,7 @@ from d0.generator import generate_project, normalize_profile
 
 app = typer.Typer(
     name="d0",
-    help="Generate deterministic core fixture repositories from strict d0.yaml profiles.",
+    help="Generate deterministic application repositories from strict d0.yaml profiles.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -70,12 +70,12 @@ def generate(
     profile: Annotated[Path, typer.Argument(help="Path to a strict d0.yaml Project Profile.")],
     destination: Annotated[Path, typer.Argument(help="Absent or empty output directory.")],
 ) -> None:
-    """Generate core fixture source atomically; no application modules are included."""
+    """Generate the selected application modules atomically."""
     try:
         result = generate_project(profile, destination)
     except D0Error as error:
         _fail(error)
-    typer.echo(f"Generated {len(result.files)} core fixture files in {destination}")
+    typer.echo(f"Generated {len(result.files)} files in {destination}")
 
 
 @app.command("catalog")

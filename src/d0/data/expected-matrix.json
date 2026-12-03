@@ -9,72 +9,132 @@
   ],
   "configurations": [
     {
-      "id": "fixture-0d45f5fd462b8c70",
-      "modules": ["core"]
+      "id": "minimal-0d45f5fd462b8c70",
+      "modules": [
+        "core"
+      ]
     },
     {
-      "id": "fixture-17642a7b73c95e2f",
-      "modules": ["cache-memory", "core", "sqlite", "web"]
+      "id": "minimal-98d72611d503ce74",
+      "modules": [
+        "angular-static",
+        "core"
+      ]
     },
     {
-      "id": "fixture-20ce543ecab79a7d",
-      "modules": ["cache-memory", "core"]
+      "id": "minimal-7f7b9c4860f82621",
+      "modules": [
+        "api",
+        "core"
+      ]
     },
     {
-      "id": "fixture-2978cc32ed113af8",
-      "modules": ["cache-redis", "core", "sqlite", "web"]
+      "id": "minimal-d521f0aab39902cc",
+      "modules": [
+        "core",
+        "postgres"
+      ]
     },
     {
-      "id": "fixture-2e5a0fc46d50785e",
-      "modules": ["core", "postgres"]
+      "id": "minimal-e239aacb6a77879f",
+      "modules": [
+        "core",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-2e68816ce37bf8d6",
-      "modules": ["cache-redis", "core", "postgres"]
+      "id": "minimal-97bbfc12ad1716be",
+      "modules": [
+        "angular-static",
+        "api",
+        "core"
+      ]
     },
     {
-      "id": "fixture-2f02e690cdae9870",
-      "modules": ["core", "sqlite"]
+      "id": "minimal-8ab88564d3d75812",
+      "modules": [
+        "angular-static",
+        "core",
+        "postgres"
+      ]
     },
     {
-      "id": "fixture-561279643b6890f0",
-      "modules": ["cache-redis", "core", "sqlite"]
+      "id": "minimal-d0c7381e6142d058",
+      "modules": [
+        "angular-static",
+        "core",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-626ef8c86c5aa0fd",
-      "modules": ["cache-redis", "core", "postgres", "web"]
+      "id": "minimal-f4255cbb4f682f08",
+      "modules": [
+        "api",
+        "core",
+        "postgres"
+      ]
     },
     {
-      "id": "fixture-705f4facd490dc13",
-      "modules": ["cache-memory", "core", "postgres", "web"]
+      "id": "minimal-448bd638ec0f3541",
+      "modules": [
+        "api",
+        "core",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-ba13c58665e11667",
-      "modules": ["cache-memory", "core", "postgres"]
+      "id": "minimal-9971a145b52e25af",
+      "modules": [
+        "core",
+        "postgres",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-ebf25018705b670c",
-      "modules": ["core", "postgres", "web"]
+      "id": "minimal-59652bf3c612b924",
+      "modules": [
+        "angular-static",
+        "api",
+        "core",
+        "postgres"
+      ]
     },
     {
-      "id": "fixture-ede04087ce15907f",
-      "modules": ["cache-redis", "core", "postgres", "web", "worker"]
+      "id": "minimal-a756b90bcec2e427",
+      "modules": [
+        "angular-static",
+        "api",
+        "core",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-f16e620436ac3aa5",
-      "modules": ["core", "sqlite", "web"]
+      "id": "minimal-d1be0c24888b51c3",
+      "modules": [
+        "angular-static",
+        "core",
+        "postgres",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-f2ebc1b06816d940",
-      "modules": ["cache-redis", "core"]
+      "id": "minimal-9a4c25538ebbcbfd",
+      "modules": [
+        "api",
+        "core",
+        "postgres",
+        "redis"
+      ]
     },
     {
-      "id": "fixture-f2f73beb0ce40cae",
-      "modules": ["cache-memory", "core", "sqlite"]
-    },
-    {
-      "id": "fixture-fd30303b85d1d7ff",
-      "modules": ["cache-memory", "core", "postgres", "web", "worker"]
+      "id": "minimal-184bfa4e8d2b8687",
+      "modules": [
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis"
+      ]
     }
   ]
 }

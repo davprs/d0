@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+# Exact release-owned direct pins. Transitive versions are resolved and reviewed per release.
+flask=={{ dependencies["flask"] }}
+flask-openapi3=={{ dependencies["flask-openapi3"] }}
+gunicorn=={{ dependencies["gunicorn"] }}
+pydantic=={{ dependencies["pydantic"] }}
+{% if "postgres" in modules %}sqlalchemy=={{ dependencies["sqlalchemy"] }}
+psycopg[binary]=={{ dependencies["psycopg"] }}
+{% endif %}{% if "redis" in modules %}redis=={{ dependencies["redis"] }}
+{% endif %}

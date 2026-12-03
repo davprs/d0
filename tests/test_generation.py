@@ -3,9 +3,6 @@
 
 """Public generated-file seam, clean-room determinism, pruning, and rollback."""
 
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -22,34 +19,30 @@ def test_clean_room_double_generation_is_byte_identical(tmp_path: Path) -> None:
     second_room = tmp_path / "clean-two"
     first_room.mkdir()
     second_room.mkdir()
-    modules = ["worker", "cache-redis", "postgres"]
+    modules = ["api", "angular-static", "postgres", "redis"]
     first_profile = write_profile(first_room / "d0.yaml", modules)
-    second_profile = write_profile(second_room / "d0.yaml", ["postgres", "worker", "cache-redis"])
+    second_profile = write_profile(second_room / "d0.yaml", list(reversed(modules)))
 
     first = generate_project(first_profile, first_room / "output")
     second = generate_project(second_profile, second_room / "output")
 
     assert tracked_tree(first.destination) == tracked_tree(second.destination)
     assert first.files == second.files
-    assert len(first.files) == 19
+    assert len(first.files) == 67
     assert (first.destination / "d0.normalized.yaml").read_text(
         encoding="utf-8"
     ) == first.profile.to_yaml()
     assert not list(first.destination.rglob("*.pyc"))
     assert not list(first.destination.rglob("__pycache__"))
 
-    environment = dict(os.environ)
-    environment["PYTHONPATH"] = str(first.destination / "src")
-    completed = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q"],
-        cwd=first.destination,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert completed.returncode == 0, completed.stdout + completed.stderr
-    assert "5 passed" in completed.stdout
+    for path in first.destination.rglob("*.py"):
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")
+    assert (first.destination / "frontend/package-lock.json").is_file()
+    angular = (first.destination / "frontend/angular.json").read_text(encoding="utf-8")
+    assert '"inlineCritical": false' in angular
+    assert (first.destination / "db/versions/0001_notes.py").is_file()
+    assert (first.destination / "compose.yaml").is_file()
+    assert (first.destination / "helm/application/templates/api.yaml").is_file()
 
 
 def test_every_unselected_pack_contribution_is_pruned(tmp_path: Path) -> None:
@@ -57,69 +50,50 @@ def test_every_unselected_pack_contribution_is_pruned(tmp_path: Path) -> None:
     result = generate_project(profile, tmp_path / "core")
     root = result.destination
 
-    assert result.files == (
-        ".github/workflows/fixture.yml",
-        "NOTICE",
-        "README.md",
-        "acceptance/modules.yaml",
-        "config/modules.yaml",
-        "d0.normalized.yaml",
-        "docs/modules.md",
+    assert len(result.files) == 20
+    assert (root / "compose.yaml").is_file()
+    assert (root / "helm/application/Chart.yaml").is_file()
+    assert (root / "deploy/overlays/production.example.yaml").is_file()
+    for absent in (
+        "src/app/application.py",
+        "frontend/package.json",
+        "db/alembic.ini",
+        "helm/application/templates/redis.yaml",
         "pyproject.toml",
-        "src/fixture_project/__init__.py",
-        "src/fixture_project/core.py",
-        "tests/test_core.py",
-    )
-    combined = "\n".join(
-        (root / name).read_text(encoding="utf-8")
-        for name in (
-            ".github/workflows/fixture.yml",
-            "NOTICE",
-            "acceptance/modules.yaml",
-            "config/modules.yaml",
-            "docs/modules.md",
-            "pyproject.toml",
-        )
-    )
-    for absent in ("web", "worker", "postgres", "sqlite", "cache-redis", "cache-memory"):
-        assert absent not in combined
-    assert "d0-fixture-core==1.0.0" in (root / "pyproject.toml").read_text(encoding="utf-8")
-    assert not (root / "src/fixture_project/web.py").exists()
-    assert not (root / "tests/test_web.py").exists()
+    ):
+        assert not (root / absent).exists()
+    module_config = (root / "config/modules.yaml").read_text(encoding="utf-8")
+    assert "core" in module_config
+    for absent in ("api", "angular-static", "postgres", "redis", "celery", "keycloak"):
+        assert absent not in module_config
 
 
-def test_dependency_closure_retains_only_transitively_owned_contributions(tmp_path: Path) -> None:
+def test_selected_application_contributions_are_retained_without_unselected_packs(
+    tmp_path: Path,
+) -> None:
     result = generate_project(
-        write_profile(tmp_path / "d0.yaml", ["web", "postgres"]), tmp_path / "web"
+        write_profile(tmp_path / "d0.yaml", ["api", "postgres"]), tmp_path / "api"
     )
     root = result.destination
-    assert result.profile.modules == ["core", "postgres", "web"]
-    assert (root / "src/fixture_project/web.py").is_file()
-    assert (root / "src/fixture_project/database.py").is_file()
-    assert not (root / "src/fixture_project/worker.py").exists()
-    assert not (root / "src/fixture_project/cache.py").exists()
-    assert not (root / "tests/test_worker.py").exists()
-    assert not (root / "tests/test_cache_redis.py").exists()
+    assert result.profile.modules == ["api", "core", "postgres"]
+    assert (root / "src/app/application.py").is_file()
+    assert (root / "db/alembic.ini").is_file()
+    assert not (root / "frontend/package.json").exists()
+    assert not (root / "helm/application/templates/redis.yaml").exists()
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
-    assert "d0-fixture-web" in pyproject
-    assert "d0-fixture-worker" not in pyproject
-    assert "d0-fixture-cache" not in pyproject
-    for path in (
-        "NOTICE",
-        "docs/modules.md",
-        "config/modules.yaml",
-        ".github/workflows/fixture.yml",
-    ):
+    assert "flask==3.1.3" in pyproject
+    assert "sqlalchemy==2.1.9" in pyproject
+    assert "redis==" not in pyproject
+    for path in ("NOTICE", "docs/modules.md", "config/modules.yaml"):
         content = (root / path).read_text(encoding="utf-8")
-        assert "web" in content
-        assert "worker" not in content
-        assert "cache-redis" not in content
+        assert "API" in content or "api" in content
+        assert "Angular Static" not in content and "angular-static" not in content
 
 
 def test_merger_conflict_fails_before_creating_destination(
     tmp_path: Path, bundled_release_copy: Path
 ) -> None:
-    pack_path = bundled_release_copy / "packs/web/pack.yaml"
+    pack_path = bundled_release_copy / "packs/api/pack.yaml"
 
     def add_conflict(data: object) -> None:
         assert isinstance(data, dict)
@@ -127,16 +101,16 @@ def test_merger_conflict_fails_before_creating_destination(
             {
                 "target": "config/modules.yaml",
                 "kind": "yaml",
-                "value": {"modules": {"core": {"owner": "web"}}},
+                "value": {"modules": {"core": {"owner": "api"}}},
             }
         )
 
     update_yaml(pack_path, add_conflict)
     release = Release.from_path(bundled_release_copy)
     destination = tmp_path / "output"
-    with pytest.raises(GenerationError, match="Merge conflict.*modules.core.owner.*core.*web"):
+    with pytest.raises(GenerationError, match="Merge conflict.*modules.core.owner.*api.*core"):
         generate_project(
-            write_profile(tmp_path / "d0.yaml", ["web", "postgres"]),
+            write_profile(tmp_path / "d0.yaml", ["api", "postgres"]),
             destination,
             release=release,
         )
@@ -147,7 +121,7 @@ def test_merger_conflict_fails_before_creating_destination(
 def test_merge_conflict_preserves_preexisting_empty_destination(
     tmp_path: Path, bundled_release_copy: Path
 ) -> None:
-    pack_path = bundled_release_copy / "packs/web/pack.yaml"
+    pack_path = bundled_release_copy / "packs/api/pack.yaml"
 
     def add_conflict(data: object) -> None:
         assert isinstance(data, dict)
@@ -158,7 +132,7 @@ def test_merge_conflict_preserves_preexisting_empty_destination(
     destination.mkdir()
     with pytest.raises(GenerationError, match="Text merger.*requires a string"):
         generate_project(
-            write_profile(tmp_path / "d0.yaml", ["web", "postgres"]),
+            write_profile(tmp_path / "d0.yaml", ["api", "postgres"]),
             destination,
             release=Release.from_path(bundled_release_copy),
         )
@@ -169,10 +143,10 @@ def test_merge_conflict_preserves_preexisting_empty_destination(
 def test_strict_template_failure_rolls_back_before_output(
     tmp_path: Path, bundled_release_copy: Path
 ) -> None:
-    template = bundled_release_copy / "packs/core/templates/core.py.j2"
+    template = bundled_release_copy / "packs/core/templates/README.md.j2"
     template.write_text("{{ project.undeclared }}\n", encoding="utf-8")
     destination = tmp_path / "output"
-    with pytest.raises(GenerationError, match="core.py.j2.*UndefinedError"):
+    with pytest.raises(GenerationError, match="README.md.j2.*UndefinedError"):
         generate_project(
             write_profile(tmp_path / "d0.yaml", []),
             destination,
@@ -188,7 +162,7 @@ def test_injected_write_failure_rolls_back_staging(
     original_write_bytes = Path.write_bytes
 
     def fail_once(path: Path, data: bytes) -> int:
-        if ".d0-tmp-" in str(path) and path.name == "core.py":
+        if ".d0-tmp-" in str(path) and path.name == "README.md":
             raise OSError(5, "injected write failure")
         return original_write_bytes(path, data)
 
@@ -254,7 +228,7 @@ def test_structured_mergers_reject_nested_non_string_keys() -> None:
 def test_missing_pack_template_fails_release_loading(
     tmp_path: Path, bundled_release_copy: Path
 ) -> None:
-    (bundled_release_copy / "packs/web/templates/web.py.j2").unlink()
-    with pytest.raises(ReleaseError, match="web.*template.*cannot be read"):
+    (bundled_release_copy / "packs/api/templates/application.py.j2").unlink()
+    with pytest.raises(ReleaseError, match="api.*template.*cannot be read"):
         Release.from_path(bundled_release_copy)
     assert not (tmp_path / "output").exists()

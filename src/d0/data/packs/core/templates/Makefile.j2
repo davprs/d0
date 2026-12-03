@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+.DEFAULT_GOAL := help
+COMPOSE = docker compose --env-file .env.local -f compose.yaml
+
+.PHONY: help setup up down clean test smoke browser-test backup restore-test helm-lint check-prod
+help: ## Show applicable commands
+	@grep -E '^[a-zA-Z0-9_-]+:.*##' $(MAKEFILE_LIST) | sort
+
+setup: ## Create local secrets once without overwriting them
+	@sh scripts/setup.sh
+
+up: setup ## Build and start the selected application safely
+	$(COMPOSE) up --build --detach --remove-orphans
+	$(COMPOSE) ps
+
+down: ## Stop workloads while preserving named volumes
+	$(COMPOSE) down --remove-orphans
+
+clean: ## Destroy only this Compose project's local data after confirmation
+	@echo "This destroys local volumes for this project only. Press Ctrl-C to abort."; sleep 5
+	$(COMPOSE) down --volumes --remove-orphans
+
+test: setup ## Run selected real source tests and builds
+{% if "api" in modules %}	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
+	docker run --rm {{ project.name }}-api-test
+{% endif %}{% if "angular-static" in modules %}	docker build --target frontend-build -t {{ project.name }}-frontend-build -f docker/frontend.Dockerfile .
+{% endif %}
+
+smoke: ## Exercise the running Compose application
+	@sh scripts/smoke.sh
+
+{% if "angular-static" in modules %}browser-test: ## Run Chromium browser assertions against the running UI
+	docker run --rm --network host -v "$(CURDIR)/frontend:/work" -w /work mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} sh -c 'npm ci && npx playwright test'
+
+{% endif %}{% if "postgres" in modules %}backup: setup ## Collect an online encrypted PostgreSQL snapshot
+	$(COMPOSE) --profile operations run --rm postgres-backup
+
+restore-test: setup ## Restore RESTORE_SNAPSHOT into an isolated database
+	@test -n "$(RESTORE_SNAPSHOT)" || (echo 'Set RESTORE_SNAPSHOT explicitly' >&2; exit 2)
+	$(COMPOSE) --profile operations run --rm -e RESTORE_SNAPSHOT postgres-restore
+
+{% endif %}helm-lint: ## Validate the generated module-conditional Helm chart
+	helm lint helm/application
+	helm template {{ project.name }} helm/application >/dev/null
+
+check-prod: ## Explain the shared production-audit integration boundary
+	@echo 'Use the d0 deployment audit with deploy/catalog.yaml and a production overlay; no audit is bypassed by this target.'
+	@test -f deploy/overlays/production.example.yaml

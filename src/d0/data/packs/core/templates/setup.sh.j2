@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+umask 077
+if [ -f .env.local ]; then
+  echo "Keeping existing .env.local"
+  exit 0
+fi
+random_hex() {
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
+}
+{
+  echo "# Generated once by make setup; never commit this file."
+{% if "postgres" in modules %}  echo "POSTGRES_ADMIN_PASSWORD=$(random_hex)"
+  echo "APP_MIGRATION_PASSWORD=$(random_hex)"
+  echo "APP_RUNTIME_PASSWORD=$(random_hex)"
+  echo "RESTIC_PASSWORD=$(random_hex)"
+  echo "BACKUP_KEEP_DAILY=30"
+  echo "BACKUP_KEEP_WITHIN=720h"
+{% endif %}{% if "redis" in modules %}  echo "REDIS_PASSWORD=$(random_hex)"
+{% endif %}{% if "angular-static" in modules %}  echo "HTTP_PORT=8080"
+{% endif %}} > .env.local
+chmod 600 .env.local
+echo "Created .env.local with random local-only credentials"

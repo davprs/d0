@@ -1,0 +1,33 @@
+{% raw %}# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-frontend}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-frontend}
+    spec:
+      containers:
+        - name: frontend
+          image: {{ .Values.images.frontend | quote }}
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-frontend
+spec:
+  type: LoadBalancer
+  selector: {app: {{ .Release.Name }}-frontend}
+  ports: [{port: 80, targetPort: 8080}]
+{% endraw %}

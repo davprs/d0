@@ -40,7 +40,7 @@ def test_catalog_directory_disagreement_fails(bundled_release_copy: Path) -> Non
 
     def remove_declaration(data: object) -> None:
         assert isinstance(data, dict)
-        data["packs"].remove("web")
+        data["packs"].remove("api")
 
     update_yaml(catalog_path, remove_declaration)
     with pytest.raises(ReleaseError, match="Catalog and pack directories disagree"):
@@ -52,10 +52,10 @@ def test_missing_lock_fails(bundled_release_copy: Path) -> None:
 
     def remove_lock(data: object) -> None:
         assert isinstance(data, dict)
-        del data["dependencies"]["d0-fixture-web"]
+        del data["dependencies"]["flask"]
 
     update_yaml(lock_path, remove_lock)
-    with pytest.raises(ReleaseError, match="web.*d0-fixture-web.*no release lock"):
+    with pytest.raises(ReleaseError, match="api.*flask.*no release lock"):
         Release.from_path(bundled_release_copy)
 
 

@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { expect, test } from '@playwright/test';
+
+test('production UI hydrates under enforced external-script CSP', async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const response = await request.get('/');
+  const csp = response.headers()['content-security-policy'] || '';
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).not.toContain('unsafe-eval');
+  expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+  const html = await response.text();
+  expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '{{ project.name }}', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Check readiness' }).click();
+{% if "api" in modules %}  await expect(page.getByText('Application ready')).toBeVisible();
+{% else %}  await expect(page.getByText('Static frontend ready')).toBeVisible();
+{% endif %}  expect(errors).toEqual([]);
+});
+
+test('deep links return the unchanged application shell', async ({ request }) => {
+  const root = await (await request.get('/')).text();
+  const deep = await request.get('/deep/link');
+  expect(deep.status()).toBe(200);
+  expect(await deep.text()).toBe(root);
+});

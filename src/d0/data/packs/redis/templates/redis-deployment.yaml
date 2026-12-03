@@ -1,0 +1,43 @@
+{% raw %}# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-redis
+spec:
+  serviceName: {{ .Release.Name }}-redis
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-redis}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-redis}
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.images.redis | quote }}
+          command: [sh, -c]
+          args: ['exec redis-server --appendonly yes --requirepass "$REDIS_PASSWORD"']
+          env:
+            - {name: REDIS_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: REDIS_PASSWORD}}}
+          ports: [{containerPort: 6379}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          readinessProbe:
+            exec: {command: [sh, -c, 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning ping | grep PONG']}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {memory: 256Mi}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ .Values.volumeSizes.redisData | quote }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  clusterIP: None
+  selector: {app: {{ .Release.Name }}-redis}
+  ports: [{port: 6379, targetPort: 6379}]
+{% endraw %}

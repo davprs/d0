@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM node:{{ dependencies["node-image"] }} AS frontend-build
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build && npm test -- --watch=false
+
+FROM nginx:{{ dependencies["nginx-image"] }} AS runtime
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY --from=frontend-build /build/dist/frontend/browser/ /usr/share/nginx/html/
+USER 101
+EXPOSE 8080

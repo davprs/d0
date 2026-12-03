@@ -1,0 +1,114 @@
+{% raw %}# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-postgres
+spec:
+  serviceName: {{ .Release.Name }}-postgres
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-postgres}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.images.postgres | quote }}
+          env:
+            - {name: POSTGRES_DB, value: postgres}
+            - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: POSTGRES_ADMIN_PASSWORD}}}
+          ports: [{containerPort: 5432}]
+          volumeMounts: [{name: data, mountPath: /var/lib/postgresql}]
+          readinessProbe:
+            exec: {command: [pg_isready, -U, postgres, -d, postgres]}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 512Mi}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: {{ .Values.volumeSizes.postgresData | quote }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  clusterIP: None
+  selector: {app: {{ .Release.Name }}-postgres}
+  ports: [{port: 5432, targetPort: 5432}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-postgres-init
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: init
+          image: {{ .Values.images.postgresOperations | quote }}
+          command: [sh, /operations/init.sh]
+          env:
+            - {name: POSTGRES_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: POSTGRES_ADMIN_PASSWORD}}}
+            - {name: APP_MIGRATION_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_MIGRATION_PASSWORD}}}
+            - {name: APP_RUNTIME_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_RUNTIME_PASSWORD}}}
+            - {name: RESTIC_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: RESTIC_PASSWORD}}}
+            - {name: RESTIC_REPOSITORY, value: /repository}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-postgres-migrate
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ .Values.images.postgresOperations | quote }}
+          command: [sh, /operations/migrate.sh]
+          env:
+            - {name: POSTGRES_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: POSTGRES_ADMIN_PASSWORD}}}
+            - {name: APP_MIGRATION_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_MIGRATION_PASSWORD}}}
+            - {name: APP_RUNTIME_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_RUNTIME_PASSWORD}}}
+            - {name: RESTIC_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: RESTIC_PASSWORD}}}
+            - {name: RESTIC_REPOSITORY, value: /repository}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Name }}-postgres-backups
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: {{ .Values.volumeSizes.postgresBackups | quote }}}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}-postgres-backup
+spec:
+  schedule: {{ .Values.backupSchedule | quote }}
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: {{ .Values.images.postgresOperations | quote }}
+              command: [sh, /operations/backup.sh]
+              env:
+                - {name: POSTGRES_ADMIN_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: POSTGRES_ADMIN_PASSWORD}}}
+                - {name: APP_MIGRATION_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_MIGRATION_PASSWORD}}}
+                - {name: APP_RUNTIME_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: APP_RUNTIME_PASSWORD}}}
+                - {name: RESTIC_PASSWORD, valueFrom: {secretKeyRef: {name: {{ .Values.secretName | quote }}, key: RESTIC_PASSWORD}}}
+                - {name: RESTIC_REPOSITORY, value: /repository}
+              volumeMounts: [{name: backups, mountPath: /repository}, {name: work, mountPath: /backup}]
+          volumes:
+            - {name: backups, persistentVolumeClaim: {claimName: {{ .Release.Name }}-postgres-backups}}
+            - {name: work, emptyDir: {}}
+{% endraw %}

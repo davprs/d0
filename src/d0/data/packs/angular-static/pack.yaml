@@ -1,0 +1,91 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: angular-static
+dependencies: ["@angular/cli", "@angular/core", "@playwright/test", "@spartan-ng/brain", "@spartan-ng/cli", nginx-image, node-image, playwright-image, tailwindcss]
+artifacts:
+  - {source: templates/package.json, target: frontend/package.json}
+  - {source: templates/package-lock.json, target: frontend/package-lock.json}
+  - {source: templates/angular.json, target: frontend/angular.json}
+  - {source: templates/tsconfig.json, target: frontend/tsconfig.json}
+  - {source: templates/tsconfig.app.json, target: frontend/tsconfig.app.json}
+  - {source: templates/tsconfig.spec.json, target: frontend/tsconfig.spec.json}
+  - {source: templates/editorconfig, target: frontend/.editorconfig}
+  - {source: templates/prettierrc, target: frontend/.prettierrc}
+  - {source: templates/main.ts, target: frontend/src/main.ts}
+  - {source: templates/index.html.j2, target: frontend/src/index.html}
+  - {source: templates/styles.css, target: frontend/src/styles.css}
+  - {source: templates/favicon.svg, target: frontend/public/favicon.svg}
+  - {source: templates/app.ts.j2, target: frontend/src/app/app.ts}
+  - {source: templates/app.html.j2, target: frontend/src/app/app.html}
+  - {source: templates/app.css, target: frontend/src/app/app.css}
+  - {source: templates/app.config.ts, target: frontend/src/app/app.config.ts}
+  - {source: templates/app.routes.ts, target: frontend/src/app/app.routes.ts}
+  - {source: templates/app.spec.ts.j2, target: frontend/src/app/app.spec.ts}
+  - {source: templates/playwright.config.ts, target: frontend/playwright.config.ts}
+  - {source: templates/browser.spec.ts.j2, target: frontend/tests/browser.spec.ts}
+  - {source: templates/frontend.Dockerfile.j2, target: docker/frontend.Dockerfile}
+  - {source: templates/nginx.conf.j2, target: docker/nginx.conf}
+  - {source: templates/frontend-deployment.yaml, target: helm/application/templates/frontend.yaml}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        angular-static: {enabled: true, owner: angular-static}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        angular-static:
+          tests: {command: "docker build --target frontend-build -f docker/frontend.Dockerfile ."}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `angular-static`: Angular, Spartan NG and enforced-CSP Nginx static delivery
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Angular Static Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+  - target: compose.yaml
+    kind: yaml
+    value:
+      services:
+        frontend:
+          build: {context: ., dockerfile: docker/frontend.Dockerfile, target: runtime}
+          image: '{{ project.name }}-frontend:local'
+          restart: unless-stopped
+          networks: [backend, edge]
+          ports: ["${HTTP_PORT:-8080}:8080"]
+          depends_on:
+            api:
+              $when: api
+              value: {condition: service_healthy}
+          healthcheck:
+            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        frontend:
+          module: angular-static
+          kind: stateless
+          port: 8080
+          dependencies:
+            services:
+              - {$when: api, value: api}
+          health:
+            startup:
+              test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+              start_period_seconds: 20
+            readiness:
+              test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+            liveness:
+              test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]
+          networks: [backend, edge]
+          exposure: public

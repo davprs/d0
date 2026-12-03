@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+. ./.env.local
+{% if "angular-static" in modules %}base="http://127.0.0.1:${HTTP_PORT:-8080}"
+{% elif "api" in modules %}base="http://127.0.0.1:8000"
+{% else %}echo 'No HTTP module selected; structural generation checks apply'
+exit 0
+{% endif %}{% if "angular-static" in modules %}curl --fail --silent --show-error --dump-header /tmp/d0-smoke-headers "$base/" --output /tmp/d0-smoke-index
+grep -qi '^Content-Security-Policy:.*script-src '\''self'\''' /tmp/d0-smoke-headers
+! grep -qi 'unsafe-eval' /tmp/d0-smoke-headers
+if grep -Eio '<script[^>]*>' /tmp/d0-smoke-index | grep -Eiv 'src=' | grep -q .; then
+  echo 'Inline script found despite external-script CSP' >&2
+  exit 1
+fi
+grep -q '<app-root' /tmp/d0-smoke-index
+{% endif %}{% if "api" in modules %}curl --fail --silent --show-error "$base/api/v1/health" | grep -q '"status":"ok"'
+curl --fail --silent --show-error "$base/api/v1/openapi.json" --output /tmp/d0-smoke-openapi
+grep -q '"openapi":"3\.' /tmp/d0-smoke-openapi
+status=$(curl --silent --dump-header /tmp/d0-smoke-problem.headers --output /tmp/d0-smoke-problem --write-out '%{http_code}' "$base/api/v1/not-found")
+test "$status" = 404
+grep -qi '^Content-Type: application/problem+json' /tmp/d0-smoke-problem.headers
+grep -q '"status":404' /tmp/d0-smoke-problem
+grep -q '"type":"urn:d0:' /tmp/d0-smoke-problem
+{% if "postgres" in modules %}created=$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"title":"smoke","content":"real PostgreSQL CRUD"}' "$base/api/v1/notes")
+id=$(printf '%s' "$created" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+test -n "$id"
+curl --fail --silent --show-error "$base/api/v1/notes/$id" | grep -q 'real PostgreSQL CRUD'
+curl --fail --silent --show-error -X PATCH -H 'Content-Type: application/json' -d '{"title":"updated"}' "$base/api/v1/notes/$id" | grep -q 'updated'
+curl --fail --silent --show-error -X DELETE --output /dev/null "$base/api/v1/notes/$id"
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/notes/$id")
+test "$status" = 404
+{% endif %}{% endif %}echo 'Smoke checks passed'

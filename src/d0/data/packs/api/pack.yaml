@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: api
+dependencies: [flask, flask-openapi3, gunicorn, pydantic, python-image, pytest]
+artifacts:
+  - {source: templates/pyproject.toml.j2, target: pyproject.toml}
+  - {source: templates/requirements.lock.j2, target: requirements.lock}
+  - {source: templates/init.py, target: src/app/__init__.py}
+  - {source: templates/wsgi.py, target: src/app/wsgi.py}
+  - {source: templates/application.py.j2, target: src/app/application.py}
+  - {source: templates/errors.py, target: src/app/errors.py}
+  - {source: templates/schemas.py, target: src/app/schemas.py}
+  - {source: templates/gunicorn.conf.py, target: docker/gunicorn.conf.py}
+  - {source: templates/api.Dockerfile.j2, target: docker/api.Dockerfile}
+  - {source: templates/test_api.py.j2, target: tests/test_api.py}
+  - {source: templates/api-deployment.yaml, target: helm/application/templates/api.yaml}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        api: {enabled: true, owner: api}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        api:
+          tests: {command: "docker build --target test -f docker/api.Dockerfile ."}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `api`: Flask/Gunicorn, code-first OpenAPI, RFC 9457 and optional persistence adapters
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 API Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+  - target: compose.yaml
+    kind: yaml
+    value:
+      services:
+        api:
+          build: {context: ., dockerfile: docker/api.Dockerfile, target: runtime}
+          image: '{{ project.name }}-api:local'
+          restart: unless-stopped
+          environment:
+            APP_DATABASE_URL:
+              $when: postgres
+              value: postgresql+psycopg://app_runtime:${APP_RUNTIME_PASSWORD}@postgres:5432/app
+            REDIS_URL:
+              $when: redis
+              value: redis://:${REDIS_PASSWORD}@redis:6379/0
+          networks: [backend, edge]
+          ports: ["8000:8000"]
+          healthcheck:
+            test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+            interval: 5s
+            timeout: 3s
+            retries: 20
+          depends_on:
+            postgres:
+              $when: postgres
+              value: {condition: service_healthy}
+            postgres-migrate:
+              $when: postgres
+              value: {condition: service_completed_successfully}
+            redis:
+              $when: redis
+              value: {condition: service_healthy}
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        api:
+          module: api
+          kind: stateless
+          port: 8000
+          dependencies:
+            services:
+              - {$when: postgres, value: postgres}
+              - {$when: redis, value: redis}
+            jobs:
+              - {$when: postgres, value: postgres-migrate}
+          health:
+            startup:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+              start_period_seconds: 30
+            readiness:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready')"]
+            liveness:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+          networks: [backend, edge]
+          exposure: internal
+          secret_refs:
+            - {$when: postgres, value: app-runtime}
+            - {$when: redis, value: redis-credentials}
