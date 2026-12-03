@@ -39,7 +39,7 @@ The destination must be absent or an existing empty directory. Generation render
 
 The bundled `core`, `web`, `worker`, database-variant, and cache-variant packs are realistic **fixtures for testing the engine**, not Angular, Flask, or deployable application implementations. Their source, tests, configuration, notices, CI jobs, and documentation are pruned as one dependency-closed unit. The bundled `expected-matrix.json` identifies all 17 unique valid fixture configurations; repository tests double-generate each one, assert positive and negative pruning, and execute every generated pack check referenced by `acceptance/modules.yaml`.
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for DCO, independent-review, provenance, and acceptance requirements, and [`SECURITY.md`](SECURITY.md) for private vulnerability reporting and support boundaries.
+Run `make acceptance-check` for the synthetic and real generator-fixture acceptance matrices and see [`docs/acceptance.md`](docs/acceptance.md) for their public JSON/CLI interfaces. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for DCO, independent-review, provenance, and acceptance requirements, and [`SECURITY.md`](SECURITY.md) for private vulnerability reporting and support boundaries.
 
 ## Website
 

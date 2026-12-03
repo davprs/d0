@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://d0.dev/schemas/result-v1.schema.json",
+  "title": "d0 Acceptance Result v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "configuration_id", "matrix_sha256", "source_revision", "checks"],
+  "properties": {
+    "schema_version": {"const": "d0.acceptance-result/v1"},
+    "configuration_id": {"type": "string", "pattern": "^cfg-[0-9a-f]{64}$"},
+    "matrix_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_revision": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "required", "status", "reason", "quarantined", "attempts", "artifacts"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"},
+          "required": {"type": "boolean"},
+          "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "INAPPLICABLE"]},
+          "reason": {"type": ["string", "null"], "minLength": 1},
+          "quarantined": {"type": "boolean"},
+          "attempts": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["number", "outcome", "message"],
+              "properties": {
+                "number": {"type": "integer", "minimum": 1},
+                "outcome": {"enum": ["PASS", "FAIL", "NOT_RUN", "INAPPLICABLE", "INFRASTRUCTURE_FAILURE"]},
+                "message": {"type": ["string", "null"], "minLength": 1}
+              }
+            }
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "sha256"],
+              "properties": {
+                "path": {"type": "string", "minLength": 1},
+                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

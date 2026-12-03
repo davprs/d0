@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://d0.dev/schemas/acceptance-summary-v1.schema.json",
+  "title": "d0 Acceptance Summary v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "matrix_id", "matrix_sha256", "source_revision", "status", "configuration_count", "check_count", "configurations"],
+  "properties": {
+    "schema_version": {"const": "d0.acceptance-summary/v1"},
+    "matrix_id": {"type": "string"},
+    "matrix_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_revision": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "status": {"const": "PASS"},
+    "configuration_count": {"type": "integer", "minimum": 1},
+    "check_count": {"type": "integer", "minimum": 1},
+    "configurations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "passed", "inapplicable"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^cfg-[0-9a-f]{64}$"},
+          "status": {"const": "PASS"},
+          "passed": {"type": "integer", "minimum": 0},
+          "inapplicable": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

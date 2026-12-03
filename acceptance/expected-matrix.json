@@ -1,0 +1,187 @@
+{
+  "configurations": [
+    {
+      "checks": [
+        "fixture-api/api-smoke",
+        "fixture-base-pruning/artifacts",
+        "fixture-browser/browser-smoke",
+        "fixture-core/double-generation",
+        "fixture-core/generation",
+        "fixture-core/golden",
+        "fixture-core/source-hash"
+      ],
+      "expected_check_count": 7,
+      "features": [],
+      "variants": {
+        "client": "plain"
+      }
+    },
+    {
+      "checks": [
+        "fixture-api/api-smoke",
+        "fixture-api-pruning/artifacts",
+        "fixture-browser/browser-smoke",
+        "fixture-core/double-generation",
+        "fixture-core/generation",
+        "fixture-core/golden",
+        "fixture-core/source-hash"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "fixture-api"
+      ],
+      "variants": {
+        "client": "plain"
+      }
+    },
+    {
+      "checks": [
+        "fixture-browser-pruning/artifacts",
+        "fixture-api/api-smoke",
+        "fixture-browser/browser-smoke",
+        "fixture-core/double-generation",
+        "fixture-core/generation",
+        "fixture-core/golden",
+        "fixture-core/source-hash"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "fixture-api",
+        "fixture-browser"
+      ],
+      "variants": {
+        "client": "styled"
+      }
+    }
+  ],
+  "expected_configuration_count": 3,
+  "matrix_id": "fixture.release-v1",
+  "packs": {
+    "fixture-api": {
+      "checks": {
+        "api-smoke": {
+          "kind": "fixture",
+          "required": true,
+          "requires_feature": "fixture-api"
+        }
+      }
+    },
+    "fixture-api-pruning": {
+      "checks": {
+        "artifacts": {
+          "assertions": [
+            {
+              "path": "base.txt",
+              "present": true
+            },
+            {
+              "path": "api.txt",
+              "present": true
+            },
+            {
+              "path": "browser.txt",
+              "present": false
+            },
+            {
+              "path": "legacy.txt",
+              "present": false
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "fixture-base-pruning": {
+      "checks": {
+        "artifacts": {
+          "assertions": [
+            {
+              "path": "base.txt",
+              "present": true
+            },
+            {
+              "path": "api.txt",
+              "present": false
+            },
+            {
+              "path": "browser.txt",
+              "present": false
+            },
+            {
+              "path": "legacy.txt",
+              "present": false
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "fixture-browser": {
+      "checks": {
+        "browser-smoke": {
+          "kind": "fixture",
+          "required": true,
+          "requires_feature": "fixture-browser"
+        }
+      }
+    },
+    "fixture-browser-pruning": {
+      "checks": {
+        "artifacts": {
+          "assertions": [
+            {
+              "path": "base.txt",
+              "present": true
+            },
+            {
+              "path": "api.txt",
+              "present": true
+            },
+            {
+              "path": "browser.txt",
+              "present": true
+            },
+            {
+              "path": "legacy.txt",
+              "present": false
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "fixture-core": {
+      "checks": {
+        "double-generation": {
+          "kind": "double_generation",
+          "required": true,
+          "requires_feature": null
+        },
+        "generation": {
+          "kind": "generation",
+          "required": true,
+          "requires_feature": null
+        },
+        "golden": {
+          "expected": "d0 acceptance fixture\n",
+          "kind": "golden",
+          "path": "base.txt",
+          "required": true,
+          "requires_feature": null
+        },
+        "source-hash": {
+          "kind": "source_hash",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    }
+  },
+  "schema_version": "d0.expected-matrix/v1"
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://d0.dev/schemas/expected-matrix-v1.schema.json",
+  "title": "d0 Expected Matrix v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "matrix_id", "expected_configuration_count", "packs", "configurations"],
+  "properties": {
+    "schema_version": {"const": "d0.expected-matrix/v1"},
+    "matrix_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$"},
+    "expected_configuration_count": {"type": "integer", "minimum": 1},
+    "packs": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["checks"],
+        "properties": {
+          "checks": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
+            "additionalProperties": {"$ref": "#/$defs/check"}
+          }
+        }
+      }
+    },
+    "configurations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["features", "variants", "checks", "expected_check_count"],
+        "properties": {
+          "features": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+          },
+          "variants": {
+            "type": "object",
+            "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
+            "additionalProperties": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+          },
+          "checks": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$"}
+          },
+          "expected_check_count": {"type": "integer", "minimum": 1}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "required", "requires_feature"],
+      "properties": {
+        "kind": {"enum": ["generation", "source_hash", "double_generation", "pruning", "golden", "subprocess", "fixture"]},
+        "required": {"type": "boolean"},
+        "requires_feature": {"type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]*$"},
+        "assertions": {
+          "type": "array",
+          "minItems": 2,
+          "allOf": [
+            {
+              "contains": {
+                "required": ["present"],
+                "properties": {"present": {"const": true}}
+              },
+              "minContains": 1
+            },
+            {
+              "contains": {
+                "required": ["present"],
+                "properties": {"present": {"const": false}}
+              },
+              "minContains": 1
+            }
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "present"],
+            "properties": {
+              "path": {"type": "string", "minLength": 1},
+              "present": {"type": "boolean"}
+            }
+          }
+        },
+        "path": {"type": "string", "minLength": 1},
+        "expected": {"type": "string"},
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "phase": {"enum": ["browser", "api"]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"const": "pruning"}}},
+          "then": {"required": ["assertions"]}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "golden"}}},
+          "then": {"required": ["path", "expected"]}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "subprocess"}}},
+          "then": {"required": ["command", "phase"]}
+        }
+      ]
+    }
+  }
+}
