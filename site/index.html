@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#F4F1EA">
-    <meta name="description" content="d0 is a public blueprint for an opinionated, AI-assisted generator of complete on-prem web services—composed from one versioned project profile.">
+    <meta name="description" content="Explore d0's public blueprint for prunable on-prem web services with Angular, Flask, S3-compatible storage, observability, and consent-first analytics.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://davprs.github.io/d0/">
     <meta property="og:title" content="d0 — A whole web service. One clear profile.">
-    <meta property="og:description" content="Explore d0's plan for deterministic, prunable, self-hosted web-project foundations.">
+    <meta property="og:description" content="Explore d0's plan for deterministic, prunable web-service foundations—from UI variants to S3 storage and observability.">
     <meta property="og:image" content="https://davprs.github.io/d0/social-card.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -49,7 +49,7 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> PUBLIC BLUEPRINT · ON-PREM BY DESIGN</p>
           <h1 id="hero-title">A whole web service.<br><span>One clear profile.</span></h1>
-          <p class="hero-lead">d0 is designing an opinionated generator and coding-agent skill that turn one <code>d0.yaml</code> into a complete, prunable web-project foundation.</p>
+          <p class="hero-lead">d0 is designing an opinionated Python generator and coding-agent skill that turn one <code>d0.yaml</code> into a complete, prunable web-service foundation—from UI variants to storage and observability.</p>
           <div class="hero-actions">
             <a class="button button--primary" href="#playground">Sketch a variant <span aria-hidden="true">→</span></a>
             <a class="text-link" href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
@@ -84,7 +84,7 @@
             <article class="stack-node stack-node--frontend" data-module="frontend">
               <div class="node-topline"><span class="node-type">FRONTEND</span><span class="node-port" aria-hidden="true"></span></div>
               <h3>Angular</h3>
-              <p><span data-rendering>SSR</span> · Tailwind · Spartan NG</p>
+              <p><span data-rendering>SSR</span> · UI variants · themes</p>
             </article>
             <article class="stack-node stack-node--api" data-module="api">
               <div class="node-topline"><span class="node-type">API</span><span class="node-port" aria-hidden="true"></span></div>
@@ -104,12 +104,22 @@
             <article class="stack-node stack-node--jobs" data-module="jobs">
               <div class="node-topline"><span class="node-type">BACKGROUND JOBS</span><span class="node-port" aria-hidden="true"></span></div>
               <h3>Celery + Redis</h3>
-              <p>Workers · one Beat scheduler</p>
+              <p>Workers · optional Beat · read-only Flower</p>
             </article>
-            <article class="stack-node stack-node--console" data-module="console">
-              <div class="node-topline"><span class="node-type">TASK CONSOLE</span><span class="node-port" aria-hidden="true"></span></div>
-              <h3>Flower</h3>
-              <p>Restricted access</p>
+            <article class="stack-node stack-node--storage" data-module="storage">
+              <div class="node-topline"><span class="node-type">OBJECT STORAGE</span><span class="node-port" aria-hidden="true"></span></div>
+              <h3>S3 / SILO</h3>
+              <p>boto3 · private objects · renewable STS</p>
+            </article>
+            <article class="stack-node stack-node--telemetry" data-module="telemetry">
+              <div class="node-topline"><span class="node-type">OBSERVABILITY</span><span class="node-port" aria-hidden="true"></span></div>
+              <h3>Prometheus + Grafana</h3>
+              <p>Metrics · dashboards · alerts</p>
+            </article>
+            <article class="stack-node stack-node--analytics" data-module="analytics">
+              <div class="node-topline"><span class="node-type">PRODUCT ANALYTICS</span><span class="node-port" aria-hidden="true"></span></div>
+              <h3>Matomo</h3>
+              <p>Explicit opt-in · dedicated MariaDB</p>
             </article>
             <article class="stack-node stack-node--edge" data-module="edge">
               <div class="node-topline"><span class="node-type">EDGE</span><span class="node-port" aria-hidden="true"></span></div>
@@ -121,28 +131,25 @@
           <div class="profile-preview">
             <div class="profile-preview__topline">
               <span class="mono-label">ILLUSTRATIVE PROFILE</span>
-              <span class="profile-note">Conceptual schema</span>
+              <span class="profile-note">Illustrative shorthand</span>
             </div>
-            <pre tabindex="0"><code id="profile-code">version: 1
+            <pre tabindex="0"><code id="profile-code">schemaVersion: 1
+d0Version: "&lt;release&gt;"
 project: my-service
-frontend:
-  framework: angular
-  rendering: ssr
+frontend: angular / ssr
 api: flask
 database: postgresql
 identity: keycloak
-jobs:
-  worker: celery
-  broker: redis
-  scheduler: beat
-  console: flower
+jobs: celery + redis
+storage: s3 / silo
+telemetry: prometheus + grafana
+analytics: matomo / opt-in
 edge: nginx
-supply_chain:
-  scans: trivy
-  sbom: true</code></pre>
+backups: restic
+supply_chain: trivy + sboms</code></pre>
           </div>
           <div class="composer-footer">
-            <p id="variant-summary" aria-live="polite">7 blocks · SSR · jobs + console · supply-chain checks</p>
+            <p id="variant-summary" aria-live="polite">9 blocks · SSR · jobs + S3 · telemetry + consent-first analytics</p>
             <button class="remix-button" id="remix-button" type="button" aria-label="Remix to the next illustrative stack variant">Remix <span aria-hidden="true">→</span></button>
           </div>
         </section>
@@ -162,7 +169,7 @@ supply_chain:
             <p class="eyebrow">THE FIRST-RELEASE STACK</p>
             <h2 id="stack-title">Less blank folder.<br>More running start.</h2>
           </div>
-          <p>d0’s first blueprint covers the unglamorous connective tissue between a browser and a production-ready service. Pick the shape you need; leave the compatible version puzzle to d0.</p>
+          <p>d0’s first blueprint covers the unglamorous connective tissue between a browser and a production-ready service. Pick the shape you need—including S3 storage and observability—and leave the compatible version puzzle to d0.</p>
         </div>
 
         <div class="bento-grid">
@@ -184,10 +191,30 @@ supply_chain:
             <div class="feature-icon feature-icon--coral" aria-hidden="true">
               <svg viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 9h17M8 4v5" stroke="currentColor" stroke-width="1.6"/></svg>
             </div>
-            <p class="mono-label">ANGULAR, TWO SHAPES</p>
-            <h3>Render where the route needs it.</h3>
-            <p>The plan supports SSR on Node and static output on Nginx, with Tailwind CSS and Spartan NG. Hydration, caching, browser auth, and CSP are treated as architecture—not cleanup.</p>
-            <div class="tag-row"><span>SSR</span><span>Static</span><span>Strict CSP</span></div>
+            <p class="mono-label">ANGULAR, TWO RENDERING SHAPES</p>
+            <h3>Your UI. One visual language.</h3>
+            <p>Choose SSR on Node or static output on Nginx, with Spartan NG, NG-ZORRO, or PrimeNG. Shared semantic tokens connect flash-free light/dark themes and build-time localization across each variant.</p>
+            <div class="tag-row"><span>3 UI variants</span><span>5 locales</span><span>Strict CSP</span></div>
+          </article>
+
+          <article class="feature-card feature-card--storage">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6M4 11.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </div>
+            <p class="mono-label">S3-COMPATIBLE STORAGE</p>
+            <h3>Private objects. Renewable credentials.</h3>
+            <p>An optional Flask/Celery boto3 adapter targets bundled SILO or a configured external S3 provider. Scoped credentials, private buckets, and real CRUD checks are part of the contract; bundled SILO adds scheduled restic backups and restore drills.</p>
+            <div class="tag-row"><span>SILO</span><span>External S3</span><span>Restic backups</span></div>
+          </article>
+
+          <article class="feature-card feature-card--telemetry feature-card--blue">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 12h4l2.2-6 4.2 12 2.2-6H21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.5" y="3" width="19" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            </div>
+            <p class="mono-label">OBSERVABILITY + PRODUCT ANALYTICS</p>
+            <h3>See the service. Respect the visitor.</h3>
+            <p>Prometheus can stand alone; Grafana adds provisioned dashboards and requires Prometheus. Independent Matomo analytics sends no requests and sets no cookies before explicit opt-in, while metrics exclude secrets and unbounded labels.</p>
+            <div class="tag-row"><span>Metrics</span><span>Dashboards + alerts</span><span>Consent-first analytics</span></div>
           </article>
 
           <article class="feature-card feature-card--small">
@@ -205,7 +232,7 @@ supply_chain:
             </div>
             <p class="mono-label">WORKERS + SCHEDULING</p>
             <h3>Background work, minus the mystery.</h3>
-            <p>Celery workers scale independently. Beat stays singular. Redis durability, Flower exposure, task retries, and shutdown behavior get explicit operational choices.</p>
+            <p>Celery workers scale independently. Scheduled jobs opt into one Beat; Flower is authenticated and read-only by default. Redis durability, retries, and shutdown behavior get explicit operational choices.</p>
           </article>
 
           <article class="feature-card feature-card--small feature-card--blue">
@@ -214,7 +241,7 @@ supply_chain:
             </div>
             <p class="mono-label">FROM LOCAL TO PRODUCTION</p>
             <h3>Convenient locally. Audited beyond.</h3>
-            <p>Local configuration is an explicit overlay. A production audit is planned to catch local-only settings, check security controls, and verify the shape that ships.</p>
+            <p>Local configuration is an explicit overlay. Fail-closed production checks reject unsafe settings, while pinned restic backups and isolated restore drills make recovery part of acceptance.</p>
           </article>
         </div>
       </section>
@@ -232,17 +259,17 @@ supply_chain:
             <li>
               <span class="step-number">01 / PROFILE</span>
               <h3>Describe the project.</h3>
-              <p>Select features in <code>d0.yaml</code>. If you use the agent, <code>design.md</code> and tokens guide the visual layer.</p>
+              <p>Select stable module IDs and variants in a schema-valid <code>d0.yaml</code>. If you use the agent, <code>design.md</code> and tokens guide the visual layer.</p>
             </li>
             <li>
               <span class="step-number">02 / COMPOSE</span>
-              <h3>Compose and prune.</h3>
-              <p>d0 selects compatible versions and composes the blocks. The supported-pruning contract is being defined before implementation.</p>
+              <h3>Plan, compose, and prune.</h3>
+              <p>d0 resolves release-owned versions and dependency closure, materializes the blocks, then removes unused owned artifacts. Invalid selections fail before handoff.</p>
             </li>
             <li>
               <span class="step-number">03 / VERIFY</span>
-              <h3>Run the gauntlet.</h3>
-              <p>Generated checks cover startup, migrations, auth, async tasks, production controls, and every declared supported variant.</p>
+              <h3>Prove the actual repository.</h3>
+              <p>Compose and Helm checks cover retained UI, auth, jobs, storage, metrics, consent, backups, and restores. Required failures block handoff.</p>
             </li>
             <li>
               <span class="step-number">04 / OWN</span>
@@ -266,15 +293,15 @@ supply_chain:
         <div class="principle-list">
           <article>
             <span class="principle-index" aria-hidden="true">A</span>
-            <div><h3>Versions are d0’s job.</h3><p>You select and prune features. The generator chooses a mutually compatible set, then tests declared combinations in pull requests and full release matrices.</p></div>
+            <div><h3>Every valid subset is a real target.</h3><p>You select and prune features; d0 owns compatible versions. Pull requests check affected paths, while scheduled and release pipelines exercise the complete valid-configuration matrix.</p></div>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">B</span>
-            <div><h3>Supply-chain checks need teeth.</h3><p>Equivalent GitHub Actions and GitLab CI, blocking Trivy policy, SBOMs, immutable image tags, and Harbor publishing restricted to protected release refs.</p></div>
+            <div><h3>Scans inform. Broken controls block.</h3><p>Trivy reports are mandatory, but CVE counts alone do not fail CI. Scanner failures, detected secrets, and required control failures still block; SBOMs and digest-based Harbor publishing preserve evidence.</p></div>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">C</span>
-            <div><h3>Privacy helpers, not compliance theatre.</h3><p>Privacy-oriented defaults, retention controls, data-rights hooks, and operational documents can help. They never amount to automatic GDPR compliance.</p></div>
+            <div><h3>Privacy helpers, not compliance theatre.</h3><p>Matomo stays silent before explicit opt-in and stops subsequent tracking on withdrawal. Retention controls and data-rights workflows help, but never amount to automatic GDPR compliance.</p></div>
           </article>
           <article>
             <span class="principle-index" aria-hidden="true">D</span>
@@ -292,10 +319,10 @@ supply_chain:
             <a class="button button--light" href="https://github.com/davprs/d0" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
           </div>
           <div class="decision-board" role="group" aria-label="Selected project decisions">
-            <article><span class="decision-id">PROJECT PROFILE</span><strong>Profile + free-pruning contract</strong><span>In design</span></article>
-            <article><span class="decision-id">ACCEPTANCE CONTRACT</span><strong>Generated repository acceptance</strong><span>In design</span></article>
-            <article><span class="decision-id">AGENT WORKFLOW</span><strong>Ordered execution + handoff</strong><span>In design</span></article>
-            <article><span class="decision-id">TEST MATRIX</span><strong>Supported-pruning verification</strong><span>In design</span></article>
+            <article><span class="decision-id">PROJECT PROFILE</span><strong>Stable module IDs + free pruning</strong><span>Contract settled</span></article>
+            <article><span class="decision-id">OBJECT STORAGE</span><strong>Private S3 objects + renewable credentials</strong><span>Contract settled</span></article>
+            <article><span class="decision-id">OBSERVABILITY</span><strong>Metrics, dashboards + consent-first analytics</strong><span>Contract settled</span></article>
+            <article><span class="decision-id">TEST MATRIX</span><strong>Every dependency-valid configuration</strong><span>Contract settled</span></article>
           </div>
         </div>
       </section>

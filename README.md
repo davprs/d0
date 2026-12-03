@@ -4,7 +4,7 @@ An opinionated AI-assisted project to quickly spin up your on-prem web service.
 
 > **Status:** d0 is currently a public implementation blueprint, not a released generator. Research, decisions, and prototypes are being developed publicly.
 
-d0 is designing a versioned `d0.yaml` Project Profile, a deterministic generation engine, a CLI, and a coding-agent skill. The first-release vision covers Angular, Flask, PostgreSQL, Keycloak, Redis/Celery, Nginx, Docker Compose, Helm, and security-conscious CI.
+d0 is designing a versioned `d0.yaml` Project Profile, a deterministic Python generation engine, a thin CLI, and a coding-agent skill. The first-release vision covers selectable Angular UI variants, Flask, PostgreSQL, Keycloak, Redis/Celery, optional S3-compatible storage with bundled SILO, Prometheus/Grafana observability, consent-gated Matomo analytics, Nginx, Docker Compose, Helm, and security-conscious CI.
 
 ## Website
 

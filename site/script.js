@@ -1,63 +1,51 @@
 const variants = {
   static: {
     rendering: "Static",
-    modules: { jobs: false, console: false },
-    summary: "5 blocks · static frontend · no worker · supply-chain checks",
-    profile: `version: 1
+    modules: { jobs: false, storage: false, telemetry: false, analytics: false },
+    summary: "5 blocks · static frontend · core service · supply-chain evidence",
+    profile: `schemaVersion: 1
+d0Version: "<release>"
 project: my-service
-frontend:
-  framework: angular
-  rendering: static
+frontend: angular / static
 api: flask
 database: postgresql
 identity: keycloak
 edge: nginx
-supply_chain:
-  scans: trivy
-  sbom: true`,
+supply_chain: trivy + sboms`,
   },
   async: {
     rendering: "SSR",
-    modules: { jobs: true, console: false },
-    summary: "6 blocks · SSR · background jobs · supply-chain checks",
-    profile: `version: 1
+    modules: { jobs: true, storage: false, telemetry: false, analytics: false },
+    summary: "6 blocks · SSR · background jobs · optional scheduling",
+    profile: `schemaVersion: 1
+d0Version: "<release>"
 project: my-service
-frontend:
-  framework: angular
-  rendering: ssr
+frontend: angular / ssr
 api: flask
 database: postgresql
 identity: keycloak
-jobs:
-  worker: celery
-  broker: redis
-  scheduler: beat
+jobs: celery + redis
 edge: nginx
-supply_chain:
-  scans: trivy
-  sbom: true`,
+supply_chain: trivy + sboms`,
   },
   full: {
     rendering: "SSR",
-    modules: { jobs: true, console: true },
-    summary: "7 blocks · SSR · jobs + console · supply-chain checks",
-    profile: `version: 1
+    modules: { jobs: true, storage: true, telemetry: true, analytics: true },
+    summary: "9 blocks · SSR · jobs + S3 · telemetry + consent-first analytics",
+    profile: `schemaVersion: 1
+d0Version: "<release>"
 project: my-service
-frontend:
-  framework: angular
-  rendering: ssr
+frontend: angular / ssr
 api: flask
 database: postgresql
 identity: keycloak
-jobs:
-  worker: celery
-  broker: redis
-  scheduler: beat
-  console: flower
+jobs: celery + redis
+storage: s3 / silo
+telemetry: prometheus + grafana
+analytics: matomo / opt-in
 edge: nginx
-supply_chain:
-  scans: trivy
-  sbom: true`,
+backups: restic
+supply_chain: trivy + sboms`,
   },
 };
 

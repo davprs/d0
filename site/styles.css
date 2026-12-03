@@ -585,9 +585,20 @@ code {
 }
 
 .stack-node--jobs .node-port,
-.stack-node--console .node-port {
+.stack-node--analytics .node-port {
   border-color: var(--signal-coral);
   background: var(--signal-coral);
+}
+
+.stack-node--storage,
+.stack-node--telemetry {
+  border-color: rgba(43, 89, 255, 0.3);
+}
+
+.stack-node--storage .node-port,
+.stack-node--telemetry .node-port {
+  border-color: var(--studio-cobalt);
+  background: var(--studio-cobalt);
 }
 
 .stack-node--edge {
@@ -747,6 +758,14 @@ code {
 .feature-card--rendering {
   grid-column: span 5;
   background: var(--surface-low);
+}
+
+.feature-card--storage {
+  grid-column: span 5;
+}
+
+.feature-card--telemetry {
+  grid-column: span 7;
 }
 
 .feature-card--small {
@@ -1238,7 +1257,9 @@ code {
   }
 
   .feature-card--engine,
-  .feature-card--rendering {
+  .feature-card--rendering,
+  .feature-card--storage,
+  .feature-card--telemetry {
     grid-column: span 6;
   }
 
@@ -1289,7 +1310,9 @@ code {
   }
 
   .feature-card--engine,
-  .feature-card--rendering {
+  .feature-card--rendering,
+  .feature-card--storage,
+  .feature-card--telemetry {
     grid-column: span 6;
   }
 
@@ -1443,6 +1466,8 @@ code {
 
   .feature-card--engine,
   .feature-card--rendering,
+  .feature-card--storage,
+  .feature-card--telemetry,
   .feature-card--small {
     grid-column: auto;
   }
