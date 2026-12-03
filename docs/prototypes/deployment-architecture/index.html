@@ -1,0 +1,2026 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>d0 deployment architecture — throwaway logic explorer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17221d;
+      --muted: #5c6961;
+      --paper: #f5f6f1;
+      --panel: #ffffff;
+      --line: #d9ded6;
+      --accent: #176b4d;
+      --accent-soft: #e2f0e9;
+      --danger: #a13232;
+      --danger-soft: #fff0ed;
+      --warning: #865b0b;
+      --warning-soft: #fff6dc;
+      --code: #10241c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    header, main { width: min(1500px, calc(100% - 32px)); margin: 0 auto; }
+    header { padding: 42px 0 24px; }
+    h1 { font-size: clamp(28px, 4vw, 46px); line-height: 1.08; margin: 12px 0; max-width: 1000px; }
+    h2 { margin: 0 0 16px; font-size: 22px; }
+    h3 { margin: 0 0 10px; font-size: 17px; }
+    h4 { margin: 0 0 6px; font-size: 14px; }
+    p { margin: 8px 0; }
+    .lede { max-width: 980px; font-size: 17px; color: var(--muted); }
+    .eyebrow, .badge {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+    }
+    .eyebrow { color: #fff; background: var(--danger); }
+    .badge { background: #e9ede8; color: var(--ink); white-space: nowrap; }
+    .badge.pass, .badge.ready, .badge.succeeded { background: var(--accent-soft); color: var(--accent); }
+    .badge.fail, .badge.failed, .badge.invalid, .badge.exhausted { background: var(--danger-soft); color: var(--danger); }
+    .badge.pending, .badge.not-run, .badge.waiting, .badge.running { background: var(--warning-soft); color: var(--warning); }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 22px;
+      margin: 0 0 18px;
+    }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    .danger { color: var(--danger); }
+    .ok { color: var(--accent); }
+    .warning { color: var(--warning); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .card { border: 1px solid var(--line); border-radius: 9px; padding: 15px; background: #fbfcfa; }
+    .card > :last-child { margin-bottom: 0; }
+    dl { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 5px 14px; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    button, input, select {
+      font: inherit;
+      border: 1px solid #b9c3ba;
+      border-radius: 7px;
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+    button { cursor: pointer; font-weight: 650; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger-button { border-color: #d6a09a; color: var(--danger); background: var(--danger-soft); }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    input[type="checkbox"] { width: 17px; height: 17px; vertical-align: middle; }
+    input[type="number"] { width: 76px; }
+    input[type="time"] { width: 110px; }
+    .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .control { display: flex; flex-direction: column; gap: 5px; }
+    .control > span:first-child { color: var(--muted); font-size: 12px; font-weight: 700; }
+    .control.check { flex-direction: row; align-items: center; padding-top: 20px; }
+    .button-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    .control-group { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { text-align: left; vertical-align: top; padding: 10px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    td strong { font-size: 14px; }
+    ul.clean { list-style: none; padding: 0; margin: 4px 0; }
+    ul.clean li { margin: 3px 0; }
+    details { margin-top: 8px; }
+    summary { cursor: pointer; color: var(--accent); font-weight: 650; }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: var(--code);
+      color: #d8eee2;
+      padding: 14px;
+      border-radius: 8px;
+      font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+      max-height: 600px;
+      overflow: auto;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .notice { border-left: 4px solid var(--accent); padding: 10px 14px; background: var(--accent-soft); margin: 12px 0; }
+    .notice.error { border-color: var(--danger); background: var(--danger-soft); }
+    .notice.warn { border-color: var(--warning); background: var(--warning-soft); }
+    .assertions { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 8px; }
+    .assertion { border: 1px solid var(--line); border-radius: 7px; padding: 10px; }
+    .assertion .badge { float: right; margin-left: 8px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+    .tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .scenario-step { display: flex; align-items: center; gap: 12px; margin: 9px 0; }
+    .scenario-step .number { width: 26px; height: 26px; border-radius: 50%; background: #e9ede8; display: grid; place-items: center; font-weight: 750; flex: 0 0 auto; }
+    .scenario-step.done .number { background: var(--accent-soft); color: var(--accent); }
+    .event { border-bottom: 1px solid var(--line); padding: 7px 0; }
+    footer { color: var(--muted); padding: 12px 0 36px; }
+    @media (max-width: 700px) {
+      header, main { width: min(100% - 18px, 1500px); }
+      section { padding: 15px; }
+      dl { grid-template-columns: 1fr; gap: 1px; }
+      dd { margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="eyebrow">Throwaway logic prototype — not a generator</span>
+    <h1>Shared Compose + Helm deployment architecture</h1>
+    <p class="lede"><strong>Question:</strong> can one declarative, module-owned service/resource/job model express topology, initialization, health, persistence, security, backup, and isolated restore without giving Compose and Helm different meanings?</p>
+    <p class="lede">Change modules freely, force failures, and inspect the complete state. Both target views below come from the same embedded catalog as <code>deployment-model.json</code>. No YAML is emitted and nothing here deploys software. Single-node stateful services are deliberate: <strong>no HA or DR claim</strong>.</p>
+  </header>
+
+  <main>
+    <section aria-labelledby="state-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="state-heading">1. Current state</h2>
+          <p class="muted" id="last-event">Initial state</p>
+        </div>
+        <div id="headline-badges"></div>
+      </div>
+      <div id="issues"></div>
+      <div class="grid" id="configuration-state"></div>
+
+      <h3>Module-conditional service topology</h3>
+      <p class="muted small">A waiting or blocked service is not pronounced ready merely because its container started. Expand a service for its complete shared contract.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Service</th><th>Runtime / replicas</th><th>Dependencies</th><th>Health and exposure</th><th>Data and ownership</th></tr></thead>
+          <tbody id="topology"></tbody>
+        </table>
+      </div>
+
+      <div class="control-group">
+        <h3>Initialization and backup jobs</h3>
+        <div class="grid" id="jobs-state"></div>
+      </div>
+      <div class="control-group">
+        <h3>Retained resources and isolated operations</h3>
+        <div class="grid" id="resources-state"></div>
+      </div>
+      <div class="control-group">
+        <h3>Equivalent target meanings</h3>
+        <p class="muted small">These are semantic views, not rendered deployment artifacts. A real implementation must render both and run the identical assertions against both.</p>
+        <div class="grid" id="renderer-state"></div>
+      </div>
+      <div class="control-group">
+        <h3>Shared semantic assertions</h3>
+        <div class="assertions" id="assertions"></div>
+      </div>
+      <details>
+        <summary>Full raw configuration and runtime state</summary>
+        <p class="small muted">The readable panels above include derived service health, resources, and target meanings. This is the underlying pure state after the latest action.</p>
+        <pre id="raw-state"></pre>
+      </details>
+    </section>
+
+    <section aria-labelledby="controls-heading">
+      <h2 id="controls-heading">2. Free-play controls</h2>
+      <p class="muted">Every action remains available. Invalid configurations stay visible in red and block initialization/backup actions rather than being silently corrected. Changing the profile resets runtime jobs so stale success cannot leak into a new topology.</p>
+      <div class="button-row" id="preset-buttons">
+        <button data-action="reset" data-preset="minimal">Minimal profile</button>
+        <button data-action="reset" data-preset="full">Full SSR + all services</button>
+        <button data-action="reset" data-preset="external">Full SSR + external S3</button>
+      </div>
+      <div class="controls">
+        <label class="control"><span>Frontend</span><select data-config="frontend"><option value="static">Static Angular (unchanged files)</option><option value="ssr">Angular SSR (Nginx → Node)</option></select></label>
+        <label class="control"><span>Object storage</span><select data-config="storage"><option value="none">No storage module</option><option value="silo">Bundled single-node SILO</option><option value="external-s3">External S3</option></select></label>
+        <label class="control"><span>Overlay</span><select data-config="environment"><option value="local">Local</option><option value="production">Production</option></select></label>
+        <label class="control"><span>Celery worker replicas</span><input type="number" min="0" max="8" step="1" data-config="workerReplicas"></label>
+        <label class="control"><span>Nginx replicas</span><input type="number" min="1" max="8" step="1" data-replica="nginx"></label>
+        <label class="control"><span>Node SSR replicas</span><input type="number" min="1" max="8" step="1" data-replica="angular-ssr"></label>
+        <label class="control"><span>Flask replicas</span><input type="number" min="1" max="8" step="1" data-replica="flask"></label>
+        <label class="control"><span>Management interfaces</span><select data-config="managementExposure"><option value="internal">Internal / localhost / port-forward</option><option value="allowlisted">Authenticated + allowlisted</option></select></label>
+        <label class="control"><span>Global public allowlist (optional)</span><input data-config="globalAllowlist" placeholder="203.0.113.0/24, 2001:db8::/32"></label>
+        <label class="control"><span>Management allowlist</span><input data-config="managementAllowlist" placeholder="Required when exposed"></label>
+        <label class="control"><span>Trusted proxies</span><input data-config="trustedProxies" placeholder="127.0.0.1, 10.0.0.0/8"></label>
+        <label class="control"><span>Daily backup time (UTC)</span><input type="time" data-config="backupSchedule"></label>
+        <label class="control check"><input type="checkbox" data-config="authentication"><span>Keycloak + dedicated PostgreSQL</span></label>
+        <label class="control check"><input type="checkbox" data-config="scheduling"><span>Celery Beat scheduling</span></label>
+        <label class="control check"><input type="checkbox" data-config="flower"><span>Read-only Flower</span></label>
+        <label class="control check"><input type="checkbox" data-config="sourceBindMounts"><span>Local source bind mounts</span></label>
+        <label class="control check"><input type="checkbox" data-config="debug"><span>Debug / development behavior</span></label>
+        <label class="control check"><input type="checkbox" data-config="imagePinsValid"><span>Production images are digest-pinned</span></label>
+        <label class="control check"><input type="checkbox" data-config="verifiedTls"><span>Verified TLS</span></label>
+      </div>
+
+      <div class="control-group">
+        <h3>Lifecycle actions</h3>
+        <div class="button-row">
+          <button class="primary" data-action="run-initialization">Run / retry initialization</button>
+          <select id="failure-job" aria-label="Initialization job to fail"></select>
+          <button class="danger-button" data-action="fail-initialization">Run until selected job fails</button>
+          <button data-action="run-pg-backups">Run online PostgreSQL backups</button>
+          <button data-action="start-silo-backup">Start cold SILO backup</button>
+          <button data-action="attempt-silo-write">Attempt normal SILO write</button>
+          <button data-action="finish-silo-backup">Finish archive + restart SILO</button>
+          <button data-action="restore-isolated">Restore all completed backups to isolation</button>
+          <button data-action="complete-reconciliation">Complete restore reconciliation</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <h3>Deliberately enter invalid states</h3>
+        <p class="small muted">These buttons really change state; they do not merely display a canned warning.</p>
+        <div class="button-row">
+          <button class="danger-button" data-action="invalid-no-workers">Remove workers but keep Beat + Flower</button>
+          <button class="danger-button" data-action="invalid-beat">Scale Beat to 2</button>
+          <button class="danger-button" data-action="invalid-silo">Scale SILO to 2</button>
+          <button class="danger-button" data-action="invalid-management">Expose management with empty allowlist</button>
+          <button class="danger-button" data-action="invalid-production">Production + source mount + debug + unpinned + no TLS</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <h3>Action and transition history</h3>
+        <div id="events"></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="scenarios-heading">
+      <h2 id="scenarios-heading">3. Guided scenarios</h2>
+      <p class="muted">Starting a scenario resets to a known profile. Each ordered step performs a real transition; inspect Current state after every click.</p>
+      <div class="tabs" id="scenario-tabs"></div>
+      <div id="scenario"></div>
+    </section>
+
+    <footer>Prototype for <a href="https://github.com/davprs/d0/issues/13">davprs/d0#13</a>. State is in memory only and resets on reload. No production generator, real backup, or deployment implementation.</footer>
+  </main>
+
+  <script type="application/json" id="model-data">
+{
+  "modelKind": "d0-shared-deployment-prototype",
+  "schemaVersion": "prototype-1",
+  "prototype": true,
+  "deployable": false,
+  "question": "Can one module-owned service, resource, and job model preserve the same lifecycle and security meaning in Docker Compose and Helm?",
+  "defaults": {
+    "profile": {
+      "frontend": "static",
+      "authentication": false,
+      "workerReplicas": 0,
+      "scheduling": false,
+      "flower": false,
+      "storage": "none",
+      "environment": "local",
+      "managementExposure": "internal",
+      "globalAllowlist": "",
+      "managementAllowlist": "",
+      "trustedProxies": "",
+      "sourceBindMounts": false,
+      "debug": false,
+      "imagePinsValid": true,
+      "verifiedTls": true,
+      "backupSchedule": "02:00",
+      "replicas": {
+        "nginx": 1,
+        "angular-ssr": 1,
+        "flask": 1,
+        "postgres-app": 1,
+        "postgres-keycloak": 1,
+        "redis-app": 1,
+        "redis-celery": 1,
+        "keycloak": 1,
+        "celery-worker": 0,
+        "celery-beat": 1,
+        "flower": 1,
+        "silo": 1
+      }
+    },
+    "initializationAttempts": 3,
+    "backupGenerations": 30
+  },
+  "configurationPolicy": {
+    "profileOwns": [
+      "portable module selections"
+    ],
+    "overlayOwns": [
+      "origins and endpoints",
+      "resource requests and limits",
+      "secret references and delivery",
+      "allowlists and trusted proxies",
+      "backup schedule, repository, retention, and alert references"
+    ],
+    "secretDelivery": [
+      "external environment variable",
+      "mounted file",
+      "Kubernetes Secret, optionally synchronized by external tooling"
+    ],
+    "applicationVaultSdk": false,
+    "unknownOrConflictingInput": "reject",
+    "postHandoffRegeneration": false,
+    "productionOverlay": "explicit and user-owned; never rewritten by setup"
+  },
+  "rendererSemantics": {
+    "compose": {
+      "longRunningService": "Compose service",
+      "statefulService": "single-replica Compose service with named volume",
+      "initialization": "one-shot service with service_completed_successfully dependencies",
+      "dependencyHealth": "service_healthy where required; depends_on alone is not a health claim",
+      "backup": "one-shot backup runner per contribution, invoked by an external local scheduler",
+      "volume": "named volume retained by default",
+      "network": "internal Compose networks; only Nginx publishes intended application routes",
+      "management": "localhost or explicit authenticated, nonempty-allowlisted publication"
+    },
+    "helm": {
+      "longRunningService": "Deployment plus Service",
+      "statefulService": "single-replica StatefulSet plus headless Service and PVC",
+      "initialization": "explicitly orchestrated one-shot Jobs; dependent readiness waits for Job success",
+      "dependencyHealth": "startup, readiness, and liveness probes as appropriate; dependency ordering is explicit",
+      "backup": "CronJob per contribution with concurrencyPolicy Forbid, UTC schedule, and startingDeadlineSeconds",
+      "volume": "PVC retained by default",
+      "network": "NetworkPolicies deny direct backend bypass; only the Nginx entrypoint receives intended public traffic",
+      "management": "internal port-forward or explicit authenticated, nonempty-allowlisted exposure"
+    },
+    "sharedAssertions": "Both semantic views are checked against semanticAssertions; no YAML is generated by this prototype."
+  },
+  "securityContexts": {
+    "non-root-least-privilege": {
+      "runAsNonRoot": true,
+      "allowPrivilegeEscalation": false,
+      "readOnlyRootFilesystem": true,
+      "capabilitiesDrop": [
+        "ALL"
+      ],
+      "writablePaths": "explicit emptyDir or retained data volume only"
+    }
+  },
+  "overlayGuardrails": {
+    "local": {
+      "sourceBindMounts": "allowed only when explicitly selected",
+      "debug": "allowed only when explicitly selected",
+      "imagePins": "local tags permitted",
+      "http": "explicit local relaxation permitted"
+    },
+    "production": {
+      "sourceBindMounts": "forbidden",
+      "debug": "forbidden",
+      "imagePins": "immutable digest required",
+      "tls": "verified TLS required for public and sensitive service connections",
+      "commands": "production WSGI and production frontend assets required",
+      "networkPolicies": "required",
+      "resourceRequestsAndLimits": "required"
+    }
+  },
+  "services": {
+    "nginx": {
+      "displayName": "Nginx edge",
+      "module": "always",
+      "kind": "longRunningService",
+      "image": {
+        "local": "d0/nginx:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [
+          "flask",
+          "angular-ssr"
+        ],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "PUBLIC_ORIGINS",
+        "TRUSTED_PROXIES",
+        "GLOBAL_AND_SERVICE_ALLOWLISTS"
+      ],
+      "secretRefs": [
+        "public-tls-material"
+      ],
+      "health": {
+        "startup": "HTTP health endpoint after bounded configuration startup",
+        "readiness": "HTTP health endpoint and intended upstream routes configured",
+        "liveness": "HTTP health endpoint; no backend-restart side effect"
+      },
+      "volumes": [
+        "static-browser-assets"
+      ],
+      "exposure": {
+        "scope": "public",
+        "routes": "Only intended application and explicitly proxied authentication routes",
+        "management": "No management interface published",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": true
+      },
+      "resources": {
+        "requests": "100m / 128Mi (illustrative)",
+        "limits": "1 / 512Mi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "ready only after active frontend and API dependencies are ready",
+      "backupContributions": [],
+      "frontendServing": {
+        "static": "Nginx serves unchanged Angular browser files",
+        "ssr": "Nginx proxies to the Node Angular SSR service"
+      },
+      "render": {
+        "compose": "Only intended host entrypoint; static files image-mounted read-only or SSR proxy upstream",
+        "helm": "Deployment and public entry Service/Ingress; NetworkPolicy permits intended backends only"
+      }
+    },
+    "angular-ssr": {
+      "displayName": "Angular Node SSR",
+      "module": "ssr",
+      "kind": "longRunningService",
+      "image": {
+        "local": "d0/angular-ssr:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "PUBLIC_ORIGIN",
+        "API_INTERNAL_URL"
+      ],
+      "secretRefs": [],
+      "health": {
+        "startup": "HTTP SSR health with bounded startup",
+        "readiness": "HTTP SSR ready endpoint",
+        "liveness": "HTTP process health; dependency failures do not cause restart loops"
+      },
+      "volumes": [],
+      "exposure": {
+        "scope": "internal",
+        "routes": "Nginx upstream only",
+        "management": "none",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": true
+      },
+      "resources": {
+        "requests": "250m / 256Mi (illustrative)",
+        "limits": "2 / 1Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "production browser and server bundles built before launch; no runtime source mount",
+      "backupContributions": [],
+      "render": {
+        "compose": "Node SSR service on the internal frontend network",
+        "helm": "Deployment and internal ClusterIP Service"
+      }
+    },
+    "flask": {
+      "displayName": "Flask API (production WSGI)",
+      "module": "always",
+      "kind": "longRunningService",
+      "image": {
+        "local": "d0/flask:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [
+          "redis-app"
+        ],
+        "initJobs": [
+          "init-app-database",
+          "init-keycloak-realm",
+          "init-silo"
+        ]
+      },
+      "environmentRefs": [
+        "APP_DATABASE_URL",
+        "APP_REDIS_URL",
+        "KEYCLOAK_ISSUER",
+        "STORAGE_PROVIDER_AND_ENDPOINT",
+        "TRUSTED_PROXY_COUNT"
+      ],
+      "secretRefs": [
+        "app-database-credentials",
+        "app-redis-credentials",
+        "keycloak-client-credentials",
+        "object-storage-credentials"
+      ],
+      "health": {
+        "startup": "WSGI HTTP health with bounded startup after initialization",
+        "readiness": "HTTP ready endpoint checking required dependencies without hiding initialization failure",
+        "liveness": "HTTP process health; no dependency-induced restart storm"
+      },
+      "volumes": [],
+      "exposure": {
+        "scope": "internal",
+        "routes": "Nginx API upstream only; trusted proxy headers accepted only from Nginx",
+        "management": "OpenAPI follows intended application policy; debug and metrics remain restricted",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": true
+      },
+      "resources": {
+        "requests": "250m / 256Mi (illustrative)",
+        "limits": "2 / 1Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "database, active realm/client, and active storage initialization succeed before readiness",
+      "backupContributions": [],
+      "command": "production WSGI server (Gunicorn), never Flask development server in production",
+      "render": {
+        "compose": "Gunicorn service on internal API and data networks",
+        "helm": "Deployment and internal Service with equivalent probes and security context"
+      }
+    },
+    "postgres-app": {
+      "displayName": "Application PostgreSQL",
+      "module": "always",
+      "kind": "statefulService",
+      "image": {
+        "local": "postgres:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "APP_POSTGRES_DATABASE"
+      ],
+      "secretRefs": [
+        "app-postgres-superuser-credentials"
+      ],
+      "health": {
+        "startup": "pg_isready with bounded startup",
+        "readiness": "pg_isready for the application database",
+        "liveness": "pg_isready; initialization status is separate"
+      },
+      "volumes": [
+        "postgres-app-data"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "application and initialization jobs only",
+        "management": "localhost or isolated administrative access only",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "single-writer deployment; no HA or DR claim"
+      },
+      "resources": {
+        "requests": "250m / 512Mi (illustrative)",
+        "limits": "2 / 2Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "health precedes the idempotent application database initialization job",
+      "backupContributions": [
+        {
+          "id": "backup-postgres-app",
+          "kind": "postgresql-online",
+          "method": "pg_dump plus pg_dumpall globals",
+          "sourceVolume": "postgres-app-data",
+          "repositoryVolume": "restic-repository"
+        }
+      ],
+      "render": {
+        "compose": "single service, named data volume, healthcheck, online backup runner contribution",
+        "helm": "single-replica StatefulSet, retained PVC, probes, online backup CronJob contribution"
+      }
+    },
+    "postgres-keycloak": {
+      "displayName": "Keycloak PostgreSQL",
+      "module": "authentication",
+      "kind": "statefulService",
+      "image": {
+        "local": "postgres:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "KEYCLOAK_POSTGRES_DATABASE"
+      ],
+      "secretRefs": [
+        "keycloak-postgres-superuser-credentials"
+      ],
+      "health": {
+        "startup": "pg_isready with bounded startup",
+        "readiness": "pg_isready for the Keycloak database",
+        "liveness": "pg_isready; initialization status is separate"
+      },
+      "volumes": [
+        "postgres-keycloak-data"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "Keycloak and initialization jobs only",
+        "management": "localhost or isolated administrative access only",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "dedicated single-writer deployment; no HA or DR claim"
+      },
+      "resources": {
+        "requests": "250m / 512Mi (illustrative)",
+        "limits": "2 / 2Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "health precedes the idempotent Keycloak database initialization job",
+      "backupContributions": [
+        {
+          "id": "backup-postgres-keycloak",
+          "kind": "postgresql-online",
+          "method": "pg_dump plus pg_dumpall globals",
+          "sourceVolume": "postgres-keycloak-data",
+          "repositoryVolume": "restic-repository"
+        }
+      ],
+      "render": {
+        "compose": "dedicated single service and named volume, independent of application PostgreSQL",
+        "helm": "dedicated single-replica StatefulSet and retained PVC, independent of application PostgreSQL"
+      }
+    },
+    "redis-app": {
+      "displayName": "Application Redis",
+      "module": "always",
+      "kind": "statefulService",
+      "image": {
+        "local": "redis:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "APP_REDIS_PERSISTENCE_POLICY"
+      ],
+      "secretRefs": [
+        "app-redis-credentials"
+      ],
+      "health": {
+        "startup": "authenticated PING with bounded startup",
+        "readiness": "authenticated PING",
+        "liveness": "authenticated PING; persistence state is not hidden"
+      },
+      "volumes": [
+        "redis-app-data"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "application only",
+        "management": "localhost or isolated administrative access only",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "single-node persistent application cache/data service; no HA claim"
+      },
+      "resources": {
+        "requests": "100m / 128Mi (illustrative)",
+        "limits": "1 / 512Mi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "durable RDB and AOF everysec configuration checked before readiness",
+      "backupContributions": [],
+      "persistence": "RDB plus AOF everysec; separate from Celery Redis",
+      "render": {
+        "compose": "single service with dedicated named volume and no queue-key eviction",
+        "helm": "single-replica StatefulSet with dedicated retained PVC and NetworkPolicy"
+      }
+    },
+    "redis-celery": {
+      "displayName": "Celery Redis",
+      "module": "celery",
+      "kind": "statefulService",
+      "image": {
+        "local": "redis:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "CELERY_BROKER_AND_RESULT_PREFIXES",
+        "CELERY_REDIS_PERSISTENCE_POLICY"
+      ],
+      "secretRefs": [
+        "celery-redis-credentials"
+      ],
+      "health": {
+        "startup": "authenticated PING with bounded startup",
+        "readiness": "authenticated PING; not a queue-delivery guarantee",
+        "liveness": "authenticated PING; no queue-backlog restart"
+      },
+      "volumes": [
+        "redis-celery-data"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "workers, Beat, and Flower only",
+        "management": "localhost or isolated administrative access only",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "single-node broker/result deployment; at-least-once-style task semantics, no HA claim"
+      },
+      "resources": {
+        "requests": "100m / 128Mi (illustrative)",
+        "limits": "1 / 512Mi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "durable RDB and AOF everysec, separate broker/result databases or prefixes",
+      "backupContributions": [],
+      "persistence": "RDB plus AOF everysec; no silent queue-key eviction; small loss windows remain documented",
+      "render": {
+        "compose": "dedicated single service and named volume, distinct from application Redis",
+        "helm": "dedicated single-replica StatefulSet and retained PVC, distinct from application Redis"
+      }
+    },
+    "keycloak": {
+      "displayName": "Keycloak",
+      "module": "authentication",
+      "kind": "longRunningService",
+      "image": {
+        "local": "keycloak:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": [
+          "init-keycloak-database"
+        ]
+      },
+      "environmentRefs": [
+        "KEYCLOAK_DATABASE_URL",
+        "KEYCLOAK_PUBLIC_ORIGIN",
+        "KEYCLOAK_TRUSTED_PROXIES"
+      ],
+      "secretRefs": [
+        "keycloak-database-credentials",
+        "keycloak-admin-bootstrap-credentials"
+      ],
+      "health": {
+        "startup": "Keycloak startup endpoint with bounded startup after database initialization",
+        "readiness": "Keycloak ready endpoint",
+        "liveness": "Keycloak health endpoint; realm initialization is a separate job"
+      },
+      "volumes": [],
+      "exposure": {
+        "scope": "internal",
+        "routes": "only intended authentication routes are proxied through Nginx",
+        "management": "admin console internal/localhost/port-forward, or authenticated with nonempty allowlist",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "this prototype does not claim clustered Keycloak HA"
+      },
+      "resources": {
+        "requests": "500m / 1Gi (illustrative)",
+        "limits": "2 / 2Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "database roles/schema job precedes startup; idempotent realm/client job precedes dependent application readiness",
+      "backupContributions": [],
+      "render": {
+        "compose": "internal service with health-gated one-shot database dependency and restricted admin interface",
+        "helm": "Deployment with internal Service, explicit database Job ordering, and restricted admin Service"
+      }
+    },
+    "celery-worker": {
+      "displayName": "Celery workers",
+      "module": "celery",
+      "kind": "longRunningService",
+      "image": {
+        "local": "d0/celery-worker:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [
+          "redis-celery"
+        ],
+        "initJobs": [
+          "init-app-database",
+          "init-keycloak-realm",
+          "init-silo"
+        ]
+      },
+      "environmentRefs": [
+        "APP_DATABASE_URL",
+        "CELERY_BROKER_AND_RESULT_URLS",
+        "TASK_RETRY_AND_TIME_LIMIT_BUDGETS",
+        "STORAGE_PROVIDER_AND_ENDPOINT"
+      ],
+      "secretRefs": [
+        "app-database-credentials",
+        "celery-redis-credentials",
+        "object-storage-credentials"
+      ],
+      "health": {
+        "startup": "bounded worker boot observation; no HTTP server is invented",
+        "readiness": "informational worker heartbeat only; readiness is not queue-delivery control",
+        "liveness": "conservative process/heartbeat signal; never restart merely because a queue is backlogged"
+      },
+      "volumes": [],
+      "exposure": {
+        "scope": "internal",
+        "routes": "no inbound application route",
+        "management": "no control interface",
+        "directBackendBypass": "not applicable; no public listener"
+      },
+      "replicas": {
+        "default": 0,
+        "scalable": true,
+        "source": "workerReplicas",
+        "reason": "independent manual/measured scaling with unique names and cgroup-aware concurrency"
+      },
+      "resources": {
+        "requests": "250m / 256Mi (illustrative)",
+        "limits": "2 / 2Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "required initialization Jobs succeed; late acknowledgement and six-minute warm shutdown budget remain separate from probes",
+      "backupContributions": [],
+      "render": {
+        "compose": "independently scaled worker service with conservative process health and six-minute stop grace",
+        "helm": "independently scaled Deployment with conservative probes and six-minute termination grace"
+      }
+    },
+    "celery-beat": {
+      "displayName": "Celery Beat",
+      "module": "scheduling",
+      "kind": "longRunningService",
+      "image": {
+        "local": "d0/celery-beat:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [
+          "redis-celery",
+          "celery-worker"
+        ],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "CELERY_BROKER_URL",
+        "BEAT_SCHEDULE_DEFINITIONS",
+        "BEAT_CATCHUP_AND_OVERLAP_POLICY"
+      ],
+      "secretRefs": [
+        "celery-redis-credentials"
+      ],
+      "health": {
+        "startup": "bounded process startup and writable persistent schedule state",
+        "readiness": "informational process/schedule signal; no HTTP server is invented",
+        "liveness": "process health only; missed runs or backlog do not trigger restart loops"
+      },
+      "volumes": [
+        "beat-schedule"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "no inbound application route",
+        "management": "no control interface",
+        "directBackendBypass": "not applicable; no public listener"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "exactly": 1,
+        "reason": "exactly one when scheduling; Kubernetes Recreate is not distributed fencing"
+      },
+      "resources": {
+        "requests": "50m / 64Mi (illustrative)",
+        "limits": "500m / 256Mi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "persistent beat schedule; one catch-up within five minutes, older runs skipped; overlap locks emit skips",
+      "backupContributions": [],
+      "render": {
+        "compose": "exactly one service with retained schedule volume; no worker-embedded Beat",
+        "helm": "exactly one Deployment with Recreate strategy and retained schedule PVC"
+      }
+    },
+    "flower": {
+      "displayName": "Flower (read-only)",
+      "module": "flower",
+      "kind": "longRunningService",
+      "image": {
+        "local": "flower:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [
+          "redis-celery",
+          "celery-worker"
+        ],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "CELERY_BROKER_URL",
+        "FLOWER_AUTHENTICATION_AND_ALLOWLIST",
+        "FLOWER_READ_ONLY_POLICY"
+      ],
+      "secretRefs": [
+        "celery-redis-credentials",
+        "flower-authentication-credentials"
+      ],
+      "health": {
+        "startup": "bounded HTTP startup",
+        "readiness": "authenticated/internal HTTP health only",
+        "liveness": "HTTP process health; broker backlog does not restart Flower"
+      },
+      "volumes": [],
+      "exposure": {
+        "scope": "management",
+        "routes": "internal/localhost/port-forward by default; explicit exposure requires authentication and a nonempty allowlist",
+        "management": "authenticated and read-only; administrative controls need a separate explicit policy not enabled here",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "optional single observer; restart-ephemeral history and no persistent volume"
+      },
+      "resources": {
+        "requests": "50m / 64Mi (illustrative)",
+        "limits": "500m / 256Mi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "history, Pub/Sub events, and revoke state are restart-ephemeral; results are not audit history",
+      "backupContributions": [],
+      "render": {
+        "compose": "read-only internal service, no named volume, localhost or authenticated allowlisted publication only",
+        "helm": "read-only internal Deployment and Service, no PVC, port-forward or authenticated allowlisted exposure only"
+      }
+    },
+    "silo": {
+      "displayName": "Bundled SILO (single node)",
+      "module": "silo",
+      "kind": "statefulService",
+      "image": {
+        "local": "silo:local",
+        "production": "PIN_REQUIRED"
+      },
+      "dependencies": {
+        "services": [],
+        "initJobs": []
+      },
+      "environmentRefs": [
+        "SILO_ENDPOINT",
+        "SILO_BUCKET_AND_POLICY_CONFIG"
+      ],
+      "secretRefs": [
+        "silo-root-credentials",
+        "silo-application-credentials"
+      ],
+      "health": {
+        "startup": "storage health with bounded startup",
+        "readiness": "storage ready endpoint after process start; bucket initialization is separate",
+        "liveness": "storage process health; not running while cold volume archival is in progress"
+      },
+      "volumes": [
+        "silo-data"
+      ],
+      "exposure": {
+        "scope": "internal",
+        "routes": "application and initialization jobs only",
+        "management": "SILO Console internal/localhost/port-forward, or authenticated with nonempty allowlist",
+        "directBackendBypass": "denied"
+      },
+      "replicas": {
+        "default": 1,
+        "scalable": false,
+        "reason": "optional single-node bundled storage; no HA or DR claim"
+      },
+      "resources": {
+        "requests": "250m / 512Mi (illustrative)",
+        "limits": "2 / 2Gi (illustrative)"
+      },
+      "securityContext": "non-root-least-privilege",
+      "initialization": "health precedes idempotent bucket/policy job; cold backup quiesces writes and stops SILO before volume archival",
+      "backupContributions": [
+        {
+          "id": "backup-silo",
+          "kind": "silo-cold-volume",
+          "method": "quiesce writes, stop SILO, restic volume archive, restart SILO",
+          "sourceVolume": "silo-data",
+          "repositoryVolume": "restic-repository"
+        }
+      ],
+      "render": {
+        "compose": "single service and retained named volume; backup runner stops and restarts this service around archival",
+        "helm": "single-replica StatefulSet and retained PVC; cold-backup Job coordinates scale/stop, archive, and restart"
+      }
+    }
+  },
+  "volumes": {
+    "postgres-app-data": {
+      "module": "always",
+      "owner": "postgres-app",
+      "retainedByDefault": true,
+      "purpose": "application PostgreSQL data"
+    },
+    "postgres-keycloak-data": {
+      "module": "authentication",
+      "owner": "postgres-keycloak",
+      "retainedByDefault": true,
+      "purpose": "Keycloak PostgreSQL data, separate from application data"
+    },
+    "redis-app-data": {
+      "module": "always",
+      "owner": "redis-app",
+      "retainedByDefault": true,
+      "purpose": "application Redis RDB/AOF persistence"
+    },
+    "redis-celery-data": {
+      "module": "celery",
+      "owner": "redis-celery",
+      "retainedByDefault": true,
+      "purpose": "Celery Redis RDB/AOF persistence, separate from application Redis"
+    },
+    "beat-schedule": {
+      "module": "scheduling",
+      "owner": "celery-beat",
+      "retainedByDefault": true,
+      "purpose": "single Beat persistent schedule state"
+    },
+    "silo-data": {
+      "module": "silo",
+      "owner": "silo",
+      "retainedByDefault": true,
+      "purpose": "bundled SILO object data; cold archived only while quiesced and stopped"
+    },
+    "restic-repository": {
+      "module": "backups",
+      "owner": "backup-jobs",
+      "retainedByDefault": true,
+      "purpose": "separate encrypted restic repository, never the same volume as a backup source"
+    },
+    "static-browser-assets": {
+      "module": "static",
+      "owner": "nginx",
+      "retainedByDefault": false,
+      "purpose": "read-only unchanged Angular browser build artifact; not a mutable application data volume"
+    }
+  },
+  "initializationJobs": {
+    "init-app-database": {
+      "displayName": "Application database roles, schema, and migrations",
+      "module": "always",
+      "dependencies": {
+        "services": [
+          "postgres-app"
+        ],
+        "initJobs": []
+      },
+      "idempotent": true,
+      "maxAttempts": 3,
+      "retry": "bounded exponential backoff with jitter; failures remain visible",
+      "secretRefs": [
+        "app-postgres-superuser-credentials",
+        "app-database-credentials"
+      ],
+      "render": {
+        "compose": "one-shot service; dependents use service_completed_successfully",
+        "helm": "orchestrated Job; dependent readiness is gated on success"
+      }
+    },
+    "init-keycloak-database": {
+      "displayName": "Keycloak database roles and schema",
+      "module": "authentication",
+      "dependencies": {
+        "services": [
+          "postgres-keycloak"
+        ],
+        "initJobs": []
+      },
+      "idempotent": true,
+      "maxAttempts": 3,
+      "retry": "bounded exponential backoff with jitter; failures remain visible",
+      "secretRefs": [
+        "keycloak-postgres-superuser-credentials",
+        "keycloak-database-credentials"
+      ],
+      "render": {
+        "compose": "one-shot service after PostgreSQL health; Keycloak waits for successful completion",
+        "helm": "orchestrated Job after PostgreSQL readiness; Keycloak start/readiness waits for success"
+      }
+    },
+    "init-keycloak-realm": {
+      "displayName": "Keycloak realm and client configuration",
+      "module": "authentication",
+      "dependencies": {
+        "services": [
+          "keycloak"
+        ],
+        "initJobs": []
+      },
+      "idempotent": true,
+      "maxAttempts": 3,
+      "retry": "bounded exponential backoff with jitter; failures remain visible",
+      "secretRefs": [
+        "keycloak-admin-bootstrap-credentials",
+        "keycloak-client-credentials"
+      ],
+      "render": {
+        "compose": "one-shot service after Keycloak health; Flask and workers wait for successful completion",
+        "helm": "orchestrated Job after Keycloak readiness; Flask and workers wait for success"
+      }
+    },
+    "init-silo": {
+      "displayName": "SILO buckets and policies",
+      "module": "silo",
+      "dependencies": {
+        "services": [
+          "silo"
+        ],
+        "initJobs": []
+      },
+      "idempotent": true,
+      "maxAttempts": 3,
+      "retry": "bounded exponential backoff with jitter; failures remain visible",
+      "secretRefs": [
+        "silo-root-credentials",
+        "silo-application-credentials"
+      ],
+      "render": {
+        "compose": "one-shot service after SILO health; Flask and workers wait for successful completion",
+        "helm": "orchestrated Job after SILO readiness; Flask and workers wait for success"
+      }
+    }
+  },
+  "backupPolicy": {
+    "engine": "encrypted restic",
+    "schedule": {
+      "default": "02:00 UTC daily",
+      "configurable": true,
+      "timezone": "UTC"
+    },
+    "helm": {
+      "concurrencyPolicy": "Forbid",
+      "startingDeadlineSeconds": 3600,
+      "missedRunPolicy": "surface deadline miss and alert; do not invent catch-up"
+    },
+    "compose": {
+      "runner": "one-shot per backup contribution",
+      "scheduleOwner": "explicit external local scheduler; not Celery Beat"
+    },
+    "retention": {
+      "dailyGenerations": 30,
+      "prune": true,
+      "checks": true,
+      "finite": true
+    },
+    "repository": {
+      "volume": "restic-repository",
+      "separateFromSources": true,
+      "encrypted": true,
+      "credentialsSecretRef": "restic-repository-credentials",
+      "offSiteCopy": "warn when absent; no DR claim"
+    },
+    "failureHandling": "bounded retries, visible exit status, missed-run/failure alerts",
+    "isolation": {
+      "restoreTarget": "isolated Compose project or Kubernetes namespace",
+      "privacy": "suppress public exposure and outbound notifications/integrations during restore",
+      "reconciliation": "explicit verification and reconciliation before any promoted use",
+      "normalServices": "unchanged",
+      "crossResourceAtomicSnapshot": false
+    },
+    "independentOfCeleryBeat": true,
+    "externalS3": "no SILO service, SILO volume, or SILO backup contribution; provider object-data protection remains external"
+  },
+  "lifecycle": {
+    "localStartup": "one command starts the selected profile and runs required initialization before readiness",
+    "moduleConditionalTargets": "initialization, backup, worker, Beat, Flower, and SILO targets exist only for active contributions",
+    "production": "explicit user-owned production overlay; production checks run before startup",
+    "shutdown": "stop services without deleting named volumes or PVCs by default",
+    "destructiveCleanup": "separate explicit command with volume deletion opt-in",
+    "postHandoff": "edit overlays and redeploy; never regenerate the project"
+  },
+  "semanticAssertions": [
+    {
+      "id": "frontend-shape",
+      "description": "SSR has Nginx proxying to Node SSR; static has Nginx serving unchanged browser files and no Node SSR service."
+    },
+    {
+      "id": "dedicated-state",
+      "description": "Application and Keycloak PostgreSQL are dedicated; application and Celery Redis are separate."
+    },
+    {
+      "id": "single-replica-state",
+      "description": "Stateful services, SILO, and exactly-one Beat never scale; no HA/DR claim is emitted."
+    },
+    {
+      "id": "celery-shape",
+      "description": "Workers scale independently; scheduling has exactly one Beat; Flower is read-only and has no persistent volume."
+    },
+    {
+      "id": "storage-shape",
+      "description": "Bundled SILO is single-node; external S3 emits no SILO service, volume, initialization, or backup."
+    },
+    {
+      "id": "initialization-order",
+      "description": "Idempotent initialization succeeds before dependent readiness, with bounded visible retries in both targets."
+    },
+    {
+      "id": "health-and-exposure",
+      "description": "Signals fit each service; only intended Nginx routes are public and management access is restricted."
+    },
+    {
+      "id": "production-guardrails",
+      "description": "Pinned images, non-root least privilege, no source mounts, resources, network restrictions, and verified TLS hold in production."
+    },
+    {
+      "id": "backup-coverage",
+      "description": "Every retained application/Keycloak PostgreSQL and bundled SILO has an encrypted restic contribution and separate repository."
+    },
+    {
+      "id": "cold-silo-isolation",
+      "description": "Cold SILO backup blocks writes and restarts SILO; restore is isolated with privacy suppression and reconciliation."
+    },
+    {
+      "id": "retention-and-scheduling",
+      "description": "Daily configurable UTC backups retain 30 generations with prune/checks, Forbid/deadline on Helm, alerts, and no Beat coupling."
+    },
+    {
+      "id": "no-semantic-drift",
+      "description": "Compose and Helm views derive from the same model and are evaluated by these same assertions."
+    }
+  ]
+}
+
+  </script>
+
+  <script id="pure-logic">
+    const DeploymentModel = (() => {
+      "use strict";
+
+      function create(model) {
+        const clone = value => JSON.parse(JSON.stringify(value));
+
+        function moduleActive(module, config) {
+          switch (module) {
+            case "always": return true;
+            case "ssr": return config.frontend === "ssr";
+            case "static": return config.frontend === "static";
+            case "authentication": return config.authentication;
+            case "celery": return config.workerReplicas > 0;
+            case "scheduling": return config.scheduling;
+            case "flower": return config.flower;
+            case "silo": return config.storage === "silo";
+            case "backups": return activeBackupContributions(config).length > 0;
+            default: return false;
+          }
+        }
+
+        function activeServiceIds(config) {
+          return Object.keys(model.services).filter(id => moduleActive(model.services[id].module, config));
+        }
+
+        function activeInitJobIds(config) {
+          return Object.keys(model.initializationJobs).filter(id => moduleActive(model.initializationJobs[id].module, config));
+        }
+
+        function activeBackupContributions(config) {
+          return activeServiceIds(config).flatMap(id => model.services[id].backupContributions.map(contribution => ({
+            ...contribution,
+            owner: id
+          })));
+        }
+
+        function activeVolumeIds(config) {
+          return Object.keys(model.volumes).filter(id => moduleActive(model.volumes[id].module, config));
+        }
+
+        function freshRuntime(config, events) {
+          const initialization = {};
+          activeInitJobIds(config).forEach(id => {
+            initialization[id] = { status: "pending", attempts: 0, lastError: null };
+          });
+          const backups = {};
+          activeBackupContributions(config).forEach(contribution => {
+            backups[contribution.id] = { status: "pending", generations: 0, lastError: null };
+          });
+          return {
+            initialization,
+            backups,
+            silo: { phase: config.storage === "silo" ? "normal" : "absent", restartCount: 0, blockedWrites: 0, acceptedWrites: 0 },
+            restore: { status: "none", target: null, privacy: null, reconciliation: null, normalServices: "unchanged" },
+            actionErrors: [],
+            events: events || []
+          };
+        }
+
+        function presetProfile(name) {
+          const profile = clone(model.defaults.profile);
+          if (name === "full" || name === "external" || name === "static") {
+            Object.assign(profile, {
+              frontend: "ssr",
+              authentication: true,
+              workerReplicas: 2,
+              scheduling: true,
+              flower: true,
+              storage: "silo"
+            });
+          }
+          if (name === "external") profile.storage = "external-s3";
+          if (name === "static") profile.frontend = "static";
+          return profile;
+        }
+
+        function makeState(preset) {
+          const config = presetProfile(preset || "minimal");
+          return {
+            config,
+            runtime: freshRuntime(config, [{ kind: "reset", text: `Loaded ${preset || "minimal"} profile; all runtime state reset.` }])
+          };
+        }
+
+        function parseIpv4(ip) {
+          const parts = ip.split(".");
+          if (parts.length !== 4 || parts.some(part => !/^\d{1,3}$/.test(part) || Number(part) > 255 || (part.length > 1 && part.startsWith("0")))) return null;
+          return parts.map(Number).join(".");
+        }
+
+        function expandIpv6(original) {
+          let ip = original.toLowerCase();
+          const last = ip.split(":").pop();
+          if (last && last.includes(".")) {
+            const v4 = parseIpv4(last);
+            if (!v4) return null;
+            const nums = v4.split(".").map(Number);
+            ip = ip.slice(0, ip.length - last.length) + ((nums[0] << 8) | nums[1]).toString(16) + ":" + ((nums[2] << 8) | nums[3]).toString(16);
+          }
+          if (!/^[0-9a-f:.]+$/.test(ip)) return null;
+          const halves = ip.split("::");
+          if (halves.length > 2) return null;
+          const head = halves[0] ? halves[0].split(":") : [];
+          const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+          if (head.concat(tail).some(part => !/^[0-9a-f]{1,4}$/.test(part))) return null;
+          if (halves.length === 1 && head.length !== 8) return null;
+          const missing = 8 - head.length - tail.length;
+          if (halves.length === 2 && missing < 1) return null;
+          const groups = head.concat(Array(Math.max(0, missing)).fill("0"), tail);
+          if (groups.length !== 8) return null;
+          return groups.map(group => group.padStart(4, "0")).join(":");
+        }
+
+        function normalizeAllowlist(value) {
+          if (!value.trim()) return { entries: [], errors: [] };
+          const entries = [];
+          const errors = [];
+          const seen = new Set();
+          value.split(",").forEach(raw => {
+            const item = raw.trim();
+            if (!item) {
+              errors.push("empty list item");
+              return;
+            }
+            const split = item.split("/");
+            if (split.length > 2) {
+              errors.push(`${item}: malformed prefix`);
+              return;
+            }
+            const ip = split[0];
+            let normalizedIp;
+            let max;
+            if (ip.includes(":")) {
+              normalizedIp = expandIpv6(ip);
+              max = 128;
+            } else {
+              normalizedIp = parseIpv4(ip);
+              max = 32;
+            }
+            if (!normalizedIp) {
+              errors.push(`${item}: invalid IP address`);
+              return;
+            }
+            let prefix = max;
+            if (split.length === 2) {
+              if (!/^\d{1,3}$/.test(split[1])) {
+                errors.push(`${item}: invalid prefix`);
+                return;
+              }
+              prefix = Number(split[1]);
+              if (prefix < 0 || prefix > max) {
+                errors.push(`${item}: prefix outside 0–${max}`);
+                return;
+              }
+            }
+            const normalized = `${normalizedIp}/${prefix}`;
+            if (seen.has(normalized)) {
+              errors.push(`${item}: normalized duplicate of ${normalized}`);
+              return;
+            }
+            seen.add(normalized);
+            entries.push(normalized);
+          });
+          return { entries, errors };
+        }
+
+        function validate(state) {
+          const config = state.config;
+          const issues = [];
+          const active = activeServiceIds(config);
+          if (!["static", "ssr"].includes(config.frontend)) issues.push("Frontend must be static or ssr.");
+          if (!["none", "silo", "external-s3"].includes(config.storage)) issues.push("Storage selection is invalid.");
+          if (!Number.isInteger(config.workerReplicas) || config.workerReplicas < 0) issues.push("Worker replicas must be a nonnegative integer.");
+          if (config.scheduling && config.workerReplicas === 0) issues.push("Beat scheduling requires at least one Celery worker; Beat cannot be useful or ready alone.");
+          if (config.flower && config.workerReplicas === 0) issues.push("Flower requires the Celery worker module and its dedicated Redis.");
+          active.forEach(id => {
+            const service = model.services[id];
+            const replicas = id === "celery-worker" ? config.workerReplicas : config.replicas[id];
+            if (service.kind === "statefulService" && replicas !== 1) issues.push(`${service.displayName} is single-replica; requested ${replicas}. No HA behavior is implied.`);
+            if (id === "celery-beat" && replicas !== 1) issues.push(`Celery Beat must be exactly one when scheduling; requested ${replicas}.`);
+            if (service.replicas.scalable && id !== "celery-worker" && (!Number.isInteger(replicas) || replicas < 1)) issues.push(`${service.displayName} replicas must be a positive integer.`);
+          });
+          if (config.managementExposure === "allowlisted" && !config.managementAllowlist.trim()) issues.push("Exposed management interfaces require authentication and a nonempty IP allowlist.");
+          const normalizedAllowlists = {};
+          [["globalAllowlist", "Global public allowlist"], ["managementAllowlist", "Management allowlist"], ["trustedProxies", "Trusted proxy list"]].forEach(([field, label]) => {
+            const normalized = normalizeAllowlist(String(config[field] || ""));
+            normalizedAllowlists[field] = normalized.entries;
+            normalized.errors.forEach(error => issues.push(`${label}: ${error}.`));
+          });
+          if (config.environment === "production") {
+            if (config.sourceBindMounts) issues.push("Production forbids source bind mounts.");
+            if (config.debug) issues.push("Production forbids debug and development behavior.");
+            if (!config.imagePinsValid) issues.push("Production requires immutable digest-pinned images.");
+            if (!config.verifiedTls) issues.push("Production requires verified TLS for public and sensitive service connections.");
+          }
+          return { issues, normalizedAllowlists };
+        }
+
+        function addEvent(state, text, kind) {
+          state.runtime.events.unshift({ kind: kind || "action", text });
+        }
+
+        function reject(state, text) {
+          const next = clone(state);
+          next.runtime.actionErrors.push(text);
+          addEvent(next, `Rejected: ${text}`, "rejected");
+          return next;
+        }
+
+        function serviceStatus(state, id, visiting) {
+          const config = state.config;
+          if (!activeServiceIds(config).includes(id)) return "absent";
+          if (validate(state).issues.length) return "invalid configuration";
+          if (id === "silo" && state.runtime.silo.phase === "quiesced-stopped") return "stopped for cold backup";
+          const service = model.services[id];
+          for (const jobId of service.dependencies.initJobs) {
+            if (!activeInitJobIds(config).includes(jobId)) continue;
+            const job = state.runtime.initialization[jobId];
+            if (!job || job.status === "pending") return `waiting for ${jobId}`;
+            if (job.status === "failed") return `blocked by ${jobId}`;
+          }
+          const seen = visiting || new Set();
+          if (seen.has(id)) return "dependency cycle";
+          seen.add(id);
+          for (const dependencyId of service.dependencies.services) {
+            if (!activeServiceIds(config).includes(dependencyId)) continue;
+            const status = serviceStatus(state, dependencyId, new Set(seen));
+            if (status !== "ready") return `waiting for ${dependencyId}`;
+          }
+          return "ready";
+        }
+
+        function check(id, status, detail) {
+          const assertion = model.semanticAssertions.find(item => item.id === id);
+          return { id, description: assertion.description, status, detail: detail || "" };
+        }
+
+        function semanticChecks(state, derivedServices, volumes, contributions) {
+          const config = state.config;
+          const ids = derivedServices.map(service => service.id);
+          const issues = validate(state).issues;
+          const allInitSucceeded = Object.values(state.runtime.initialization).every(job => job.status === "succeeded");
+          const anyInitFailed = Object.values(state.runtime.initialization).some(job => job.status === "failed");
+          const checks = [
+            check("frontend-shape", config.frontend === "ssr" ? (ids.includes("angular-ssr") ? "pass" : "fail") : (!ids.includes("angular-ssr") && volumes.includes("static-browser-assets") ? "pass" : "fail"), config.frontend === "ssr" ? "Nginx proxies to Node SSR." : "Nginx serves unchanged browser files."),
+            check("dedicated-state", (config.authentication ? ids.includes("postgres-app") && ids.includes("postgres-keycloak") : true) && (config.workerReplicas > 0 ? ids.includes("redis-app") && ids.includes("redis-celery") : true) ? "pass" : "fail"),
+            check("single-replica-state", issues.some(issue => /single-replica|exactly one/.test(issue)) ? "fail" : "pass", "Manual scaling is limited to Nginx, Node SSR, Flask, and workers."),
+            check("celery-shape", (config.scheduling || config.flower) && config.workerReplicas === 0 ? "fail" : "pass", "Flower has no volume and is read-only; Beat owns its schedule volume."),
+            check("storage-shape", config.storage === "external-s3" ? (!ids.includes("silo") && !volumes.includes("silo-data") && !contributions.some(item => item.kind === "silo-cold-volume") ? "pass" : "fail") : "pass", config.storage === "external-s3" ? "No bundled SILO resources are emitted." : config.storage),
+            check("initialization-order", anyInitFailed ? "fail" : allInitSucceeded ? "pass" : "not-run", anyInitFailed ? "A failed Job blocks dependent readiness." : allInitSucceeded ? "All active one-shot Jobs succeeded." : "Run initialization to exercise ordering."),
+            check("health-and-exposure", issues.some(issue => /management|allowlist|Trusted proxy/.test(issue)) ? "fail" : "pass", "Nginx is the only public application entrypoint; direct backend access is denied."),
+            check("production-guardrails", config.environment === "production" && issues.some(issue => /Production|production/.test(issue)) ? "fail" : "pass", config.environment),
+            check("backup-coverage", (ids.includes("postgres-app") && contributions.some(item => item.owner === "postgres-app")) && (!ids.includes("postgres-keycloak") || contributions.some(item => item.owner === "postgres-keycloak")) && (!ids.includes("silo") || contributions.some(item => item.owner === "silo")) && volumes.includes("restic-repository") ? "pass" : "fail", "Separate encrypted restic repository; external S3 has no d0 object backup."),
+            check("cold-silo-isolation", state.runtime.restore.status !== "none" && (state.runtime.restore.target !== "isolated" || state.runtime.restore.privacy !== "suppressed") ? "fail" : "pass", state.runtime.silo.phase === "quiesced-stopped" ? "SILO writes are blocked and the service is stopped for cold archival." : "Restore never targets normal services; no cross-resource atomic snapshot is claimed."),
+            check("retention-and-scheduling", "pass", `${config.backupSchedule}:00 UTC; 30 daily generations; Helm Forbid + deadline; independent of Beat.`),
+            check("no-semantic-drift", "pass", "Both views derive from this same state and catalog.")
+          ];
+          return checks;
+        }
+
+        function derive(state) {
+          const config = state.config;
+          const validation = validate(state);
+          const volumes = activeVolumeIds(config);
+          const contributions = activeBackupContributions(config);
+          const services = activeServiceIds(config).map(id => {
+            const service = model.services[id];
+            const replicas = id === "celery-worker" ? config.workerReplicas : config.replicas[id];
+            let operationalNote = "";
+            if (config.storage === "silo" && state.runtime.silo.phase === "quiesced-stopped" && ["flask", "celery-worker"].includes(id)) operationalNote = "Process may remain ready, but normal object-storage writes are blocked during cold backup.";
+            return { ...clone(service), id, replicas, status: serviceStatus(state, id), operationalNote };
+          });
+          const checks = semanticChecks(state, services, volumes, contributions);
+          return { services, volumes, contributions, validation, checks };
+        }
+
+        function configure(state, patch, message) {
+          const next = clone(state);
+          const replicas = { ...next.config.replicas, ...(patch.replicas || {}) };
+          next.config = { ...next.config, ...patch, replicas };
+          next.runtime = freshRuntime(next.config, next.runtime.events);
+          addEvent(next, message || "Configuration changed; initialization, backups, SILO, and restore runtime reset.", "configuration");
+          next.runtime.actionErrors = [];
+          return next;
+        }
+
+        function runInitialization(state) {
+          if (validate(state).issues.length) return reject(state, "Fix invalid configuration before running initialization.");
+          const next = clone(state);
+          const active = activeInitJobIds(next.config);
+          for (const id of active) {
+            const runtime = next.runtime.initialization[id];
+            if (runtime.status === "succeeded") continue;
+            const definition = model.initializationJobs[id];
+            if (runtime.attempts >= definition.maxAttempts) {
+              runtime.status = "failed";
+              runtime.lastError = `Retry budget exhausted after ${runtime.attempts} attempts.`;
+              continue;
+            }
+            const serviceDependenciesReady = definition.dependencies.services.every(serviceId => serviceStatus(next, serviceId) === "ready");
+            if (!serviceDependenciesReady) {
+              runtime.status = "pending";
+              runtime.lastError = "Service dependency is not ready.";
+              continue;
+            }
+            runtime.attempts += 1;
+            runtime.status = "succeeded";
+            runtime.lastError = runtime.attempts > 1 ? `Recovered successfully on attempt ${runtime.attempts}; earlier failure remains recorded here.` : null;
+          }
+          const failed = active.filter(id => next.runtime.initialization[id].status !== "succeeded");
+          if (failed.length) next.runtime.actionErrors.push(`Initialization incomplete: ${failed.join(", ")}. Dependent readiness remains blocked.`);
+          addEvent(next, failed.length ? `Initialization incomplete: ${failed.join(", ")}.` : "All active initialization Jobs completed successfully; dependent readiness released.", failed.length ? "failed" : "succeeded");
+          return next;
+        }
+
+        function failInitialization(state, selectedId) {
+          if (!activeInitJobIds(state.config).includes(selectedId)) return reject(state, `${selectedId} is not active in this profile.`);
+          if (validate(state).issues.length) return reject(state, "Fix invalid configuration before exercising initialization failure.");
+          const next = clone(state);
+          const events = next.runtime.events;
+          next.runtime = freshRuntime(next.config, events);
+          for (const id of activeInitJobIds(next.config)) {
+            const runtime = next.runtime.initialization[id];
+            if (id === selectedId) {
+              runtime.attempts = 1;
+              runtime.status = "failed";
+              runtime.lastError = "Injected failure (attempt 1 of 3); dependent readiness is blocked.";
+              break;
+            }
+            runtime.attempts = 1;
+            runtime.status = "succeeded";
+          }
+          addEvent(next, `${selectedId} failed after its predecessors succeeded; downstream Jobs and readiness remain blocked.`, "failed");
+          return next;
+        }
+
+        function runPostgresBackups(state) {
+          if (validate(state).issues.length) return reject(state, "Fix invalid configuration before running backups.");
+          const next = clone(state);
+          const targets = activeBackupContributions(next.config).filter(item => item.kind === "postgresql-online");
+          targets.forEach(item => {
+            const runtime = next.runtime.backups[item.id];
+            runtime.status = "succeeded";
+            runtime.generations = Math.min(model.backupPolicy.retention.dailyGenerations, runtime.generations + 1);
+            runtime.lastError = null;
+          });
+          addEvent(next, `Online pg_dump + globals completed for ${targets.map(item => item.owner).join(", ")} into the separate encrypted restic repository.`, "succeeded");
+          return next;
+        }
+
+        function startSiloBackup(state) {
+          if (validate(state).issues.length) return reject(state, "Fix invalid configuration before cold backup.");
+          if (state.config.storage !== "silo") return reject(state, "Cold SILO backup is unavailable: bundled SILO is not active. External S3 emits no SILO backup.");
+          if (state.runtime.silo.phase !== "normal") return reject(state, "Cold SILO backup is already in progress.");
+          const next = clone(state);
+          next.runtime.silo.phase = "quiesced-stopped";
+          next.runtime.backups["backup-silo"].status = "running";
+          next.runtime.backups["backup-silo"].lastError = null;
+          addEvent(next, "Cold SILO backup started: normal writes blocked, SILO quiesced and stopped, then its volume is archived with restic.", "running");
+          return next;
+        }
+
+        function attemptSiloWrite(state) {
+          if (state.config.storage !== "silo") return reject(state, "No bundled SILO exists for a write attempt.");
+          const next = clone(state);
+          if (next.runtime.silo.phase === "quiesced-stopped") {
+            next.runtime.silo.blockedWrites += 1;
+            addEvent(next, "Normal SILO write denied while cold backup owns the quiesced volume.", "rejected");
+            return next;
+          }
+          if (next.runtime.initialization["init-silo"].status !== "succeeded") return reject(next, "SILO write denied because bucket/policy initialization has not succeeded.");
+          next.runtime.silo.acceptedWrites += 1;
+          addEvent(next, "Normal SILO write accepted while storage is initialized and not quiesced (simulation only).", "succeeded");
+          return next;
+        }
+
+        function finishSiloBackup(state) {
+          if (state.config.storage !== "silo") return reject(state, "No bundled SILO backup exists to finish.");
+          if (state.runtime.silo.phase !== "quiesced-stopped") return reject(state, "Start a cold SILO backup before finishing it.");
+          const next = clone(state);
+          next.runtime.silo.phase = "normal";
+          next.runtime.silo.restartCount += 1;
+          next.runtime.backups["backup-silo"].status = "succeeded";
+          next.runtime.backups["backup-silo"].generations = Math.min(model.backupPolicy.retention.dailyGenerations, next.runtime.backups["backup-silo"].generations + 1);
+          addEvent(next, "Cold volume archive completed; SILO restarted and normal writes re-enabled. Prune/checks and alerts follow the shared policy.", "succeeded");
+          return next;
+        }
+
+        function restoreIsolated(state) {
+          if (validate(state).issues.length) return reject(state, "Fix invalid configuration before restore verification.");
+          const contributions = activeBackupContributions(state.config);
+          const incomplete = contributions.filter(item => state.runtime.backups[item.id].status !== "succeeded");
+          if (incomplete.length) return reject(state, `Restore requires completed source backups: ${incomplete.map(item => item.id).join(", ")}.`);
+          if (state.runtime.silo.phase !== "normal" && state.config.storage === "silo") return reject(state, "Finish the cold SILO archive before isolated restore.");
+          const next = clone(state);
+          next.runtime.restore = {
+            status: "active",
+            target: "isolated",
+            privacy: "suppressed",
+            reconciliation: "pending",
+            normalServices: "unchanged",
+            sources: contributions.map(item => item.id),
+            repository: "separate encrypted restic repository",
+            crossResourceAtomicSnapshot: false
+          };
+          addEvent(next, "Restored into an isolated stack/namespace only. Public exposure and outbound integrations are suppressed; normal services remain unchanged; reconciliation is pending.", "running");
+          return next;
+        }
+
+        function completeReconciliation(state) {
+          if (state.runtime.restore.status !== "active") return reject(state, "No active isolated restore needs reconciliation.");
+          const next = clone(state);
+          next.runtime.restore.reconciliation = "complete";
+          next.runtime.restore.status = "verified";
+          addEvent(next, "Isolated restore verification and reconciliation completed; this does not promote data or claim cross-resource atomic recovery.", "succeeded");
+          return next;
+        }
+
+        function reduce(state, action) {
+          switch (action.type) {
+            case "reset": return makeState(action.preset);
+            case "configure": return configure(state, action.patch, action.message);
+            case "run-initialization": return runInitialization(state);
+            case "fail-initialization": return failInitialization(state, action.jobId);
+            case "run-pg-backups": return runPostgresBackups(state);
+            case "start-silo-backup": return startSiloBackup(state);
+            case "attempt-silo-write": return attemptSiloWrite(state);
+            case "finish-silo-backup": return finishSiloBackup(state);
+            case "restore-isolated": return restoreIsolated(state);
+            case "complete-reconciliation": return completeReconciliation(state);
+            default: return reject(state, `Unknown action: ${action.type}`);
+          }
+        }
+
+        return {
+          makeState,
+          reduce,
+          derive,
+          validate,
+          normalizeAllowlist,
+          activeServiceIds,
+          activeInitJobIds,
+          activeBackupContributions,
+          activeVolumeIds
+        };
+      }
+
+      return { create };
+    })();
+  </script>
+
+  <script>
+    (() => {
+      "use strict";
+      const catalog = JSON.parse(document.getElementById("model-data").textContent);
+      const logic = DeploymentModel.create(catalog);
+      let state = logic.makeState("minimal");
+      let activeScenario = "minimal";
+      let scenarioStep = 0;
+
+      const scenarios = [
+        {
+          id: "minimal",
+          title: "Minimal runnable app",
+          preset: "minimal",
+          description: "Static Angular + Nginx + production-WSGI Flask + application PostgreSQL and Redis. Optional identity, Celery, and object-storage modules are off. Application PostgreSQL still has a retained volume and encrypted backup contribution.",
+          steps: [
+            { label: "Run application database initialization and release readiness", action: { type: "run-initialization" } }
+          ]
+        },
+        {
+          id: "full",
+          title: "Full SSR + all services",
+          preset: "full",
+          description: "Angular SSR, Keycloak with its own PostgreSQL, two independent workers, exactly one Beat, read-only Flower, and single-node SILO. Watch the initialization graph and dedicated persistent volumes.",
+          steps: [
+            { label: "Run every active initialization job in dependency order", action: { type: "run-initialization" } },
+            { label: "Run both online PostgreSQL backups", action: { type: "run-pg-backups" } }
+          ]
+        },
+        {
+          id: "static",
+          title: "Unchanged static Angular",
+          preset: "full",
+          description: "Start from the full SSR profile, then switch frontend mode. Node SSR disappears; Nginx serves the unchanged Angular browser artifact. No backend or browser-file rewrite is introduced.",
+          steps: [
+            { label: "Switch from SSR to unchanged static Angular", action: { type: "configure", patch: { frontend: "static" }, message: "Switched to static Angular: Node SSR removed; Nginx now serves unchanged browser files." } },
+            { label: "Run the remaining active initialization jobs", action: { type: "run-initialization" } }
+          ]
+        },
+        {
+          id: "external",
+          title: "External S3, no bundled SILO",
+          preset: "full",
+          description: "Replace bundled SILO with external S3. The SILO service, data volume, initialization job, and cold-volume backup must all disappear together. PostgreSQL backups and the separate restic repository remain.",
+          steps: [
+            { label: "Select external S3", action: { type: "configure", patch: { storage: "external-s3" }, message: "External S3 selected: all bundled SILO service/resource/job contributions removed." } },
+            { label: "Run initialization without a SILO job", action: { type: "run-initialization" } },
+            { label: "Prove cold bundled-SILO backup is rejected", action: { type: "start-silo-backup" } }
+          ]
+        },
+        {
+          id: "failure",
+          title: "Failed initialization recovery",
+          preset: "minimal",
+          description: "Inject an application database migration failure. Flask and Nginx must not report ready. Retry uses the same idempotent Job with a bounded attempt budget, and the prior failure remains visible after recovery.",
+          steps: [
+            { label: "Fail application database initialization", action: { type: "fail-initialization", jobId: "init-app-database" } },
+            { label: "Retry the failed idempotent job", action: { type: "run-initialization" } }
+          ]
+        },
+        {
+          id: "cold-restore",
+          title: "Cold SILO backup + isolated restore",
+          preset: "full",
+          description: "Cold archival blocks normal storage writes and stops SILO, then restarts it. Restore requires completed backups, targets isolation only, suppresses privacy-sensitive effects, leaves normal services unchanged, and requires reconciliation.",
+          steps: [
+            { label: "Initialize all dependencies", action: { type: "run-initialization" } },
+            { label: "Start cold SILO backup", action: { type: "start-silo-backup" } },
+            { label: "Attempt a normal storage write while stopped", action: { type: "attempt-silo-write" } },
+            { label: "Finish the volume archive and restart SILO", action: { type: "finish-silo-backup" } },
+            { label: "Complete both online PostgreSQL backups", action: { type: "run-pg-backups" } },
+            { label: "Restore all sources into isolation", action: { type: "restore-isolated" } },
+            { label: "Complete privacy and data reconciliation", action: { type: "complete-reconciliation" } }
+          ]
+        },
+        {
+          id: "invalid",
+          title: "Invalid states stay visible",
+          preset: "full",
+          description: "Enter contradictory module, scaling, exposure, and production states. They are not auto-fixed. Initialization and backup actions reject them until the configuration is corrected or reset.",
+          steps: [
+            { label: "Remove workers while retaining Beat and Flower", action: { type: "configure", patch: { workerReplicas: 0 }, message: "Workers removed while scheduling and Flower remained enabled." } },
+            { label: "Scale singleton Beat to two", action: { type: "configure", patch: { replicas: { "celery-beat": 2 } }, message: "Requested two Beat replicas; singleton validation is now visible." } },
+            { label: "Expose management with an empty allowlist", action: { type: "configure", patch: { managementExposure: "allowlisted", managementAllowlist: "" }, message: "Management exposure selected without its required allowlist." } },
+            { label: "Apply forbidden production relaxations", action: { type: "configure", patch: { environment: "production", sourceBindMounts: true, debug: true, imagePinsValid: false, verifiedTls: false }, message: "Unsafe production overlay entered for validation." } },
+            { label: "Attempt initialization despite invalid state", action: { type: "run-initialization" } }
+          ]
+        }
+      ];
+
+      const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+      const badge = (text, kind) => `<span class="badge ${esc(kind || text.toLowerCase().replaceAll(" ", "-"))}">${esc(text)}</span>`;
+      const list = items => items.length ? `<ul class="clean">${items.map(item => `<li>${esc(item)}</li>`).join("")}</ul>` : '<span class="muted">None</span>';
+
+      function dispatch(action) {
+        state = logic.reduce(state, action);
+        render();
+      }
+
+      function renderConfiguration(derived) {
+        const config = state.config;
+        const modules = [
+          `Frontend: ${config.frontend === "ssr" ? "Angular SSR" : "unchanged static Angular"}`,
+          `Identity: ${config.authentication ? "Keycloak + dedicated PostgreSQL" : "off"}`,
+          `Celery: ${config.workerReplicas} worker(s)`,
+          `Scheduling: ${config.scheduling ? "one Beat" : "off"}`,
+          `Flower: ${config.flower ? "read-only" : "off"}`,
+          `Storage: ${config.storage}`
+        ];
+        document.getElementById("configuration-state").innerHTML = `
+          <div class="card"><h3>Profile modules</h3>${list(modules)}</div>
+          <div class="card"><h3>Overlay and access</h3><dl>
+            <dt>Overlay</dt><dd>${esc(config.environment)}</dd>
+            <dt>Management</dt><dd>${esc(config.managementExposure)}</dd>
+            <dt>Global allowlist</dt><dd>${esc(config.globalAllowlist || "absent (only intended public routes affected)")}</dd>
+            <dt>Management allowlist</dt><dd>${esc(config.managementAllowlist || "empty")}</dd>
+            <dt>Trusted proxies</dt><dd>${esc(config.trustedProxies || "empty")}</dd>
+            <dt>Direct backend bypass</dt><dd>denied</dd>
+          </dl></div>
+          <div class="card"><h3>Production posture</h3><dl>
+            <dt>Source bind mounts</dt><dd>${config.sourceBindMounts ? "enabled" : "absent"}</dd>
+            <dt>Debug</dt><dd>${config.debug ? "enabled" : "off"}</dd>
+            <dt>Digest-pinned images</dt><dd>${config.imagePinsValid ? "yes" : "no"}</dd>
+            <dt>Verified TLS</dt><dd>${config.verifiedTls ? "yes" : "no"}</dd>
+            <dt>Security context</dt><dd>non-root / least privilege</dd>
+            <dt>Secrets</dt><dd>external env / mounted file / Kubernetes Secret</dd>
+          </dl></div>
+          <div class="card"><h3>Backup policy</h3><dl>
+            <dt>Schedule</dt><dd>daily ${esc(config.backupSchedule)} UTC</dd>
+            <dt>Generations</dt><dd>30 daily</dd>
+            <dt>Repository</dt><dd>separate encrypted restic volume</dd>
+            <dt>Helm overlap</dt><dd>Forbid + 3600 s deadline</dd>
+            <dt>Scheduler</dt><dd>not Celery Beat</dd>
+            <dt>Restore</dt><dd>isolated + privacy suppression</dd>
+          </dl></div>`;
+      }
+
+      function renderTopology(derived) {
+        document.getElementById("topology").innerHTML = derived.services.map(service => {
+          const dependencies = service.dependencies.services.concat(service.dependencies.initJobs).filter(id => derived.services.some(item => item.id === id) || state.runtime.initialization[id]);
+          const statusKind = service.status === "ready" ? "ready" : /blocked|invalid|cycle/.test(service.status) ? "failed" : "waiting";
+          return `<tr>
+            <td><strong>${esc(service.displayName)}</strong><br><code>${esc(service.id)}</code><br>${badge(service.module)}</td>
+            <td>${badge(service.status, statusKind)}<br>Replicas: <strong>${esc(service.replicas)}</strong>${service.operationalNote ? `<p class="warning small">${esc(service.operationalNote)}</p>` : ""}</td>
+            <td>${list(dependencies)}</td>
+            <td><strong>Startup:</strong> ${esc(service.health.startup)}<br><strong>Readiness:</strong> ${esc(service.health.readiness)}<br><strong>Liveness:</strong> ${esc(service.health.liveness)}<br><strong>Exposure:</strong> ${esc(service.exposure.scope)} — ${esc(service.exposure.routes)}</td>
+            <td><strong>Volumes:</strong> ${service.volumes.filter(id => derived.volumes.includes(id)).join(", ") || "none"}<br><strong>Resources:</strong> ${esc(service.resources.requests)}; ${esc(service.resources.limits)}<br><strong>Security:</strong> ${esc(service.securityContext)}
+              <details><summary>Complete shared contract + target meanings</summary>
+                <p><strong>Environment refs:</strong> ${esc(service.environmentRefs.join(", ") || "none")}<br><strong>Secret refs:</strong> ${esc(service.secretRefs.join(", ") || "none")}<br><strong>Initialization:</strong> ${esc(service.initialization)}<br><strong>Management:</strong> ${esc(service.exposure.management)}<br><strong>Direct bypass:</strong> ${esc(service.exposure.directBackendBypass)}</p>
+                <p><strong>Compose:</strong> ${esc(service.render.compose)}<br><strong>Helm:</strong> ${esc(service.render.helm)}</p>
+                ${service.command ? `<p><strong>Command:</strong> ${esc(service.command)}</p>` : ""}
+                ${service.frontendServing ? `<p><strong>Static:</strong> ${esc(service.frontendServing.static)}<br><strong>SSR:</strong> ${esc(service.frontendServing.ssr)}</p>` : ""}
+                ${service.backupContributions.length ? `<p><strong>Backup:</strong> ${esc(service.backupContributions.map(item => item.method).join("; "))}</p>` : ""}
+              </details>
+            </td>
+          </tr>`;
+        }).join("");
+      }
+
+      function renderJobs(derived) {
+        const init = Object.entries(state.runtime.initialization).map(([id, runtime]) => {
+          const definition = catalog.initializationJobs[id];
+          return `<div class="card"><h4>${esc(definition.displayName)}</h4>${badge(runtime.status)} <span class="small">attempt ${runtime.attempts}/${definition.maxAttempts}</span>
+            ${runtime.lastError ? `<p class="${runtime.status === "failed" ? "danger" : "warning"} small">${esc(runtime.lastError)}</p>` : ""}
+            <p class="small"><strong>Depends on:</strong> ${esc(definition.dependencies.services.concat(definition.dependencies.initJobs).join(", ") || "none")}<br><strong>Idempotent:</strong> ${definition.idempotent}<br><strong>Retry:</strong> ${esc(definition.retry)}</p>
+            <p class="small"><strong>Compose:</strong> ${esc(definition.render.compose)}<br><strong>Helm:</strong> ${esc(definition.render.helm)}</p></div>`;
+        }).join("");
+        const backups = derived.contributions.map(contribution => {
+          const runtime = state.runtime.backups[contribution.id];
+          return `<div class="card"><h4>${esc(contribution.id)}</h4>${badge(runtime.status)} <span class="small">${runtime.generations}/30 retained generations</span>
+            <p class="small"><strong>Owner:</strong> ${esc(contribution.owner)}<br><strong>Method:</strong> ${esc(contribution.method)}<br><strong>Source:</strong> ${esc(contribution.sourceVolume)} → <strong>repository:</strong> ${esc(contribution.repositoryVolume)}</p>
+            <p class="small"><strong>Compose:</strong> one-shot backup runner<br><strong>Helm:</strong> CronJob, Forbid, UTC, 3600 s deadline<br><strong>Schedule:</strong> ${esc(state.config.backupSchedule)} UTC; prune/checks + alerts</p></div>`;
+        }).join("");
+        document.getElementById("jobs-state").innerHTML = init + backups;
+      }
+
+      function renderResources(derived) {
+        const volumes = derived.volumes.map(id => {
+          const volume = catalog.volumes[id];
+          return `<li><strong>${esc(id)}</strong> — ${esc(volume.purpose)}; ${volume.retainedByDefault ? "retained by default" : "read-only build artifact"}</li>`;
+        }).join("");
+        const silo = state.runtime.silo;
+        const restore = state.runtime.restore;
+        document.getElementById("resources-state").innerHTML = `
+          <div class="card"><h3>Explicit volumes / PVCs</h3><ul class="clean">${volumes}</ul><p class="small muted">Stopping the stack does not delete retained volumes. Flower has no persistent volume.</p></div>
+          <div class="card"><h3>SILO cold-backup state</h3><dl><dt>Phase</dt><dd>${esc(silo.phase)}</dd><dt>Restart count</dt><dd>${silo.restartCount}</dd><dt>Blocked writes</dt><dd>${silo.blockedWrites}</dd><dt>Accepted writes</dt><dd>${silo.acceptedWrites}</dd></dl><p class="small muted">Only the SILO archive is cold. PostgreSQL dumps stay online; no cross-resource atomic snapshot is claimed.</p></div>
+          <div class="card"><h3>Isolated restore state</h3><dl><dt>Status</dt><dd>${esc(restore.status)}</dd><dt>Target</dt><dd>${esc(restore.target || "none")}</dd><dt>Privacy effects</dt><dd>${esc(restore.privacy || "not active")}</dd><dt>Reconciliation</dt><dd>${esc(restore.reconciliation || "not active")}</dd><dt>Normal services</dt><dd>${esc(restore.normalServices)}</dd></dl><p class="small muted">Isolation means a separate Compose project or Kubernetes namespace; no restore into the running source environment.</p></div>`;
+      }
+
+      function renderRenderers(derived) {
+        const compose = catalog.rendererSemantics.compose;
+        const helm = catalog.rendererSemantics.helm;
+        document.getElementById("renderer-state").innerHTML = `
+          <div class="card"><h3>Docker Compose semantic view</h3><dl>
+            <dt>Services</dt><dd>${derived.services.length}</dd><dt>Long-running</dt><dd>${esc(compose.longRunningService)}</dd><dt>Stateful</dt><dd>${esc(compose.statefulService)}</dd><dt>Initialization</dt><dd>${esc(compose.initialization)}</dd><dt>Health dependencies</dt><dd>${esc(compose.dependencyHealth)}</dd><dt>Backups</dt><dd>${esc(compose.backup)}</dd><dt>Volumes</dt><dd>${esc(compose.volume)}</dd><dt>Exposure</dt><dd>${esc(compose.network)}</dd>
+          </dl></div>
+          <div class="card"><h3>Helm semantic view</h3><dl>
+            <dt>Services</dt><dd>${derived.services.length}</dd><dt>Long-running</dt><dd>${esc(helm.longRunningService)}</dd><dt>Stateful</dt><dd>${esc(helm.statefulService)}</dd><dt>Initialization</dt><dd>${esc(helm.initialization)}</dd><dt>Health dependencies</dt><dd>${esc(helm.dependencyHealth)}</dd><dt>Backups</dt><dd>${esc(helm.backup)}</dd><dt>Volumes</dt><dd>${esc(helm.volume)}</dd><dt>Exposure</dt><dd>${esc(helm.network)}</dd>
+          </dl></div>`;
+      }
+
+      function renderIssues(derived) {
+        const issues = derived.validation.issues;
+        const actionErrors = state.runtime.actionErrors;
+        document.getElementById("issues").innerHTML = [
+          issues.length ? `<div class="notice error"><strong>Invalid configuration (${issues.length})</strong><ul>${issues.map(issue => `<li>${esc(issue)}</li>`).join("")}</ul></div>` : '<div class="notice"><strong>Configuration valid.</strong> This is model validation, not a live production check.</div>',
+          actionErrors.length ? `<div class="notice warn"><strong>Visible action / lifecycle errors</strong><ul>${actionErrors.map(error => `<li>${esc(error)}</li>`).join("")}</ul></div>` : ""
+        ].join("");
+      }
+
+      function renderEvents() {
+        document.getElementById("events").innerHTML = state.runtime.events.length ? state.runtime.events.map(event => `<div class="event">${badge(event.kind)} ${esc(event.text)}</div>`).join("") : '<p class="muted">No actions yet.</p>';
+        document.getElementById("last-event").textContent = state.runtime.events[0]?.text || "No actions yet.";
+      }
+
+      function syncControls() {
+        document.querySelectorAll("[data-config]").forEach(input => {
+          const key = input.dataset.config;
+          if (input.type === "checkbox") input.checked = Boolean(state.config[key]);
+          else input.value = state.config[key];
+        });
+        document.querySelectorAll("[data-replica]").forEach(input => { input.value = state.config.replicas[input.dataset.replica]; });
+        const failureSelect = document.getElementById("failure-job");
+        const previous = failureSelect.value;
+        failureSelect.innerHTML = logic.activeInitJobIds(state.config).map(id => `<option value="${esc(id)}">Fail ${esc(catalog.initializationJobs[id].displayName)}</option>`).join("");
+        if (logic.activeInitJobIds(state.config).includes(previous)) failureSelect.value = previous;
+      }
+
+      function renderScenario() {
+        const scenario = scenarios.find(item => item.id === activeScenario);
+        document.querySelectorAll("#scenario-tabs button").forEach(button => button.classList.toggle("active", button.dataset.scenario === activeScenario));
+        document.getElementById("scenario").innerHTML = `<div class="card"><h3>${esc(scenario.title)}</h3><p>${esc(scenario.description)}</p>
+          <button class="primary" id="start-scenario">Start / reset this scenario</button>
+          <div class="control-group">${scenario.steps.map((step, index) => `<div class="scenario-step ${index < scenarioStep ? "done" : ""}"><span class="number">${index < scenarioStep ? "✓" : index + 1}</span><button data-scenario-step="${index}" ${index !== scenarioStep ? "disabled" : ""}>${esc(step.label)}</button>${index < scenarioStep ? '<span class="ok small">completed</span>' : ""}</div>`).join("")}</div>
+          ${scenarioStep === scenario.steps.length ? '<p class="notice"><strong>Scenario complete.</strong> Inspect the full state and shared assertions above, or continue in free play.</p>' : ""}
+        </div>`;
+      }
+
+      function render() {
+        const derived = logic.derive(state);
+        const ready = derived.services.filter(service => service.status === "ready").length;
+        document.getElementById("headline-badges").innerHTML = `${badge(`${ready}/${derived.services.length} services ready`, ready === derived.services.length ? "ready" : "waiting")} ${badge(`${derived.validation.issues.length} config issues`, derived.validation.issues.length ? "failed" : "ready")}`;
+        renderIssues(derived);
+        renderConfiguration(derived);
+        renderTopology(derived);
+        renderJobs(derived);
+        renderResources(derived);
+        renderRenderers(derived);
+        document.getElementById("assertions").innerHTML = derived.checks.map(item => `<div class="assertion">${badge(item.status.toUpperCase().replace("_", "-"), item.status)}<strong>${esc(item.id)}</strong><p class="small">${esc(item.description)}</p>${item.detail ? `<p class="small muted">${esc(item.detail)}</p>` : ""}</div>`).join("");
+        document.getElementById("raw-state").textContent = JSON.stringify({ config: state.config, runtime: state.runtime, normalizedAllowlists: derived.validation.normalizedAllowlists }, null, 2);
+        renderEvents();
+        syncControls();
+        renderScenario();
+      }
+
+      document.getElementById("scenario-tabs").innerHTML = scenarios.map(scenario => `<button data-scenario="${scenario.id}">${esc(scenario.title)}</button>`).join("");
+      document.getElementById("scenario-tabs").addEventListener("click", event => {
+        const button = event.target.closest("[data-scenario]");
+        if (!button) return;
+        activeScenario = button.dataset.scenario;
+        scenarioStep = 0;
+        renderScenario();
+      });
+      document.getElementById("scenario").addEventListener("click", event => {
+        if (event.target.id === "start-scenario") {
+          const scenario = scenarios.find(item => item.id === activeScenario);
+          scenarioStep = 0;
+          dispatch({ type: "reset", preset: scenario.preset });
+          return;
+        }
+        const button = event.target.closest("[data-scenario-step]");
+        if (!button) return;
+        const index = Number(button.dataset.scenarioStep);
+        if (index !== scenarioStep) return;
+        const scenario = scenarios.find(item => item.id === activeScenario);
+        scenarioStep += 1;
+        dispatch(scenario.steps[index].action);
+      });
+      document.body.addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]");
+        if (!button) return;
+        const action = button.dataset.action;
+        if (action === "reset") dispatch({ type: "reset", preset: button.dataset.preset });
+        else if (action === "fail-initialization") dispatch({ type: action, jobId: document.getElementById("failure-job").value });
+        else if (action === "invalid-no-workers") dispatch({ type: "configure", patch: { workerReplicas: 0, scheduling: true, flower: true }, message: "Workers removed; Beat and Flower deliberately retained." });
+        else if (action === "invalid-beat") dispatch({ type: "configure", patch: { scheduling: true, replicas: { "celery-beat": 2 } }, message: "Beat replica count deliberately set to two." });
+        else if (action === "invalid-silo") dispatch({ type: "configure", patch: { storage: "silo", replicas: { silo: 2 } }, message: "SILO replica count deliberately set to two." });
+        else if (action === "invalid-management") dispatch({ type: "configure", patch: { managementExposure: "allowlisted", managementAllowlist: "" }, message: "Management exposed with an empty allowlist." });
+        else if (action === "invalid-production") dispatch({ type: "configure", patch: { environment: "production", sourceBindMounts: true, debug: true, imagePinsValid: false, verifiedTls: false }, message: "Unsafe production overlay entered deliberately." });
+        else dispatch({ type: action });
+      });
+      document.body.addEventListener("change", event => {
+        const input = event.target;
+        if (input.dataset.config) {
+          const value = input.type === "checkbox" ? input.checked : input.type === "number" ? Number(input.value) : input.value;
+          dispatch({ type: "configure", patch: { [input.dataset.config]: value } });
+        } else if (input.dataset.replica) {
+          dispatch({ type: "configure", patch: { replicas: { [input.dataset.replica]: Number(input.value) } } });
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
