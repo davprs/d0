@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Throwaway d0 agent workflow</title>
+<style>
+:root{font-family:system-ui,sans-serif;background:#f8fafc;color:#0f172a;accent-color:#1d4ed8}*{box-sizing:border-box}body{margin:0;padding:2rem}main{max-width:1050px;margin:auto}h1{margin-bottom:.4rem}.notice,.panel{background:white;border:1px solid #cbd5e1;border-radius:.7rem;padding:1rem;margin-top:1rem}.notice{background:#fff7ed;border-color:#fdba74}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.6rem}.field{padding:.6rem;background:#f8fafc;border-radius:.4rem}.field strong{display:block;font-size:.8rem;color:#475569}.actions{display:flex;gap:.5rem;flex-wrap:wrap}button{font:inherit;border:1px solid #94a3b8;background:white;border-radius:.4rem;padding:.55rem .7rem;cursor:pointer;text-align:left}button:hover,button:focus{border-color:#1d4ed8;outline:2px solid #bfdbfe}button:disabled{opacity:.45;cursor:not-allowed}.tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem}.tabs button[aria-selected=true]{background:#1d4ed8;color:white}.scenario-steps{display:grid;gap:.45rem}.scenario-steps button.current{border-left:6px solid #1d4ed8}.scenario-steps button.done{border-left:6px solid #15803d}.bad{color:#b91c1c;font-weight:700}.good{color:#15803d;font-weight:700}ol{padding-left:1.4rem}li{margin:.35rem 0}.hint{color:#475569}
+</style>
+</head>
+<body><main>
+<h1>d0 agent workflow explorer</h1>
+<p>Can one ordered skill keep generation behind the d0 CLI, permit user-owned design customization, and recover honestly without handing off a failed repository?</p>
+<p class="notice"><strong>Throwaway prototype.</strong> Open this file directly. Explore the gates in any order or follow a guided scenario. No generator runs, nothing persists, and no files change.</p>
+
+<section class="panel" aria-labelledby="state-title">
+<h2 id="state-title">Current state</h2>
+<div class="grid" id="state-fields"></div>
+<p id="gate-description"></p>
+<p id="last-change" class="hint"></p>
+</section>
+
+<section class="panel" aria-labelledby="free-title">
+<h2 id="free-title">Free play</h2>
+<p class="hint">Try actions out of order. Invalid transitions stay visible instead of silently advancing.</p>
+<div class="actions" id="free-actions"></div>
+</section>
+
+<section class="panel" aria-labelledby="guided-title">
+<h2 id="guided-title">Guided walkthroughs</h2>
+<div class="tabs" role="tablist" id="scenario-tabs"></div>
+<p id="scenario-description"></p>
+<div class="scenario-steps" id="scenario-steps"></div>
+</section>
+
+<section class="panel" aria-labelledby="evidence-title">
+<h2 id="evidence-title">Visible evidence</h2>
+<ol id="evidence"></ol>
+</section>
+</main>
+<script>
+const Workflow = (() => {
+  const stages = [
+    {name:'Preflight',description:'Check the exact CLI release, prerequisites, empty destination, and optional design.md.',done:'Environment is ready or explicitly blocked.'},
+    {name:'Interview and plan',description:'Capture intent, run d0 plan, and review modules, resources, pruning, and acceptance with the user.',done:'A valid plan is approved by the user.'},
+    {name:'Generate foundation',description:'The CLI alone materializes, prunes, tests, audits, and atomically hands off.',done:'CLI handoff succeeds with ignored evidence.'},
+    {name:'Apply design guidance',description:'User-supplied design.md authorizes post-generation appearance changes; otherwise preserve the default.',done:'Requested source changes preserve the selected UI and security contract.'},
+    {name:'Initialize and verify',description:'Initialize isolated local resources and rerun every applicable check after the last source change.',done:'Complete acceptance passes after all agent modifications.'},
+    {name:'Final handoff',description:'Keep reports and secrets ignored; deliver commands, evidence, warnings, and limitations.',done:'The tested repository and accurate summary are delivered.'}
+  ];
+  const initial = () => ({stage:0,failed:false,planApproved:false,guidance:false,designChanged:false,delivered:false,destination:'not created',evidence:['No checks executed yet.'],lastChange:'Workflow initialized.'});
+  const record = (state,lastChange,entry,changes={}) => ({...state,...changes,lastChange,evidence:[...state.evidence,entry]});
+  const reject = (state,message) => record(state,message,`REJECTED — ${message}`);
+  const transition = (state,action) => {
+    if (action.type==='RESET') return initial();
+    if (state.delivered) return reject(state,'The repository is already handed off; reset to explore again.');
+    if (action.type==='TOGGLE_GUIDANCE') {
+      if (state.stage!==3 || state.failed) return reject(state,'design.md can only change at the design gate before recovery/completion.');
+      const guidance=!state.guidance;
+      return record(state,`design.md is now ${guidance?'supplied':'absent'}.`,`design.md: ${guidance?'supplied; unambiguous appearance changes are authorized':'absent; preserve the default and ask before design changes'}`,{guidance});
+    }
+    if (action.type==='APPROVE') {
+      if (state.stage!==1 || state.failed) return reject(state,'A plan can only be approved at an active interview/plan gate.');
+      return record(state,'The user approved the architectural plan.','User approved the architectural plan.',{planApproved:true});
+    }
+    if (action.type==='FAIL') {
+      if (state.failed) return reject(state,'Recovery is required before another gate action.');
+      const generation=state.stage===2;
+      return record(state,'Gate failed; recovery is required.',`${stages[state.stage].name}: FAIL — destination ${generation?'untouched':'retained for diagnosis'}`,{failed:true,destination:generation?'untouched':state.destination});
+    }
+    if (action.type==='RECOVER') {
+      if (!state.failed) return reject(state,'There is no failed gate to recover.');
+      const generation=state.stage===2;
+      return record(state,'Failure diagnosed; the same gate can run again.',generation?'Recovery: fix profile/environment only; never patch staging or skip checks.':'Recovery: repair the owning source/configuration, then rerun targeted and complete checks.',{failed:false});
+    }
+    if (action.type==='COMPLETE') {
+      if (state.failed) return reject(state,'Recover the failed gate before continuing.');
+      if (state.stage===1 && !state.planApproved) return reject(state,'The user must approve the plan before generation.');
+      const changes={};
+      if (state.stage===2) changes.destination='generated atomically';
+      if (state.stage===3) changes.designChanged=state.guidance;
+      if (state.stage===5) return record(state,'Repository handed off with evidence and limitations.',`${stages[state.stage].name}: PASS — delivered`,{delivered:true});
+      const completed=stages[state.stage].name;
+      return record(state,`${completed} passed; advanced to ${stages[state.stage+1].name}.`,`${completed}: PASS`,{...changes,stage:state.stage+1});
+    }
+    return reject(state,`Unknown action: ${action.type}`);
+  };
+  return {stages,initial,transition};
+})();
+
+const scenarios=[
+ {name:'Default handoff',description:'The happy path without design guidance. Notice that acceptance still runs after generation.',steps:[
+  ['Check prerequisites','COMPLETE'],['Approve plan','APPROVE'],['Finish plan','COMPLETE'],['Generate foundation','COMPLETE'],['Preserve default design','COMPLETE'],['Run complete acceptance','COMPLETE'],['Deliver repository','COMPLETE']]},
+ {name:'Guided design change',description:'Supply design.md, customize source, then run acceptance after that last change.',steps:[
+  ['Check prerequisites','COMPLETE'],['Approve plan','APPROVE'],['Finish plan','COMPLETE'],['Generate foundation','COMPLETE'],['Supply design.md','TOGGLE_GUIDANCE'],['Apply design guidance','COMPLETE'],['Run complete acceptance','COMPLETE'],['Deliver repository','COMPLETE']]},
+ {name:'Generation fails',description:'A CLI generation failure leaves the destination untouched. Recovery returns to the same gate; it never patches staging or skips checks.',steps:[
+  ['Check prerequisites','COMPLETE'],['Approve plan','APPROVE'],['Finish plan','COMPLETE'],['Fail generation','FAIL'],['Recover honestly','RECOVER'],['Regenerate cleanly','COMPLETE']]},
+ {name:'Unapproved plan',description:'Attempt to complete planning before user approval. The rejection is visible and the workflow stays at planning.',steps:[
+  ['Check prerequisites','COMPLETE'],['Try to finish unapproved plan','COMPLETE'],['Approve plan','APPROVE'],['Finish approved plan','COMPLETE']]}
+];
+let state=Workflow.initial();
+let scenarioIndex=-1;
+let scenarioStep=0;
+function dispatch(type,guided=false){
+ state=Workflow.transition(state,{type});
+ if(!guided){scenarioIndex=-1;scenarioStep=0;}
+ render();
+}
+function startScenario(index){state=Workflow.initial();scenarioIndex=index;scenarioStep=0;render();}
+function runScenarioStep(type){dispatch(type,true);scenarioStep++;render();}
+function button(label,onClick){const el=document.createElement('button');el.type='button';el.textContent=label;el.onclick=onClick;return el;}
+function field(label,value){const el=document.createElement('div');el.className='field';const name=document.createElement('strong');name.textContent=label;const text=document.createElement('span');text.textContent=value;el.append(name,text);return el;}
+function render(){
+ const fields=document.getElementById('state-fields');fields.replaceChildren(
+  field('Current gate',`${state.stage+1}. ${Workflow.stages[state.stage].name}`),
+  field('Gate status',state.delivered?'Delivered':state.failed?'Failed — recovery required':'Ready'),
+  field('Plan approved',state.planApproved?'yes':'no'),
+  field('design.md',state.guidance?'supplied':'absent'),
+  field('Design source changed',state.designChanged?'yes':'no'),
+  field('Destination',state.destination)
+ );
+ document.getElementById('gate-description').textContent=`${Workflow.stages[state.stage].description} Done when: ${Workflow.stages[state.stage].done}`;
+ const last=document.getElementById('last-change');last.textContent=state.lastChange;last.className=state.failed?'bad':state.delivered?'good':'hint';
+ const free=document.getElementById('free-actions');free.replaceChildren();
+ [['Approve plan','APPROVE'],['Complete gate','COMPLETE'],['Simulate failure','FAIL'],['Recover honestly','RECOVER'],[state.guidance?'Remove design.md':'Supply design.md','TOGGLE_GUIDANCE'],['Reset','RESET']].forEach(([label,type])=>free.append(button(label,()=>dispatch(type))));
+ const tabs=document.getElementById('scenario-tabs');tabs.replaceChildren();scenarios.forEach((scenario,index)=>{const tab=button(scenario.name,()=>startScenario(index));tab.setAttribute('role','tab');tab.setAttribute('aria-selected',String(index===scenarioIndex));tabs.append(tab);});
+ const description=document.getElementById('scenario-description');const steps=document.getElementById('scenario-steps');steps.replaceChildren();
+ if(scenarioIndex<0){description.textContent='Choose a scenario to reset to a known state and follow its ordered actions.';}
+ else {const scenario=scenarios[scenarioIndex];description.textContent=scenario.description;scenario.steps.forEach(([label,type],index)=>{const step=button(`${index+1}. ${label}`,()=>runScenarioStep(type));step.disabled=index!==scenarioStep;step.className=index<scenarioStep?'done':index===scenarioStep?'current':'';steps.append(step);});if(scenarioStep>=scenario.steps.length){const done=document.createElement('p');done.className='good';done.textContent='Walkthrough complete. Free play remains available.';steps.append(done);}}
+ const evidence=document.getElementById('evidence');evidence.replaceChildren();state.evidence.forEach(entry=>{const item=document.createElement('li');item.textContent=entry;evidence.append(item);});
+}
+render();
+</script>
+</body></html>
