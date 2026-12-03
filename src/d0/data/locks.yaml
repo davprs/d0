@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+lock_version: 1
+dependencies:
+  d0-fixture-cache-memory: 1.0.0
+  d0-fixture-cache-redis: 1.0.0
+  d0-fixture-core: 1.0.0
+  d0-fixture-postgres: 1.0.0
+  d0-fixture-sqlite: 1.0.0
+  d0-fixture-web: 1.0.0
+  d0-fixture-worker: 1.0.0

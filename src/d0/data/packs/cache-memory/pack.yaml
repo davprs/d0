@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: cache-memory
+variant_group: cache
+dependencies:
+  - d0-fixture-cache-memory
+artifacts:
+  - source: templates/cache.py.j2
+    target: src/fixture_project/cache.py
+  - source: templates/test_cache_memory.py
+    target: tests/test_cache_memory.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        cache-memory:
+          enabled: true
+          owner: cache-memory
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        cache-memory:
+          tests:
+            command: python -m pytest tests/test_cache_memory.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      jobs:
+        cache-memory:
+          runs-on: ubuntu-latest
+          steps:
+            - name: In-memory cache fixture tests
+              run: python -m pytest tests/test_cache_memory.py
+  - target: docs/modules.md
+    kind: text
+    value: "- `cache-memory`\n"
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 in-memory cache fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

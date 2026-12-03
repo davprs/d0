@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: web
+requires:
+  - core
+requires_variants:
+  - database
+dependencies:
+  - d0-fixture-web
+artifacts:
+  - source: templates/web.py.j2
+    target: src/fixture_project/web.py
+  - source: templates/test_web.py
+    target: tests/test_web.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        web:
+          enabled: true
+          owner: web
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        web:
+          tests:
+            command: python -m pytest tests/test_web.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      jobs:
+        web:
+          runs-on: ubuntu-latest
+          steps:
+            - name: Web fixture tests
+              run: python -m pytest tests/test_web.py
+  - target: docs/modules.md
+    kind: text
+    value: "- `web`\n"
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 web fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

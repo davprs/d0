@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: cache-redis
+variant_group: cache
+dependencies:
+  - d0-fixture-cache-redis
+artifacts:
+  - source: templates/cache.py.j2
+    target: src/fixture_project/cache.py
+  - source: templates/test_cache_redis.py
+    target: tests/test_cache_redis.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        cache-redis:
+          enabled: true
+          owner: cache-redis
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        cache-redis:
+          tests:
+            command: python -m pytest tests/test_cache_redis.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      jobs:
+        cache-redis:
+          runs-on: ubuntu-latest
+          steps:
+            - name: Redis cache fixture tests
+              run: python -m pytest tests/test_cache_redis.py
+  - target: docs/modules.md
+    kind: text
+    value: "- `cache-redis`\n"
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Redis cache fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

@@ -1,0 +1,162 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+
+"""Deterministic materialization and transactional, atomic generation."""
+
+import os
+import shutil
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from jinja2 import StrictUndefined, TemplateError
+from jinja2.sandbox import SandboxedEnvironment
+
+from d0.catalog import Release
+from d0.errors import GenerationError
+from d0.merge import MergeInput, merge_documents
+from d0.paths import validate_relative_path
+from d0.profile import ResolvedProfile, load_profile
+
+NORMALIZED_PROFILE_PATH = "d0.normalized.yaml"
+
+
+@dataclass(frozen=True)
+class GenerationResult:
+    """The public generation result; file names are relative tracked-source paths."""
+
+    destination: Path
+    profile: ResolvedProfile
+    files: tuple[str, ...]
+
+
+def normalize_profile(path: Path, *, release: Release | None = None) -> ResolvedProfile:
+    """Load and resolve one profile through the release-owned catalog."""
+    active_release = release or Release.bundled()
+    return active_release.normalize(load_profile(path))
+
+
+def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
+    """Render every selected contribution in memory, failing before any disk output."""
+    environment = SandboxedEnvironment(
+        undefined=StrictUndefined,
+        autoescape=False,
+        keep_trailing_newline=True,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    files: dict[str, str] = {}
+    origins: dict[str, str] = {}
+    contributions: list[MergeInput] = []
+
+    for name in profile.modules:
+        pack = release.packs[name]
+        for artifact in pack.artifacts:
+            if artifact.target in files:
+                raise GenerationError(
+                    f"Output path '{artifact.target}' is declared by both "
+                    f"'{origins[artifact.target]}' and '{name}'"
+                )
+            source = release.templates[(name, artifact.source)]
+            try:
+                template = environment.from_string(source)
+                rendered = template.render(
+                    profile=profile,
+                    project=profile.project,
+                    modules=profile.modules,
+                    dependencies=profile.dependencies,
+                )
+            except TemplateError as error:
+                raise GenerationError(
+                    f"Failed to render Module Pack '{name}' template "
+                    f"'{artifact.source}' for '{artifact.target}': {type(error).__name__}"
+                ) from error
+            rendered = rendered.replace("\r\n", "\n").replace("\r", "\n")
+            if "\x00" in rendered:
+                raise GenerationError(f"Rendered output '{artifact.target}' contains a NUL byte")
+            if rendered and not rendered.endswith("\n"):
+                rendered += "\n"
+            files[artifact.target] = rendered
+            origins[artifact.target] = name
+        for merge in pack.merges:
+            contributions.append(
+                MergeInput(pack=name, target=merge.target, kind=merge.kind, value=merge.value)
+            )
+
+    for target, content in merge_documents(contributions).items():
+        if target in files:
+            raise GenerationError(
+                f"Output path '{target}' is both an artifact and a structured merge"
+            )
+        files[target] = content
+    if NORMALIZED_PROFILE_PATH in files:
+        raise GenerationError(f"Output path '{NORMALIZED_PROFILE_PATH}' is reserved by d0")
+    files[NORMALIZED_PROFILE_PATH] = profile.to_yaml()
+    return {target: files[target] for target in sorted(files)}
+
+
+def _check_destination(destination: Path) -> None:
+    if destination.is_symlink():
+        raise GenerationError(f"Destination '{destination}' must not be a symbolic link")
+    if destination.exists():
+        if not destination.is_dir():
+            raise GenerationError(f"Destination '{destination}' is not a directory")
+        try:
+            if any(destination.iterdir()):
+                raise GenerationError(f"Destination '{destination}' must be empty")
+        except OSError as error:
+            raise GenerationError(f"Cannot inspect destination '{destination}'") from error
+    parent = destination.parent
+    if not parent.is_dir():
+        raise GenerationError(f"Destination parent '{parent}' must already exist")
+
+
+def write_atomic(files: dict[str, str], destination: Path) -> None:
+    """Validate every public input path, then expose a private staging tree atomically."""
+    for relative in files:
+        try:
+            validate_relative_path(relative)
+        except ValueError as error:
+            raise GenerationError(f"Invalid output path '{relative}': {error}") from error
+    _check_destination(destination)
+    staging: Path | None = None
+    try:
+        staging = Path(
+            tempfile.mkdtemp(prefix=f".{destination.name}.d0-tmp-", dir=destination.parent)
+        )
+        for relative, content in sorted(files.items()):
+            target = staging / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content.encode("utf-8"))
+        for directory in sorted(
+            (path for path in staging.rglob("*") if path.is_dir()), reverse=True
+        ):
+            directory.chmod(0o755)
+        staging.chmod(0o755)
+        _check_destination(destination)
+        os.replace(staging, destination)
+        staging = None
+    except GenerationError:
+        raise
+    except OSError as error:
+        raise GenerationError(
+            f"Generation failed before destination '{destination}' was committed: "
+            f"{error.strerror or 'I/O error'}"
+        ) from error
+    finally:
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
+
+
+def generate_project(
+    profile_path: Path,
+    destination: Path,
+    *,
+    release: Release | None = None,
+) -> GenerationResult:
+    """Normalize and generate into an absent or empty destination transactionally."""
+    active_release = release or Release.bundled()
+    profile = normalize_profile(profile_path, release=active_release)
+    files = materialize(profile, active_release)
+    write_atomic(files, destination)
+    return GenerationResult(destination, profile, tuple(files))

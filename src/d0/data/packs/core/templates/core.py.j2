@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Stable feature identity exposed by the core fixture."""
+
+
+def selected_modules() -> tuple[str, ...]:
+    """Return the exact dependency-closed modules selected at generation time."""
+    return (
+{% for module in modules %}
+        "{{ module }}",
+{% endfor %}
+    )

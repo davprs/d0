@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: postgres
+variant_group: database
+dependencies:
+  - d0-fixture-postgres
+artifacts:
+  - source: templates/database.py.j2
+    target: src/fixture_project/database.py
+  - source: templates/test_postgres.py
+    target: tests/test_postgres.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        postgres:
+          enabled: true
+          owner: postgres
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        postgres:
+          tests:
+            command: python -m pytest tests/test_postgres.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      jobs:
+        postgres:
+          runs-on: ubuntu-latest
+          steps:
+            - name: PostgreSQL fixture tests
+              run: python -m pytest tests/test_postgres.py
+  - target: docs/modules.md
+    kind: text
+    value: "- `postgres`\n"
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 PostgreSQL fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
