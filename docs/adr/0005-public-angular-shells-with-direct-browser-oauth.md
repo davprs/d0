@@ -1,0 +1,3 @@
+# Public Angular shells with direct browser OAuth
+
+The first Angular release supports Node SSR and Nginx static variants using direct keycloak-js Authorization Code + PKCE with in-memory tokens, while SSR and prerendering emit only public, user-independent shells. We chose this over a stateful BFF and authenticated SSR to keep frontend-only and static configurations independently prunable and prevent user data from entering shared HTML. SSR uses per-response CSP nonces; unchanged static output uses strict external-script CSP and explicitly documents its inline-style exception rather than pretending both runtimes have identical CSP mechanics.

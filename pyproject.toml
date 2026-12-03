@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "d0"
+dynamic = ["version"]
+description = "Opinionated, deterministic web-project scaffolding"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12,<4"
+authors = [{ name = "Davide Crisante and d0 contributors" }]
+keywords = ["scaffolding", "generator", "angular", "flask"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Software Development :: Code Generators",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://davprs.github.io/d0/"
+Repository = "https://github.com/davprs/d0"
+Issues = "https://github.com/davprs/d0/issues"
+Security = "https://github.com/davprs/d0/security/policy"
+
+[project.scripts]
+d0 = "d0.__main__:main"
+
+[dependency-groups]
+dev = [
+  "build==1.6.1",
+  "mypy==2.4.1",
+  "pytest==9.2.0",
+  "reuse==6.3.0",
+  "ruff==0.17.6",
+]
+
+[tool.hatch.version]
+path = "src/d0/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "src/",
+  "tests/",
+  "docs/",
+  "GLOSSARY.md",
+  "LICENSE",
+  "NOTICE",
+  "README.md",
+  "pyproject.toml",
+  "uv.lock",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/d0"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-config --strict-markers"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["src", "scripts"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "RUF", "S", "SIM", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

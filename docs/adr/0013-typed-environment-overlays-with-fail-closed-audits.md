@@ -1,0 +1,3 @@
+# Typed environment overlays with fail-closed audits
+
+Feature selection stays in d0.yaml, while typed local and production overlays own origins, endpoints, retention, schedules, resources, and secret references. Both source configuration and rendered Compose/Helm artifacts are validated; production rejects local relaxations, unsafe browser/security settings, exposed management interfaces, missing technical retention, and invalid backup controls without permanent waivers. Offline audits remain distinct from live non-mutating evidence and isolated stateful smoke tests. We chose explicit PASS/FAIL/NOT_RUN reporting and user-owned redeployment over implicit environment inheritance or regeneration for configuration changes.

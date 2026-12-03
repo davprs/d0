@@ -1,0 +1,47 @@
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Contributing to d0
+
+## Development setup
+
+Install `uv`, then run:
+
+```sh
+uv sync --frozen
+make check
+```
+
+`make check` validates policy records, REUSE licensing, formatting, lint, strict types, tests, and wheel/sdist builds. Before submitting a pull request, also run `make check-dco BASE_REF=origin/main`.
+
+## Contribution license and DCO
+
+Contributions use Apache-2.0 inbound=outbound. There is no CLA or copyright assignment. You must have the right to submit your work and agree to the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
+
+> By making a contribution to this project, I certify that the contribution is my original work or that I have the right to submit it under the open source license indicated in the file, and that I understand the contribution and project are public.
+
+Sign every non-merge commit with your real name and an email address you control:
+
+```sh
+git commit --signoff
+```
+
+The required trailer is `Signed-off-by: Name <email>`. CI rejects missing sign-offs. Do not sign for work you are not authorized to submit.
+
+## Review and decision gates
+
+Every contribution requires all applicable checks and at least one current-head approval from an independent maintainer. An author's own approval never counts. Required evidence cannot be waived through `continue-on-error`, a permanent ignore, or reviewer comments alone.
+
+Catalog, security-policy, licensing, release, compatibility, and agent-workflow changes require an ADR or equivalent durable decision. Module admission must include dependency/variant rules, resource and artifact ownership, mergers, security/privacy behavior, configuration, Compose/Helm semantics, tests, documentation, notices, SBOM/scan declarations, and expected-matrix changes.
+
+Research and prototype branches are evidence, not a review exemption. Promote their ideas through reviewed implementation changes rather than merging throwaway artifacts wholesale.
+
+## Source provenance and notices
+
+Preserve upstream copyright, license, NOTICE, and modification markings. Record copied-source origin, exact revision, local changes, and license in the module's provenance metadata. Generated notices must reflect retained artifacts only. Uncertain or incompatible copied source blocks admission pending human review; SBOM license fields and automated checks do not establish legal compliance.
+
+## Safety and tests
+
+Never commit credentials, private keys, tokens, real production configuration, personal data, or acceptance evidence containing secrets. Use nonsecret examples and ignored local files. Add positive and negative tests for changed behavior and run the affected Compose/Helm/browser checks where applicable. Required flaky checks must be fixed rather than retried or quarantined into success.
+
+Participation is governed by the [Code of Conduct](CODE_OF_CONDUCT.md). Suspected vulnerabilities follow [SECURITY.md](SECURITY.md), not public issues.
