@@ -1,0 +1,3 @@
+# Apache distribution with matched CLI and skill
+
+d0 and its original artifacts use Apache-2.0, while generated applications remain user-owned and non-copyleft with applicable source notices preserved. Semantic releases publish one immutable, attestable set of Python, OCI, and agent-skill artifacts; the installed CLI supplies its exact matching skill and mixed releases fail preflight. Contributions use DCO sign-offs and independent review without a CLA, security reports remain private during coordination, and only the latest stable minor receives routine fixes. We chose explicit provenance and support boundaries over unpinned installation or implied generated-project upgrade and legal-compliance guarantees.

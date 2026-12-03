@@ -1,0 +1,3 @@
+# Flask resource server and infrastructure boundaries
+
+The generated Flask backend uses native Pydantic OpenAPI validation, locally verified Keycloak access tokens, typed user/machine principals, and explicit authorization independent of the browser architecture. Keycloak and application data use fully dedicated PostgreSQL deployments and least-privilege roles; realm import is first-boot initialization rather than convergence. We chose these boundaries to make authentication, persistence, and worker behavior independently prunable and fail closed without coupling every request to introspection or treating queued references as ambient authority.

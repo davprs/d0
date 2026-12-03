@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+# Covers existing artwork, generated lockfiles, and extensionless files. Source
+# files additionally carry local SPDX identifiers where their format permits.
+[[annotations]]
+path = ["**"]
+SPDX-FileCopyrightText = "2026 Davide Crisante and d0 contributors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+SPDX-FileCopyrightText = [
+  "2014-2025 Contributor Covenant contributors",
+  "2026 Davide Crisante and d0 contributors",
+]
+SPDX-License-Identifier = "CC-BY-4.0"
