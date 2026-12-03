@@ -1,0 +1,20 @@
+
+Running 15 tests using 1 worker
+
+  ✓   1 tests/themes.spec.ts:119:5 › ssr › ssr: dark first paint precedes Angular and hydration reuses SSR/prerendered DOM (1.5s)
+  ✓   2 tests/themes.spec.ts:185:5 › ssr › ssr: system, explicit preference, invalid storage, reload, and OS changes (1.7s)
+  ✓   3 tests/themes.spec.ts:216:5 › ssr › ssr: corrupt storage falls back to system and can be repaired (1.1s)
+  ✓   4 tests/themes.spec.ts:227:5 › ssr › ssr: blocked storage remains usable in memory (1.4s)
+  ✓   5 tests/themes.spec.ts:250:5 › ssr › ssr: bootstrap failure leaves stable light and allows manual recovery (859ms)
+  ✓   6 tests/themes.spec.ts:265:5 › ssr › ssr: forms and open overlays switch together without theme requests (4.4s)
+  ✓   7 tests/themes.spec.ts:357:5 › ssr › ssr: cross-tab storage events synchronize preference (1.6s)
+  ✓   8 tests/themes.spec.ts:119:5 › static › static: dark first paint precedes Angular and hydration reuses SSR/prerendered DOM (1.2s)
+  ✓   9 tests/themes.spec.ts:185:5 › static › static: system, explicit preference, invalid storage, reload, and OS changes (1.5s)
+  ✓  10 tests/themes.spec.ts:216:5 › static › static: corrupt storage falls back to system and can be repaired (1.0s)
+  ✓  11 tests/themes.spec.ts:227:5 › static › static: blocked storage remains usable in memory (1.4s)
+  ✓  12 tests/themes.spec.ts:250:5 › static › static: bootstrap failure leaves stable light and allows manual recovery (805ms)
+  ✓  13 tests/themes.spec.ts:265:5 › static › static: forms and open overlays switch together without theme requests (4.3s)
+  ✓  14 tests/themes.spec.ts:357:5 › static › static: cross-tab storage events synchronize preference (1.5s)
+  ✓  15 tests/themes.spec.ts:374:1 › SSR response nonces match style DOM and are fresh; static output is byte-identical at deep links (436ms)
+
+  15 passed (30.6s)

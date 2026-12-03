@@ -1,0 +1,12 @@
+// PROTOTYPE: two independently compiled stable Less themes in one local stylesheet.
+// Light is unscoped fallback; every dark component/overlay selector is scoped at build time.
+@import (inline) './generated/themes.css';
+
+html,
+html[data-theme='light'] {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}

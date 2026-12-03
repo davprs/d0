@@ -1,0 +1,66 @@
+Compiled local light + scoped dark themes into /tmp/opencode/d0-ng-zorro-themes/prototypes/ng-zorro-themes/src/generated/themes.css
+❯ Building...
+✔ Building...
+Browser bundles
+Initial chunk files  | Names            |  Raw size | Estimated transfer size
+styles-S3AWUSFO.css  | styles           |   1.27 MB |                82.68 kB
+main-S4W6QTE3.js     | main             | 559.20 kB |               127.50 kB
+chunk-GHLDH4VK.js    | -                | 219.09 kB |                64.04 kB
+
+                     | Initial total    |   2.05 MB |               274.23 kB
+
+Lazy chunk files     | Names            |  Raw size | Estimated transfer size
+chunk-J6C5TTRW.js    | browser          |  67.87 kB |                17.79 kB
+
+
+Server bundles
+Initial chunk files  | Names            |  Raw size
+server.mjs           | server           | 984.38 kB |
+main.server.mjs      | main.server      | 612.75 kB |
+polyfills.server.mjs | polyfills.server | 250.03 kB |
+chunk-FPCIKOR2.mjs   | -                | 217.08 kB |
+chunk-C2KJ4ATU.mjs   | -                |   1.54 kB |
+chunk-KYQQYI4M.mjs   | -                |   1.01 kB |
+
+Lazy chunk files     | Names            |  Raw size
+chunk-74WAEZRC.mjs   | browser          |  67.94 kB |
+chunk-RBXOAK24.mjs   | xhr2             |  12.17 kB |
+chunk-XDZ7ZLR6.mjs   | xhr2             |  12.08 kB |
+
+Prerendered 0 static routes.
+Application bundle generation complete. [8.904 seconds] - 2026-12-03T14:30:29.100Z
+
+Output location: /tmp/opencode/d0-ng-zorro-themes/prototypes/ng-zorro-themes/dist/ng-zorro-themes
+
+❯ Building...
+✔ Building...
+Browser bundles
+Initial chunk files  | Names            |  Raw size | Estimated transfer size
+styles-S3AWUSFO.css  | styles           |   1.27 MB |                82.68 kB
+main-S4W6QTE3.js     | main             | 559.20 kB |               127.50 kB
+chunk-GHLDH4VK.js    | -                | 219.09 kB |                64.04 kB
+
+                     | Initial total    |   2.05 MB |               274.23 kB
+
+Lazy chunk files     | Names            |  Raw size | Estimated transfer size
+chunk-J6C5TTRW.js    | browser          |  67.87 kB |                17.79 kB
+
+
+Server bundles
+Initial chunk files  | Names            |  Raw size
+server.mjs           | server           | 984.38 kB |
+main.server.mjs      | main.server      | 612.76 kB |
+polyfills.server.mjs | polyfills.server | 250.03 kB |
+chunk-FPCIKOR2.mjs   | -                | 217.08 kB |
+chunk-C2KJ4ATU.mjs   | -                |   1.54 kB |
+chunk-KYQQYI4M.mjs   | -                |   1.01 kB |
+
+Lazy chunk files     | Names            |  Raw size
+chunk-74WAEZRC.mjs   | browser          |  67.94 kB |
+chunk-RBXOAK24.mjs   | xhr2             |  12.17 kB |
+chunk-XDZ7ZLR6.mjs   | xhr2             |  12.08 kB |
+
+Prerendered 2 static routes.
+Application bundle generation complete. [10.268 seconds] - 2026-12-03T14:30:41.641Z
+
+Output location: /tmp/opencode/d0-ng-zorro-themes/prototypes/ng-zorro-themes/dist-static/ng-zorro-themes

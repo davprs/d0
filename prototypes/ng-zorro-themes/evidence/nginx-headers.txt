@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Server: nginx/1.30.2
+Date: Thu, 03 Dec 2026 14:30:59 GMT
+Content-Type: text/html
+Content-Length: 13397
+Last-Modified: Thu, 03 Dec 2026 14:30:41 GMT
+Connection: keep-alive
+ETag: "6b117d11-3455"
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+X-Content-Type-Options: nosniff
+Cache-Control: no-cache
+Accept-Ranges: bytes

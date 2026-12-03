@@ -1,0 +1,1084 @@
+{
+  "generatedAt": "2026-12-03T14:31:33.284Z",
+  "browser": "system Google Chrome via Playwright",
+  "details": [
+    {
+      "label": "ssr before Angular main",
+      "value": {
+        "beforeMain": {
+          "theme": "dark",
+          "preference": "dark",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": null
+        },
+        "neutralText": {
+          "preference": "system",
+          "effective": "light",
+          "bootstrap": "fallback light"
+        }
+      }
+    },
+    {
+      "label": "ssr preference lifecycle",
+      "value": "missing -> OS; explicit overrides OS; system follows OS; explicit choice survives reload"
+    },
+    {
+      "label": "ssr component and overlay snapshots",
+      "value": {
+        "focusShadow": "rgba(24, 144, 255, 0.2) 0px 0px 0px 2px",
+        "darkFocusShadow": "rgba(23, 125, 220, 0.2) 0px 0px 0px 2px",
+        "light": {
+          "theme": "light",
+          "preference": "system",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          },
+          "modal": null,
+          "tooltip": null
+        },
+        "dark": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(31, 31, 31)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          },
+          "modal": null,
+          "tooltip": null
+        },
+        "darkModal": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(31, 31, 31)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          },
+          "tooltip": null
+        },
+        "lightModal": {
+          "theme": "light",
+          "preference": "light",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          },
+          "tooltip": null
+        },
+        "lightTooltip": {
+          "theme": "light",
+          "preference": "system",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgba(0, 0, 0, 0.75)",
+            "border": "rgb(255, 255, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          }
+        },
+        "darkTooltip": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(67, 67, 67)",
+            "border": "rgb(255, 255, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          }
+        },
+        "stylesheetRequests": []
+      }
+    },
+    {
+      "label": "static before Angular main",
+      "value": {
+        "beforeMain": {
+          "theme": "dark",
+          "preference": "dark",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": null
+        },
+        "neutralText": {
+          "preference": "system",
+          "effective": "light",
+          "bootstrap": "fallback light"
+        }
+      }
+    },
+    {
+      "label": "static preference lifecycle",
+      "value": "missing -> OS; explicit overrides OS; system follows OS; explicit choice survives reload"
+    },
+    {
+      "label": "static component and overlay snapshots",
+      "value": {
+        "focusShadow": "rgba(24, 144, 255, 0.2) 0px 0px 0px 2px",
+        "darkFocusShadow": "rgba(23, 125, 220, 0.2) 0px 0px 0px 2px",
+        "light": {
+          "theme": "light",
+          "preference": "system",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          },
+          "modal": null,
+          "tooltip": null
+        },
+        "dark": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(31, 31, 31)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          },
+          "modal": null,
+          "tooltip": null
+        },
+        "darkModal": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(23, 125, 220)",
+            "border": "rgb(23, 125, 220)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(255, 255, 255, 0.3)",
+            "background": "rgba(255, 255, 255, 0.08)",
+            "border": "rgb(67, 67, 67)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(31, 31, 31)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          },
+          "tooltip": null
+        },
+        "lightModal": {
+          "theme": "light",
+          "preference": "light",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          },
+          "tooltip": null
+        },
+        "lightTooltip": {
+          "theme": "light",
+          "preference": "system",
+          "colorScheme": "light",
+          "body": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgba(0, 0, 0, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(255, 77, 79)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(246, 255, 237)",
+            "border": "rgb(183, 235, 143)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 242, 240)",
+            "border": "rgb(255, 204, 199)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgba(0, 0, 0, 0.75)",
+            "border": "rgb(255, 255, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.12) 0px 3px 6px -4px, rgba(0, 0, 0, 0.08) 0px 6px 16px 0px, rgba(0, 0, 0, 0.05) 0px 9px 28px 8px"
+          }
+        },
+        "darkTooltip": {
+          "theme": "dark",
+          "preference": "system",
+          "colorScheme": "dark",
+          "body": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(0, 0, 0)",
+            "border": "rgba(255, 255, 255, 0.85)",
+            "boxShadow": "none"
+          },
+          "primary": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(24, 144, 255)",
+            "border": "rgb(24, 144, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.043) 0px 2px 0px 0px"
+          },
+          "disabled": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "input": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "disabledInput": {
+            "color": "rgba(0, 0, 0, 0.25)",
+            "background": "rgb(245, 245, 245)",
+            "border": "rgb(217, 217, 217)",
+            "boxShadow": "none"
+          },
+          "invalidInput": {
+            "color": "rgba(0, 0, 0, 0.85)",
+            "background": "rgb(255, 255, 255)",
+            "border": "rgb(255, 77, 79)",
+            "boxShadow": "none"
+          },
+          "invalid": {
+            "color": "rgb(166, 29, 36)",
+            "background": "rgba(0, 0, 0, 0)",
+            "border": "rgb(166, 29, 36)",
+            "boxShadow": "none"
+          },
+          "success": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(22, 35, 18)",
+            "border": "rgb(39, 73, 22)",
+            "boxShadow": "none"
+          },
+          "error": {
+            "color": "rgba(255, 255, 255, 0.85)",
+            "background": "rgb(42, 18, 21)",
+            "border": "rgb(88, 24, 28)",
+            "boxShadow": "none"
+          },
+          "selectOverlay": null,
+          "modal": null,
+          "tooltip": {
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(67, 67, 67)",
+            "border": "rgb(255, 255, 255)",
+            "boxShadow": "rgba(0, 0, 0, 0.48) 0px 3px 6px -4px, rgba(0, 0, 0, 0.32) 0px 6px 16px 0px, rgba(0, 0, 0, 0.2) 0px 9px 28px 8px"
+          }
+        },
+        "stylesheetRequests": []
+      }
+    },
+    {
+      "label": "response and unchanged-artifact checks",
+      "value": {
+        "ssrNonceFresh": true,
+        "staticDeepLinksByteIdentical": [
+          "/",
+          "/forms/deep"
+        ]
+      }
+    }
+  ],
+  "outcomes": [
+    {
+      "test": "ssr: dark first paint precedes Angular and hydration reuses SSR/prerendered DOM",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: system, explicit preference, invalid storage, reload, and OS changes",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: corrupt storage falls back to system and can be repaired",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: blocked storage remains usable in memory",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: bootstrap failure leaves stable light and allows manual recovery",
+      "status": "passed",
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_FAILED"
+      ],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: forms and open overlays switch together without theme requests",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "ssr: cross-tab storage events synchronize preference",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: dark first paint precedes Angular and hydration reuses SSR/prerendered DOM",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: system, explicit preference, invalid storage, reload, and OS changes",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: corrupt storage falls back to system and can be repaired",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: blocked storage remains usable in memory",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: bootstrap failure leaves stable light and allows manual recovery",
+      "status": "passed",
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_FAILED"
+      ],
+      "cspViolations": []
+    },
+    {
+      "test": "static: forms and open overlays switch together without theme requests",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "static: cross-tab storage events synchronize preference",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    },
+    {
+      "test": "SSR response nonces match style DOM and are fresh; static output is byte-identical at deep links",
+      "status": "passed",
+      "consoleErrors": [],
+      "cspViolations": []
+    }
+  ]
+}

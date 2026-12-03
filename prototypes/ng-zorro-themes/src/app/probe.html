@@ -1,0 +1,103 @@
+<main class="probe-shell" data-hydration-probe>
+  <h1>NG-ZORRO stable dual-theme prototype</h1>
+  <p>Throwaway verification harness; stock component colors, not a product visual identity.</p>
+
+  <section aria-labelledby="theme-heading">
+    <h2 id="theme-heading">Theme preference</h2>
+    <nz-radio-group
+      aria-label="Theme preference"
+      [ngModel]="theme.preference()"
+      (ngModelChange)="theme.select($event)"
+    >
+      <label nz-radio nzValue="system">System</label>
+      <label nz-radio nzValue="light">Light</label>
+      <label nz-radio nzValue="dark">Dark</label>
+    </nz-radio-group>
+    <p>
+      Preference: <strong id="preference">{{ theme.preference() }}</strong>; effective:
+      <strong id="effective">{{ theme.effective() }}</strong>; source:
+      <strong id="bootstrap-state">{{
+        theme.bootstrapReady() ? 'early bootstrap' : 'fallback light'
+      }}</strong>.
+    </p>
+  </section>
+
+  <section aria-labelledby="forms-heading">
+    <h2 id="forms-heading">Forms and states</h2>
+    <form nz-form nzLayout="vertical">
+      <nz-form-item>
+        <nz-form-label nzRequired>Enabled input</nz-form-label>
+        <nz-form-control>
+          <input id="enabled-input" nz-input placeholder="Focus this input" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label>Invalid input</nz-form-label>
+        <nz-form-control nzValidateStatus="error" nzErrorTip="Invalid example">
+          <input id="invalid-input" nz-input value="Invalid value" />
+        </nz-form-control>
+      </nz-form-item>
+      <nz-form-item>
+        <nz-form-label>Disabled input</nz-form-label>
+        <nz-form-control>
+          <input id="disabled-input" nz-input disabled value="Disabled value" />
+        </nz-form-control>
+      </nz-form-item>
+    </form>
+
+    <div class="button-row">
+      <button id="primary-action" nz-button nzType="primary">Primary action</button>
+      <button id="disabled-action" nz-button nzType="primary" disabled>Disabled action</button>
+      <button
+        id="tooltip-action"
+        nz-button
+        nz-tooltip="Tooltip uses the same theme"
+        nzTooltipPlacement="bottom"
+      >
+        Tooltip target
+      </button>
+    </div>
+    <label nz-checkbox [ngModel]="checked()" (ngModelChange)="checked.set($event)"
+      >Checked example</label
+    >
+    <nz-switch [ngModel]="switched()" (ngModelChange)="switched.set($event)" />
+    <nz-tag nzColor="success">Success tag</nz-tag>
+    <nz-tag nzColor="error">Error tag</nz-tag>
+  </section>
+
+  <section aria-labelledby="status-heading">
+    <h2 id="status-heading">Status surfaces</h2>
+    <nz-alert id="success-alert" nzType="success" nzMessage="Success status" nzShowIcon />
+    <nz-alert id="error-alert" nzType="error" nzMessage="Error status" nzShowIcon />
+  </section>
+
+  <section aria-labelledby="overlays-heading">
+    <h2 id="overlays-heading">Body-attached overlays</h2>
+    <nz-select
+      id="probe-select"
+      [ngModel]="choice()"
+      (ngModelChange)="choice.set($event)"
+      aria-label="Overlay sample"
+    >
+      <nz-option nzValue="alpha" nzLabel="Alpha option" />
+      <nz-option nzValue="beta" nzLabel="Beta option" />
+    </nz-select>
+    <button id="open-modal" nz-button (click)="modalVisible = true">Open dialog</button>
+  </section>
+</main>
+
+<nz-modal
+  [(nzVisible)]="modalVisible"
+  nzTitle="Theme overlay probe"
+  [nzContent]="modalContent"
+  [nzClosable]="false"
+  [nzMaskClosable]="false"
+  (nzOnCancel)="modalVisible = false"
+  (nzOnOk)="modalVisible = false"
+/>
+<ng-template #modalContent>
+  <p id="modal-copy">This dialog stays open while the root theme changes.</p>
+  <button id="modal-theme-toggle" nz-button nzType="primary" (click)="theme.toggleEffective()">
+    Toggle explicit theme
+  </button>
+</ng-template>

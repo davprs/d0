@@ -1,0 +1,141 @@
+{
+  "generatedAt": "2026-12-03T14:30:59.128Z",
+  "node": "v22.22.3",
+  "versions": {
+    "angularCli": "22.3.0",
+    "angularCore": "22.3.2",
+    "ngZorro": "22.2.1"
+  },
+  "ssr": {
+    "browserFiles": [
+      {
+        "path": "chunk-GHLDH4VK.js",
+        "bytes": 219089,
+        "gzipBytes": 72934,
+        "sha256": "e9123a663ac3522f1132097158b250bf6db84ae5551144f88c53bb063687b3e6"
+      },
+      {
+        "path": "chunk-J6C5TTRW.js",
+        "bytes": 67867,
+        "gzipBytes": 19843,
+        "sha256": "d6332c3802143c72576df8996edbc612e2e94092582dc72a5c180d692eec1fe7"
+      },
+      {
+        "path": "favicon.ico",
+        "bytes": 15086,
+        "gzipBytes": 4250,
+        "sha256": "f9102be80297c0529207607be5277b4f90bca89d65988fa1771b91c7894e815f"
+      },
+      {
+        "path": "index.csr.html",
+        "bytes": 625,
+        "gzipBytes": 378,
+        "sha256": "b147bb260ea0ef70250a26ebb7d4bfbedc5be016b066fce7cdbadd99f18e6678"
+      },
+      {
+        "path": "main-S4W6QTE3.js",
+        "bytes": 559199,
+        "gzipBytes": 152668,
+        "sha256": "b000c6bac457921eff4b352d31faedc1bab7c543364c457f724094ccff74d856"
+      },
+      {
+        "path": "styles-S3AWUSFO.css",
+        "bytes": 1273071,
+        "gzipBytes": 142057,
+        "sha256": "7aacc0d6740d89e15591d38018d17ec7a53f1707d2dd1cdc0aea57543cff6214"
+      },
+      {
+        "path": "theme-bootstrap.js",
+        "bytes": 936,
+        "gzipBytes": 477,
+        "sha256": "3b45fae72eed53ca9aeeb084489cec9bf73d38ff0c4a813e14036bba47e7df63"
+      }
+    ],
+    "hasServerDirectory": true
+  },
+  "static": {
+    "browserFiles": [
+      {
+        "path": "chunk-GHLDH4VK.js",
+        "bytes": 219089,
+        "gzipBytes": 72934,
+        "sha256": "e9123a663ac3522f1132097158b250bf6db84ae5551144f88c53bb063687b3e6"
+      },
+      {
+        "path": "chunk-J6C5TTRW.js",
+        "bytes": 67867,
+        "gzipBytes": 19843,
+        "sha256": "d6332c3802143c72576df8996edbc612e2e94092582dc72a5c180d692eec1fe7"
+      },
+      {
+        "path": "favicon.ico",
+        "bytes": 15086,
+        "gzipBytes": 4250,
+        "sha256": "f9102be80297c0529207607be5277b4f90bca89d65988fa1771b91c7894e815f"
+      },
+      {
+        "path": "forms/deep/index.html",
+        "bytes": 13397,
+        "gzipBytes": 3551,
+        "sha256": "e2ab304ccbb24ab968d790e25ab38e57c96bf256b09400624e84da88ff982583"
+      },
+      {
+        "path": "index.csr.html",
+        "bytes": 625,
+        "gzipBytes": 378,
+        "sha256": "b147bb260ea0ef70250a26ebb7d4bfbedc5be016b066fce7cdbadd99f18e6678"
+      },
+      {
+        "path": "index.html",
+        "bytes": 13397,
+        "gzipBytes": 3551,
+        "sha256": "e2ab304ccbb24ab968d790e25ab38e57c96bf256b09400624e84da88ff982583"
+      },
+      {
+        "path": "main-S4W6QTE3.js",
+        "bytes": 559199,
+        "gzipBytes": 152668,
+        "sha256": "b000c6bac457921eff4b352d31faedc1bab7c543364c457f724094ccff74d856"
+      },
+      {
+        "path": "styles-S3AWUSFO.css",
+        "bytes": 1273071,
+        "gzipBytes": 142057,
+        "sha256": "7aacc0d6740d89e15591d38018d17ec7a53f1707d2dd1cdc0aea57543cff6214"
+      },
+      {
+        "path": "theme-bootstrap.js",
+        "bytes": 936,
+        "gzipBytes": 477,
+        "sha256": "3b45fae72eed53ca9aeeb084489cec9bf73d38ff0c4a813e14036bba47e7df63"
+      }
+    ],
+    "hasServerDirectory": false,
+    "rootHtml": {
+      "bytes": 13397,
+      "sha256": "e2ab304ccbb24ab968d790e25ab38e57c96bf256b09400624e84da88ff982583",
+      "serverContext": "ssg",
+      "externalScripts": [
+        " src=\"/theme-bootstrap.js\"",
+        " src=\"main-S4W6QTE3.js\" type=\"module\""
+      ],
+      "executableInlineScripts": [],
+      "hasEventReplayBootstrap": false,
+      "hasCriticalCssActivation": false,
+      "hasCspNonceAttribute": false
+    },
+    "deepHtml": {
+      "bytes": 13397,
+      "sha256": "e2ab304ccbb24ab968d790e25ab38e57c96bf256b09400624e84da88ff982583",
+      "serverContext": "ssg",
+      "externalScripts": [
+        " src=\"/theme-bootstrap.js\"",
+        " src=\"main-S4W6QTE3.js\" type=\"module\""
+      ],
+      "executableInlineScripts": [],
+      "hasEventReplayBootstrap": false,
+      "hasCriticalCssActivation": false,
+      "hasCspNonceAttribute": false
+    }
+  }
+}
