@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Shared strict-profile and release fixtures."""
+"""Shared generator, release, and acceptance fixtures."""
 
 import shutil
 from collections.abc import Iterable
@@ -10,7 +10,13 @@ from pathlib import Path
 
 import pytest
 
+from d0.acceptance.fixtures import FixtureAdapter
+from d0.acceptance.matrix import ExpectedMatrix
+from d0.acceptance.runner import ConfigurationRunner
 from d0.yaml_io import dump_yaml, read_yaml
+
+REVISION = "a" * 40
+MANIFEST = Path(__file__).parent.parent / "acceptance" / "expected-matrix.json"
 
 
 def tracked_tree(root: Path) -> dict[str, bytes]:
@@ -49,3 +55,21 @@ def update_yaml(path: Path, update: object) -> None:
     assert callable(update)
     update(data)
     path.write_text(dump_yaml(data), encoding="utf-8")
+
+
+@pytest.fixture
+def matrix() -> ExpectedMatrix:
+    return ExpectedMatrix.load(MANIFEST)
+
+
+@pytest.fixture
+def successful_results(tmp_path: Path, matrix: ExpectedMatrix) -> tuple[Path, list[Path]]:
+    output = tmp_path / "acceptance"
+    paths: list[Path] = []
+    for configuration in matrix.configurations:
+        outcome = ConfigurationRunner(
+            matrix, configuration, REVISION, FixtureAdapter(), output
+        ).run()
+        assert all(check.status != "FAIL" for check in outcome.result.checks)
+        paths.append(outcome.result_path)
+    return output, paths

@@ -1,0 +1,2077 @@
+{
+  "configurations": [
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-91549ffbe5aec2faf4eb34baba52222074c51e87057362054b1a7a117fcfce7b/pruning",
+        "core/generated-tests"
+      ],
+      "expected_check_count": 5,
+      "features": [
+        "core"
+      ],
+      "variants": {}
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-97ea0275623173e29d55025f21828c49a149a548d151a61d2ec394bb2d999220/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests",
+        "sqlite/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 8,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "cache": "cache-memory",
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-9b5271677c6f11cf3e37a03b14df5434d26e55ced0df06d89fdd1db0b7205670/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests"
+      ],
+      "expected_check_count": 6,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-memory"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-e99cdc44c1431f9626ee9eb8ef401a74caa245980d7d9cd369ae8bf37f3d6234/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests",
+        "sqlite/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 8,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "cache": "cache-redis",
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-06eb6b722680ef0559c8ec999bebd3cd9a083945059340b6c0a4eaac23ed3a68/pruning",
+        "core/generated-tests",
+        "postgres/generated-tests"
+      ],
+      "expected_check_count": 6,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-d9ce3b766fb5ef957379066f50646a51e51102409a16a8d3c0245399c7b275d0/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-redis",
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-aba16225fe75613d1c5800a3a2fd08f80400791b27d813d3fab8e6212b8bc644/pruning",
+        "core/generated-tests",
+        "sqlite/generated-tests"
+      ],
+      "expected_check_count": 6,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-4f336781809332161f6a4d8d178a93cb08a3ebbb8ff84d2e10d81960b6fae94a/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests",
+        "sqlite/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-redis",
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-efc7ea6e0d6d5b1ff2ac739a00cdaaa5d53b22bc0bcc356c2dd6b927475678e8/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 8,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "cache": "cache-redis",
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-eac002502a2dc5022b876f3ae38f45c052eeb27225c21261936b16b66001bc31/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 8,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "cache": "cache-memory",
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-bc3054d1fd367c033a36acc5da26a816e41d4dce3d90e059fc3a1b903b1186eb/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-memory",
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-d022add429c17786ed7c9b3f43ff9f15dff817cda42ff075b05099926b91d1c1/pruning",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-26b77f7ccf4be9436bff4caa778eb55ba23ecc7948e9db893c92408ccbf0b29d/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "web/generated-tests",
+        "worker/generated-tests"
+      ],
+      "expected_check_count": 9,
+      "features": [
+        "core",
+        "web",
+        "worker"
+      ],
+      "variants": {
+        "cache": "cache-redis",
+        "database": "postgres"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-a7bd4aedddf6d2bd129575ceec261534c66132263f31fdbad9ffdad54ebd5807/pruning",
+        "core/generated-tests",
+        "sqlite/generated-tests",
+        "web/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core",
+        "web"
+      ],
+      "variants": {
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-d8cc2a3aef9a9aea3bef54dd0e69ccd7e4a48f367abaf51a748ef4da23d40f77/pruning",
+        "cache-redis/generated-tests",
+        "core/generated-tests"
+      ],
+      "expected_check_count": 6,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-redis"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-578a5a7ddd1f189e7354b0e75836c2ca2bcba7d78841a20a4d90ad1f9f25f91d/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests",
+        "sqlite/generated-tests"
+      ],
+      "expected_check_count": 7,
+      "features": [
+        "core"
+      ],
+      "variants": {
+        "cache": "cache-memory",
+        "database": "sqlite"
+      }
+    },
+    {
+      "checks": [
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-40734179ffc1defc5e5c2f28eb0131d1d8b8f2c015fc6dba36ab9c3268b23bbc/pruning",
+        "cache-memory/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "web/generated-tests",
+        "worker/generated-tests"
+      ],
+      "expected_check_count": 9,
+      "features": [
+        "core",
+        "web",
+        "worker"
+      ],
+      "variants": {
+        "cache": "cache-memory",
+        "database": "postgres"
+      }
+    }
+  ],
+  "expected_configuration_count": 17,
+  "matrix_id": "generator.fixture-v1",
+  "packs": {
+    "cache-memory": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_cache_memory.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "cache-memory"
+        }
+      }
+    },
+    "cache-redis": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_cache_redis.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "cache-redis"
+        }
+      }
+    },
+    "cfg-06eb6b722680ef0559c8ec999bebd3cd9a083945059340b6c0a4eaac23ed3a68": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-26b77f7ccf4be9436bff4caa778eb55ba23ecc7948e9db893c92408ccbf0b29d": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": true
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-40734179ffc1defc5e5c2f28eb0131d1d8b8f2c015fc6dba36ab9c3268b23bbc": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": true
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-4f336781809332161f6a4d8d178a93cb08a3ebbb8ff84d2e10d81960b6fae94a": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-578a5a7ddd1f189e7354b0e75836c2ca2bcba7d78841a20a4d90ad1f9f25f91d": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-91549ffbe5aec2faf4eb34baba52222074c51e87057362054b1a7a117fcfce7b": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-97ea0275623173e29d55025f21828c49a149a548d151a61d2ec394bb2d999220": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-9b5271677c6f11cf3e37a03b14df5434d26e55ced0df06d89fdd1db0b7205670": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-a7bd4aedddf6d2bd129575ceec261534c66132263f31fdbad9ffdad54ebd5807": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-aba16225fe75613d1c5800a3a2fd08f80400791b27d813d3fab8e6212b8bc644": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-bc3054d1fd367c033a36acc5da26a816e41d4dce3d90e059fc3a1b903b1186eb": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-d022add429c17786ed7c9b3f43ff9f15dff817cda42ff075b05099926b91d1c1": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-d8cc2a3aef9a9aea3bef54dd0e69ccd7e4a48f367abaf51a748ef4da23d40f77": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-d9ce3b766fb5ef957379066f50646a51e51102409a16a8d3c0245399c7b275d0": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": false
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-e99cdc44c1431f9626ee9eb8ef401a74caa245980d7d9cd369ae8bf37f3d6234": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-eac002502a2dc5022b876f3ae38f45c052eeb27225c21261936b16b66001bc31": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "cfg-efc7ea6e0d6d5b1ff2ac739a00cdaaa5d53b22bc0bcc356c2dd6b927475678e8": {
+      "checks": {
+        "pruning": {
+          "assertions": [
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/cache.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/core.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/database.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/web.py",
+              "present": true
+            },
+            {
+              "path": "src/fixture_project/worker.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_memory.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_cache_redis.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_core.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_sqlite.py",
+              "present": false
+            },
+            {
+              "path": "tests/test_web.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_worker.py",
+              "present": false
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": ".github/workflows/fixture.yml",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            }
+          ],
+          "kind": "pruning",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "core": {
+      "checks": {
+        "double-generation": {
+          "kind": "double_generation",
+          "required": true,
+          "requires_feature": null
+        },
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_core.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "core"
+        },
+        "generation": {
+          "kind": "generation",
+          "required": true,
+          "requires_feature": null
+        },
+        "source-hash": {
+          "kind": "source_hash",
+          "required": true,
+          "requires_feature": null
+        }
+      }
+    },
+    "postgres": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_postgres.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "postgres"
+        }
+      }
+    },
+    "sqlite": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_sqlite.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "sqlite"
+        }
+      }
+    },
+    "web": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_web.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "web"
+        }
+      }
+    },
+    "worker": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "tests/test_worker.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "worker"
+        }
+      }
+    }
+  },
+  "schema_version": "d0.expected-matrix/v1"
+}

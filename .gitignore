@@ -18,4 +18,4 @@ dist/
 *.pem
 *.key
 secrets/
-artifacts/acceptance/
+artifacts/
