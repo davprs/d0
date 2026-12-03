@@ -10,7 +10,7 @@ The accepted decisions are recorded in [`docs/adr/`](docs/adr/), with shared ter
 
 ## Development
 
-Install [uv](https://docs.astral.sh/uv/), then reproduce all local repository checks:
+Install [uv](https://docs.astral.sh/uv/), then reproduce the local source and package checks:
 
 ```sh
 uv sync --frozen

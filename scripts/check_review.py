@@ -66,6 +66,8 @@ def main() -> int:
         f"repos/{args.repository}/pulls/{args.pull_request}/reviews",
         "--paginate",
         "--slurp",
+        "--method",
+        "GET",
         "-f",
         "per_page=100",
     )

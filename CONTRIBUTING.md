@@ -14,6 +14,15 @@ make check
 
 `make check` validates policy records, REUSE licensing, formatting, lint, strict types, tests, and wheel/sdist builds. Before submitting a pull request, also run `make check-dco BASE_REF=origin/main`.
 
+The review gate requires the authenticated [GitHub CLI](https://cli.github.com/) and a pull request whose current head has an independent maintainer approval:
+
+```sh
+gh auth login
+make check-review REPO=davprs/d0 PR_NUMBER=<number> HEAD_SHA=$(git rev-parse HEAD)
+```
+
+Together, these documented commands cover all local and pull-request governance checks. The review command is expected to fail until the independent approval exists; never replace it with self-approval.
+
 ## Contribution license and DCO
 
 Contributions use Apache-2.0 inbound=outbound. There is no CLA or copyright assignment. You must have the right to submit your work and agree to the [Developer Certificate of Origin 1.1](https://developercertificate.org/):

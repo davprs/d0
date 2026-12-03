@@ -9,7 +9,19 @@ import shutil
 import subprocess
 import sys
 
-SIGNOFF = re.compile(r"(?m)^Signed-off-by:\s+.+<[^<>\s]+@[^<>\s]+>\s*$")
+SIGNOFF = re.compile(r"Signed-off-by:\s+.+<[^<>\s]+@[^<>\s]+>")
+TRAILER = re.compile(r"[A-Za-z0-9-]+:\s+\S.*")
+
+
+def has_signoff(message: str) -> bool:
+    """Accept a sign-off only in the blank-line-separated final Git trailer block."""
+    lines = message.rstrip().splitlines()
+    trailer_start = len(lines)
+    while trailer_start > 0 and TRAILER.fullmatch(lines[trailer_start - 1]):
+        trailer_start -= 1
+    if trailer_start == len(lines) or trailer_start < 2 or lines[trailer_start - 1] != "":
+        return False
+    return any(SIGNOFF.fullmatch(line) for line in lines[trailer_start:])
 
 
 def git(*args: str) -> str:
@@ -28,7 +40,7 @@ def main() -> int:
     args = parser.parse_args()
     commits = git("rev-list", "--no-merges", args.range).splitlines()
     missing = [
-        commit for commit in commits if not SIGNOFF.search(git("show", "-s", "--format=%B", commit))
+        commit for commit in commits if not has_signoff(git("show", "-s", "--format=%B", commit))
     ]
     if missing:
         for commit in missing:
