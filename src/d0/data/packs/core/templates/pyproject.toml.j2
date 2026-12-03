@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ project.name }}"
+version = "0.0.0"
+description = "Deterministic d0 core fixture; not an application scaffold"
+requires-python = ">=3.12,<4"
+dependencies = [
+{% for name, version in dependencies.items() %}
+  "{{ name }}=={{ version }}",
+{% endfor %}
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fixture_project"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

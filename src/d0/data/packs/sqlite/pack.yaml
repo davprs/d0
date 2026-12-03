@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: sqlite
+variant_group: database
+dependencies:
+  - d0-fixture-sqlite
+artifacts:
+  - source: templates/database.py.j2
+    target: src/fixture_project/database.py
+  - source: templates/test_sqlite.py
+    target: tests/test_sqlite.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        sqlite:
+          enabled: true
+          owner: sqlite
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        sqlite:
+          tests:
+            command: python -m pytest tests/test_sqlite.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      jobs:
+        sqlite:
+          runs-on: ubuntu-latest
+          steps:
+            - name: SQLite fixture tests
+              run: python -m pytest tests/test_sqlite.py
+  - target: docs/modules.md
+    kind: text
+    value: "- `sqlite`\n"
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 SQLite fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

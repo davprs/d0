@@ -1,0 +1,60 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: core
+dependencies:
+  - d0-fixture-core
+artifacts:
+  - source: templates/pyproject.toml.j2
+    target: pyproject.toml
+  - source: templates/README.md.j2
+    target: README.md
+  - source: templates/__init__.py.j2
+    target: src/fixture_project/__init__.py
+  - source: templates/core.py.j2
+    target: src/fixture_project/core.py
+  - source: templates/test_core.py
+    target: tests/test_core.py
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        core:
+          enabled: true
+          owner: core
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        core:
+          tests:
+            command: python -m pytest tests/test_core.py
+  - target: .github/workflows/fixture.yml
+    kind: yaml
+    value:
+      name: Fixture verification
+      on:
+        - push
+      env:
+        PYTHONPATH: src
+      jobs:
+        core:
+          runs-on: ubuntu-latest
+          steps:
+            - name: Core fixture tests
+              run: python -m pytest tests/test_core.py
+  - target: docs/modules.md
+    kind: text
+    value: |
+      # Fixture module ledger
+
+      This development fixture lists retained Module Packs, not application features.
+
+      - `core`
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 core fixture Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

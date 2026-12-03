@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+catalog_version: 1
+pack_format: 1
+release: 0.1.0.dev0
+base_pack: core
+packs:
+  - core
+  - web
+  - postgres
+  - sqlite
+  - worker
+  - cache-memory
+  - cache-redis
+variant_groups:
+  database:
+    members:
+      - postgres
+      - sqlite
+  cache:
+    members:
+      - cache-memory
+      - cache-redis

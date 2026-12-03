@@ -28,7 +28,12 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Topic :: Software Development :: Code Generators",
 ]
-dependencies = []
+dependencies = [
+  "jinja2==3.1.6",
+  "pydantic==2.12.5",
+  "ruamel-yaml==0.18.16",
+  "typer==0.23.1",
+]
 
 [project.urls]
 Homepage = "https://davprs.github.io/d0/"
@@ -77,6 +82,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 files = ["src", "scripts"]
+exclude = ["src/d0/data/"]
 
 [tool.ruff]
 line-length = 100
@@ -86,4 +92,5 @@ target-version = "py312"
 select = ["B", "C4", "E", "F", "I", "RUF", "S", "SIM", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"src/d0/data/packs/*/templates/test*.py" = ["S101"]
+"tests/**" = ["RUF043", "S101", "S105"]
