@@ -51,9 +51,8 @@ test: up ## Run real API tests against migrated PostgreSQL and authenticated Red
 smoke: ## Exercise live HTTP, CRUD, static integrity, and security checks
 	@sh scripts/smoke.sh
 
-browser-test: ## Run Chromium browser and negative CSP assertions against the running UI
-	docker build --target browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
-	docker run --rm --network host -e BASE_URL {{ project.name }}-frontend-test:local
+browser-test: ## Run Chromium, Firefox, WebKit, and negative CSP assertions against the running UI
+	docker run --rm --network host -v "$(CURDIR)/frontend:/work" -w /work mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} sh -c 'npm ci && npx playwright test'
 
 backup: setup ## Collect an online encrypted PostgreSQL snapshot
 	$(COMPOSE) --profile operations run --rm postgres-backup

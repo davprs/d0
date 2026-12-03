@@ -7,7 +7,7 @@ The acceptance harness proves release contracts before application modules are a
 
 ## Public contracts
 
-- [`acceptance/expected-matrix.json`](../acceptance/expected-matrix.json) is the canonical real minimal-application contract matrix, and [`acceptance/generator-matrix.json`](../acceptance/generator-matrix.json) is its real generator-adapter companion. Both register the single dependency-closed configuration and all 11 checks, including Compose and Kubernetes runtime checks. [`acceptance/fixture-matrix.json`](../acceptance/fixture-matrix.json) separately retains three synthetic configurations exclusively for harness contract tests through `FixtureAdapter`. Their `expected_configuration_count`, per-configuration `expected_check_count`, complete feature/variant selections, and declarative `pack/check` references make additions and removals reviewable and prevent silent count shrinkage.
+- [`acceptance/expected-matrix.json`](../acceptance/expected-matrix.json) is the canonical real minimal-application contract matrix, with three synthetic configurations separately retained in [`acceptance/fixture-matrix.json`](../acceptance/fixture-matrix.json) for harness contract tests. [`acceptance/generator-matrix.json`](../acceptance/generator-matrix.json) covers all 320 dependency-valid generator-core configurations through the real `GeneratorAdapter`. Their `expected_configuration_count`, per-configuration `expected_check_count`, complete feature/variant selections, and declarative `pack/check` references make additions and removals reviewable and prevent silent count shrinkage.
 - `d0.acceptance/schemas/expected-matrix-v1.schema.json` defines the exact manifest shape. Files must also be byte-for-byte canonical JSON: UTF-8, sorted object keys, two-space indentation, and a final newline. `d0.acceptance.canonical.write_json` is the canonical writer.
 - `d0.acceptance/schemas/result-v1.schema.json` defines exact per-configuration results. Unknown fields, duplicate JSON keys, invalid statuses, and ambiguous evidence are rejected.
 - `d0.acceptance/schemas/summary-v1.schema.json` defines the exact successful aggregate. Failed aggregation writes no successful summary.
@@ -32,9 +32,9 @@ make acceptance-matrix       # validate canonical manifest and exact count/refer
 make acceptance-shard ACCEPTANCE_SHARD_INDEX=0 ACCEPTANCE_SHARD_COUNT=2
 make acceptance-run          # execute the canonical matrix through the real generator adapter
 make acceptance-aggregate    # require the complete matrix, not just the latest shard
-make acceptance-generator-run      # execute the companion real generator matrix
-make acceptance-generator-aggregate # require its minimal result and all 11 checks
-make acceptance-check              # run and exactly aggregate both real matrices
+make acceptance-generator-run      # execute all 320 real generator-core configurations
+make acceptance-generator-aggregate # require all 320 results and 4448 checks
+make acceptance-check              # real minimal + generator runs and exact aggregation
 ```
 
 `ACCEPTANCE_OUTPUT` defaults to the ignored `artifacts/acceptance/` directory and `GENERATOR_ACCEPTANCE_OUTPUT` defaults to `artifacts/generator-acceptance/`. `ACCEPTANCE_SOURCE_REVISION` is HEAD for a clean worktree; otherwise `scripts/source_revision.py` records a SHA-256 over every tracked and unignored source path, mode, and content without staging files. The underlying CLI is available as `d0-acceptance validate`, `shard`, `run-fixture`, `run-generator`, and `aggregate`; use `--help` on each command. CI shards should write to separate output directories and collect every per-configuration result before one final aggregation.

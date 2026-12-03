@@ -28,7 +28,15 @@ def test_clean_room_double_generation_is_byte_identical(tmp_path: Path) -> None:
 
     assert tracked_tree(first.destination) == tracked_tree(second.destination)
     assert first.files == second.files
-    assert first.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert first.profile.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     assert (first.destination / "d0.normalized.yaml").read_text(
         encoding="utf-8"
     ) == first.profile.to_yaml()
@@ -189,7 +197,15 @@ def test_empty_profile_is_dependency_closed_and_prunes_retired_modules(tmp_path:
     result = generate_project(write_profile(tmp_path / "d0.yaml", []), tmp_path / "minimal")
     root = result.destination
 
-    assert result.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert result.profile.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     for retained in (
         "src/app/application.py",
         "frontend/package.json",
@@ -212,7 +228,15 @@ def test_every_supported_partial_selection_normalizes_to_the_complete_applicatio
 ) -> None:
     result = generate_project(write_profile(tmp_path / "d0.yaml", modules), tmp_path / "minimal")
     root = result.destination
-    assert result.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert result.profile.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     for retained in (
         "src/app/application.py",
         "frontend/package.json",

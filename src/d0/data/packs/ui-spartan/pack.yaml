@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: ui-spartan
+variant_group: ui
+dependencies: ["@spartan-ng/brain", "@spartan-ng/cli", tailwindcss]
+artifacts:
+  - {source: templates/package-lock.json, target: frontend/package-lock.json, when: angular-static}
+  - {source: templates/package-lock.json, target: frontend/package-lock.json, when: angular-ssr}
+  - {source: templates/ui-button.ts, target: frontend/src/app/ui-button.ts}
+  - {source: templates/ui-adapter.css, target: frontend/src/app/ui-adapter.css}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        ui-spartan: {enabled: true, owner: ui-spartan}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        ui-spartan:
+          tests: {command: make test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `ui-spartan`: Spartan Brain accessible primitives with code-owned semantic styling
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Spartan NG UI Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

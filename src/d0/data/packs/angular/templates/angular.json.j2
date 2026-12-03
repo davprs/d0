@@ -1,0 +1,113 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "frontend": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "i18n": {
+        "sourceLocale": {
+          "code": "en",
+          "subPath": ""
+        },
+        "locales": {
+{% if "locale-it" in modules %}          "it": {
+            "translation": "src/locale/messages.it.xlf",
+            "subPath": "it"
+          }{% if "locale-de" in modules or "locale-fr" in modules or "locale-es" in modules %},{% endif %}
+{% endif %}{% if "locale-de" in modules %}          "de": {
+            "translation": "src/locale/messages.de.xlf",
+            "subPath": "de"
+          }{% if "locale-fr" in modules or "locale-es" in modules %},{% endif %}
+{% endif %}{% if "locale-fr" in modules %}          "fr": {
+            "translation": "src/locale/messages.fr.xlf",
+            "subPath": "fr"
+          }{% if "locale-es" in modules %},{% endif %}
+{% endif %}{% if "locale-es" in modules %}          "es": {
+            "translation": "src/locale/messages.es.xlf",
+            "subPath": "es"
+          }
+{% endif %}        }
+      },
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "styles": ["src/styles.css"],
+            "server": "src/main.server.ts",
+            "outputMode": "{% if "angular-ssr" in modules %}server{% else %}static{% endif %}",
+            "security": {
+              "allowedHosts": []
+            },
+            "ssr": {
+              "entry": "src/server.ts"
+            },
+            "localize": ["en"{% if "locale-it" in modules %}, "it"{% endif %}{% if "locale-de" in modules %}, "de"{% endif %}{% if "locale-fr" in modules %}, "fr"{% endif %}{% if "locale-es" in modules %}, "es"{% endif %}],
+            "i18nMissingTranslation": "error"
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "3MB",
+                  "maximumError": "4MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "12kB"
+                }
+              ],
+              "outputHashing": "all",
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              }
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "production": {
+              "buildTarget": "frontend:build:production"
+            },
+            "development": {
+              "buildTarget": "frontend:build:development"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        }
+      }
+    }
+  }
+}

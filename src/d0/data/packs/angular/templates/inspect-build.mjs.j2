@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const browser = join(root, 'dist', 'frontend', 'browser');
+async function filesUnder(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(entries.map(async (entry) => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? filesUnder(path) : [path];
+  }));
+  return nested.flat();
+}
+const files = await Promise.all((await filesUnder(browser)).map(async (path) => {
+  const bytes = await readFile(path);
+  return {
+    path: relative(browser, path),
+    bytes: bytes.length,
+    gzipBytes: gzipSync(bytes).length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  };
+}));
+const baselineFiles = files.filter((file) => !file.path.includes('/') && !file.path.endsWith('.html'));
+const report = {
+  rendering: '{% if "angular-ssr" in modules %}ssr{% else %}static{% endif %}',
+  ui: '{% if "ui-spartan" in modules %}spartan{% elif "ui-zorro" in modules %}zorro{% else %}primeng{% endif %}',
+  tailwind: {{ "true" if "tailwind" in modules or "ui-spartan" in modules else "false" }},
+  locales: ['en'{% if "locale-it" in modules %}, 'it'{% endif %}{% if "locale-de" in modules %}, 'de'{% endif %}{% if "locale-fr" in modules %}, 'fr'{% endif %}{% if "locale-es" in modules %}, 'es'{% endif %}],
+  totalBytes: files.reduce((sum, file) => sum + file.bytes, 0),
+  totalGzipBytes: files.reduce((sum, file) => sum + file.gzipBytes, 0),
+  baselineBytes: baselineFiles.reduce((sum, file) => sum + file.bytes, 0),
+  baselineGzipBytes: baselineFiles.reduce((sum, file) => sum + file.gzipBytes, 0),
+  files: files.sort((a, b) => a.path.localeCompare(b.path)),
+};
+await mkdir(join(root, 'artifacts'), { recursive: true });
+await writeFile(join(root, 'artifacts', 'frontend-build.json'), `${JSON.stringify(report, null, 2)}\n`);
+console.log(JSON.stringify({ totalBytes: report.totalBytes, totalGzipBytes: report.totalGzipBytes }));

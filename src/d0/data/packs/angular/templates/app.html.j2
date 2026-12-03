@@ -1,0 +1,25 @@
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<header class="topbar">
+  <a class="brand" [href]="localeHref(currentLocale)" [attr.aria-label]="title">{% raw %}{{ title }}{% endraw %}</a>
+  <div class="selectors">
+{% if "theme" in modules %}    <label for="theme-select" i18n="@@theme.label">Theme</label>
+    <select id="theme-select" [value]="theme.preference()" (change)="selectTheme($event)">
+      <option value="system" i18n="@@theme.system">System</option>
+      <option value="light" i18n="@@theme.light">Light</option>
+      <option value="dark" i18n="@@theme.dark">Dark</option>
+    </select>
+    <span class="visually-hidden" aria-live="polite" i18n="@@theme.effective">Theme selection applies immediately.</span>
+{% endif %}    <nav aria-label="Language" i18n-aria-label="@@locale.selector">
+{% raw %}      @for (locale of locales; track locale.id) {
+        <a
+          [href]="localeHref(locale.id)"
+          [attr.hreflang]="locale.id"
+          [attr.aria-current]="locale.id === currentLocale ? 'page' : null"
+          >{{ locale.label }}</a
+        >
+      }
+{% endraw %}    </nav>
+  </div>
+</header>
+<router-outlet />

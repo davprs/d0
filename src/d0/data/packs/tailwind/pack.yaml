@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: tailwind
+requires: [angular]
+conflicts: [ui-spartan]
+dependencies: [tailwindcss, tailwindcss-primeui]
+artifacts:
+  - {source: templates/tailwind.css.j2, target: frontend/src/tailwind.css}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        tailwind: {enabled: true, owner: tailwind}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        tailwind:
+          tests: {command: make test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `tailwind`: utility-only Tailwind layer for native component variants
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Tailwind Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

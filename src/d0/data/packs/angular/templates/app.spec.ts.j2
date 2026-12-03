@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { afterEach, vi } from 'vitest';
+import { App } from './app';
+import { routes } from './app.routes';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter(routes), provideNoopAnimations()],
+    }).compileComponents();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('renders the selected runtime and component system', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('{{ project.name }}');
+    expect(compiled.textContent).toContain('{% if "ui-spartan" in modules %}Spartan NG{% elif "ui-zorro" in modules %}NG-ZORRO{% else %}PrimeNG{% endif %}');
+    expect(compiled.querySelector('#disabled-action button, button#disabled-action')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reports readiness from the selected runtime', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    (compiled.querySelector('#primary-action button, button#primary-action') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Application ready');
+  });
+});

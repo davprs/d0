@@ -1,0 +1,78 @@
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<main class="shell" data-hydration-probe>
+  <section class="intro" aria-labelledby="page-title">
+    <p class="eyebrow" i18n="@@home.eyebrow">A clean starting point</p>
+    <h1 id="page-title">{{ project.name }}<span class="mark" aria-hidden="true">.</span></h1>
+    <p class="lede" i18n="@@home.lede">
+      Your application is running from a production build. Verify its live readiness,
+      then make this screen your own.
+    </p>
+    <div class="actions">
+      <app-ui-button id="primary-action" [disabled]="checking()" (pressed)="checkReadiness()">
+        <span i18n="@@home.check">Check readiness</span>
+      </app-ui-button>
+      <app-ui-button id="open-dialog" (pressed)="openDialog()">
+        <span i18n="@@home.overlay">Open overlay</span>
+      </app-ui-button>
+      <app-ui-button id="disabled-action" [disabled]="true">
+        <span i18n="@@home.disabled">Disabled action</span>
+      </app-ui-button>
+    </div>
+    <div class="field">
+      <label for="example-input" i18n="@@home.input">Example input</label>
+      <input id="example-input" type="text" value="Keyboard focus" i18n-value="@@home.inputValue" />
+    </div>
+    <p class="status-message" role="status" i18n="@@home.status">Ready for keyboard and touch input.</p>
+  </section>
+
+  <aside class="status-panel" aria-labelledby="status-title">
+    <div class="status-content">
+      <p class="utility" i18n="@@home.live">Live application</p>
+      <h2 id="status-title" i18n="@@home.statusTitle">One check. No guesswork.</h2>
+      <dl>
+        <div><dt i18n="@@home.frontend">Frontend</dt><dd>{% if "angular-ssr" in modules %}Angular Node SSR{% else %}Angular static generation{% endif %}</dd></div>
+        <div><dt i18n="@@home.components">Component system</dt><dd>{% if "ui-spartan" in modules %}Spartan NG{% elif "ui-zorro" in modules %}NG-ZORRO{% else %}PrimeNG{% endif %}</dd></div>
+        <div class="result"><dt i18n="@@home.readiness">Readiness</dt><dd aria-live="polite">{% raw %}{{ checking() ? checkingLabel : status() }}{% endraw %}</dd></div>
+      </dl>
+    </div>
+  </aside>
+
+{% if "ui-spartan" in modules %}  <dialog #demoDialog aria-labelledby="dialog-title" (cancel)="closeDialog()">
+    <h2 id="dialog-title" i18n="@@overlay.title">Accessible overlay</h2>
+    <p i18n="@@overlay.body">Focus stays in this dialog until you close it.</p>
+    <app-ui-button id="close-dialog" (pressed)="closeDialog()">
+      <span i18n="@@overlay.close">Close overlay</span>
+    </app-ui-button>
+  </dialog>
+{% elif "ui-zorro" in modules %}  <nz-modal
+    [nzVisible]="dialogVisible"
+    nzTitle="Accessible overlay"
+    i18n-nzTitle="@@overlay.title"
+    [nzClosable]="false"
+    [nzMaskClosable]="false"
+    [nzKeyboard]="true"
+    [nzFooter]="null"
+    (nzOnCancel)="closeDialog()"
+  >
+    <ng-container *nzModalContent>
+      <p i18n="@@overlay.body">Focus stays in this dialog until you close it.</p>
+      <app-ui-button id="close-dialog" (pressed)="closeDialog()">
+        <span i18n="@@overlay.close">Close overlay</span>
+      </app-ui-button>
+    </ng-container>
+  </nz-modal>
+{% else %}  <p-dialog
+    [(visible)]="dialogVisible"
+    header="Accessible overlay"
+    i18n-header="@@overlay.title"
+    [modal]="true"
+    [closable]="true"
+    [closeOnEscape]="true"
+    closeAriaLabel="Close overlay"
+    i18n-closeAriaLabel="@@overlay.close"
+    (onHide)="closeDialog()"
+  >
+    <p i18n="@@overlay.body">Focus stays in this dialog until you close it.</p>
+  </p-dialog>
+{% endif %}</main>

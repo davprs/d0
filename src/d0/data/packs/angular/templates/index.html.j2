@@ -1,0 +1,17 @@
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!doctype html>
+<html lang="en" data-theme="light" data-theme-preference="system" data-theme-ready="false">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{ project.name }}</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="{{ project.name }} application status" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+{% if "theme" in modules %}    <script src="theme-bootstrap.js"></script>
+{% endif %}  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

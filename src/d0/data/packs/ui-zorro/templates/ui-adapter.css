@@ -1,0 +1,5 @@
+/* SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+.d0-button.ant-btn-primary { border-color: var(--d0-color-primary); border-radius: var(--d0-radius-small); background: var(--d0-color-primary); color: var(--d0-color-on-primary); font-weight: 700; }
+.d0-button.ant-btn-primary:hover:not(:disabled) { border-color: var(--d0-color-primary-hover); background: var(--d0-color-primary-hover); }
+.ant-modal-content, .ant-select-dropdown, .ant-tooltip-inner { font-family: var(--d0-font-body); }

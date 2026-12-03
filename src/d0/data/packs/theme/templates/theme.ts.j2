@@ -1,0 +1,71 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { DOCUMENT, Injectable, inject, signal } from '@angular/core';
+
+export type ThemePreference = 'system' | 'light' | 'dark';
+type EffectiveTheme = 'light' | 'dark';
+
+@Injectable({ providedIn: 'root' })
+export class Theme {
+  private readonly document = inject(DOCUMENT);
+  readonly preference = signal<ThemePreference>('system');
+  readonly effective = signal<EffectiveTheme>('light');
+
+  constructor() {
+    const root = this.document.documentElement;
+    if (root.getAttribute('data-theme-ready') === 'true') {
+      const preference = root.getAttribute('data-theme-preference');
+      const effective = root.getAttribute('data-theme');
+      this.preference.set(this.validPreference(preference) ? preference : 'system');
+      this.effective.set(effective === 'dark' ? 'dark' : 'light');
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if (this.preference() === 'system') this.apply('system', false);
+        });
+        window.addEventListener('storage', (event) => {
+          if (event.key === 'd0.{{ project.name }}.theme') {
+            this.apply(this.validPreference(event.newValue) ? event.newValue : 'system', false);
+          }
+        });
+      } catch {
+        // The server-rendered or early-bootstrap value remains usable.
+      }
+    }
+  }
+
+  select(preference: ThemePreference): void {
+    this.apply(preference, true);
+  }
+
+  private apply(preference: ThemePreference, persist: boolean): void {
+    const valid = this.validPreference(preference) ? preference : 'system';
+    let effective: EffectiveTheme = 'light';
+    if (valid === 'dark') effective = 'dark';
+    if (valid === 'system') {
+      try {
+        effective = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      } catch {
+        effective = 'light';
+      }
+    }
+    const root = this.document.documentElement;
+    root.setAttribute('data-theme', effective);
+    root.setAttribute('data-theme-preference', valid);
+    root.setAttribute('data-theme-ready', 'true');
+    this.preference.set(valid);
+    this.effective.set(effective);
+    if (persist) {
+      try {
+        window.localStorage.setItem('d0.{{ project.name }}.theme', valid);
+      } catch {
+        // The in-memory selection still works when storage is unavailable.
+      }
+    }
+  }
+
+  private validPreference(value: string | null): value is ThemePreference {
+    return value === 'system' || value === 'light' || value === 'dark';
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "spartan-tailwind": { "baselineBytes": 340836, "baselineGzipBytes": 103106 },
+  "zorro": { "baselineBytes": 1899277, "baselineGzipBytes": 333511 },
+  "zorro-tailwind": { "baselineBytes": 1920783, "baselineGzipBytes": 339416 },
+  "primeng": { "baselineBytes": 625088, "baselineGzipBytes": 169076 },
+  "primeng-tailwind": { "baselineBytes": 660867, "baselineGzipBytes": 177189 }
+}

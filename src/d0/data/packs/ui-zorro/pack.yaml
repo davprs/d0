@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: ui-zorro
+variant_group: ui
+dependencies: [ng-zorro-antd, less, postcss, postcss-prefix-selector]
+artifacts:
+  - {source: templates/package-lock.json, target: frontend/package-lock.json, when: angular-static, unless: tailwind}
+  - {source: templates/package-lock.tailwind.json, target: frontend/package-lock.json, when: [angular-static, tailwind]}
+  - {source: templates/package-lock.json, target: frontend/package-lock.json, when: angular-ssr, unless: tailwind}
+  - {source: templates/package-lock.tailwind.json, target: frontend/package-lock.json, when: [angular-ssr, tailwind]}
+  - {source: templates/ui-button.ts, target: frontend/src/app/ui-button.ts}
+  - {source: templates/ui-adapter.css, target: frontend/src/app/ui-adapter.css}
+  - {source: templates/build-themes.mjs.j2, target: frontend/scripts/build-themes.mjs}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        ui-zorro: {enabled: true, owner: ui-zorro}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        ui-zorro:
+          tests: {command: make test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `ui-zorro`: stable locally compiled NG-ZORRO light and root-scoped dark themes
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 NG-ZORRO UI Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

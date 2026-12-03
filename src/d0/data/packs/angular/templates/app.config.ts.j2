@@ -1,0 +1,88 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import {
+  ApplicationConfig,
+  CSP_NONCE,
+  DOCUMENT,
+  LOCALE_ID,
+  REQUEST,
+  inject,
+{% if "ui-primeng" in modules %}  provideAppInitializer,
+{% endif %}  provideBrowserGlobalErrorListeners,
+} from '@angular/core';
+import {
+  provideClientHydration,
+  withI18nSupport,
+  withNoIncrementalHydration,
+} from '@angular/platform-browser';
+{% if "ui-zorro" in modules %}import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
+{% endif %}import { provideRouter } from '@angular/router';
+{% if "ui-zorro" in modules %}import {
+  de_DE,
+  en_US,
+  es_ES,
+  fr_FR,
+  it_IT,
+  NZ_I18N,
+} from 'ng-zorro-antd/i18n';
+{% endif %}{% if "ui-primeng" in modules %}import { PrimeNG } from 'primeng/config';
+import { definePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
+{% endif %}import { routes } from './app.routes';
+
+export function resolveCspNonce(): string | null {
+  const document = inject(DOCUMENT);
+  const request = inject(REQUEST, { optional: true });
+  const requestNonce = request?.headers.get('x-d0-csp-nonce');
+  if (requestNonce) {
+    // The browser reads this outside Angular's hydrated component subtree.
+    document.documentElement.setAttribute('data-csp-nonce', requestNonce);
+  }
+  return requestNonce ?? document.documentElement.getAttribute('data-csp-nonce');
+}
+
+{% if "ui-primeng" in modules %}const D0Preset = definePreset(Aura, {
+  semantic: {
+    primary: {
+      50: '{teal.50}',
+      100: '{teal.100}',
+      200: '{teal.200}',
+      300: '{teal.300}',
+      400: '{teal.400}',
+      500: '{teal.500}',
+      600: '{teal.600}',
+      700: '{teal.700}',
+      800: '{teal.800}',
+      900: '{teal.900}',
+      950: '{teal.950}',
+    },
+  },
+});
+
+{% endif %}export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    provideClientHydration(withNoIncrementalHydration(), withI18nSupport()),
+{% if "ui-zorro" in modules %}    provideAnimationsAsync(),
+    {
+      provide: NZ_I18N,
+      useFactory: () => {
+        const locale = inject(LOCALE_ID);
+        return (
+          { it: it_IT, de: de_DE, fr: fr_FR, es: es_ES }[locale] ?? en_US
+        );
+      },
+    },
+{% endif %}{% if "ui-primeng" in modules %}    provideAppInitializer(() => {
+      inject(PrimeNG).setConfig({
+        theme: {
+          preset: D0Preset,
+          options: { darkModeSelector: "[data-theme='dark']" },
+        },
+        csp: { nonce: resolveCspNonce() ?? undefined },
+      });
+    }),
+{% endif %}    { provide: CSP_NONCE, useFactory: resolveCspNonce },
+  ],
+};

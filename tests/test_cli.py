@@ -20,7 +20,15 @@ def test_normalize_cli_outputs_only_canonical_yaml(tmp_path: Path) -> None:
     result = runner.invoke(app, ["normalize", str(profile)])
     assert result.exit_code == 0, result.output
     normalized = ResolvedProfile.model_validate(YAML(typ="safe").load(result.stdout))
-    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert normalized.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     assert normalized.to_yaml() == result.stdout
 
 
@@ -31,7 +39,7 @@ def test_normalize_cli_can_write_a_file(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     assert ResolvedProfile.model_validate(
         YAML(typ="safe").load(output.read_text(encoding="utf-8"))
-    ).modules == ["angular-static", "api", "core", "postgres", "redis"]
+    ).modules == ["angular", "angular-static", "api", "core", "postgres", "redis", "ui-spartan"]
 
 
 def test_generate_cli_accepts_an_existing_empty_directory(tmp_path: Path) -> None:

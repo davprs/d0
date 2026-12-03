@@ -71,11 +71,15 @@ def test_every_expected_configuration_passes_generation_and_pruning(
     assert first.profile.dependencies == dict(sorted(expected_dependencies.items()))
 
     selected_targets = {
-        artifact.target for name in selected for artifact in release.packs[name].artifacts
+        artifact.target
+        for name in selected
+        for artifact in release.packs[name].artifacts
+        if artifact.active(sorted(selected))
     }
     for name, pack in release.packs.items():
         for artifact in pack.artifacts:
-            if name in selected:
+            active = name in selected and artifact.active(sorted(selected))
+            if active:
                 assert artifact.target in first.files, (configuration["id"], artifact.target)
             elif artifact.target not in selected_targets:
                 assert artifact.target not in first.files, (
@@ -88,7 +92,16 @@ def test_every_expected_configuration_passes_generation_and_pruning(
     assert set(module_config["modules"]) == selected
     acceptance = yaml.load((first.destination / "acceptance/modules.yaml").read_text())
     assert set(acceptance["modules"]) == selected
+    assert acceptance["modules"]["angular"]["tests"]["command"] == "make browser-test"
     compose = yaml.load((first.destination / "compose.yaml").read_text())
+    local = yaml.load((first.destination / "deploy/overlays/local.yaml").read_text())
+    assert set(local["modules"]) == selected & {
+        "api",
+        "angular-static",
+        "angular-ssr",
+        "postgres",
+        "redis",
+    }
     catalog = yaml.load((first.destination / "deploy/catalog.yaml").read_text())
     expected_services = {
         name
@@ -112,8 +125,24 @@ def test_every_expected_configuration_passes_generation_and_pruning(
         assert environment["D0_SECRET_REDIS_CREDENTIALS_FILE"] == (
             "/run/secrets/redis-credentials/credentials"
         )
-    if "angular-static" in selected:
+    if selected & {"angular-static", "angular-ssr"}:
         frontend = compose["services"]["frontend"]
         assert set(frontend.get("depends_on", {})) == {"api"}
+        assert local["images"]["frontend"] == "sample-frontend:local"
+        assert local["exposures"]["frontend"] == {
+            "enabled": True,
+            "host": "127.0.0.1",
+            "port": 8080,
+        }
+        smoke = (first.destination / "scripts/smoke.sh").read_text()
+        expected_root = (
+            "/usr/share/nginx/html"
+            if "angular-static" in selected
+            else "/app/dist/frontend/browser"
+        )
+        assert f"static_root={expected_root}" in smoke
+        if "angular-static" in selected:
+            nginx = (first.destination / "docker/nginx.conf").read_text()
+            assert "~*.[a-z0-9]{8,}." in nginx
     for path in first.destination.rglob("*.py"):
         compile(path.read_text(encoding="utf-8"), str(path), "exec")

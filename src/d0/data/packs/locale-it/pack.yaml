@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: locale-it
+requires: [angular]
+artifacts:
+  - {source: templates/messages.it.xlf, target: frontend/src/locale/messages.it.xlf}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-it: {enabled: true, owner: locale-it}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-it:
+          tests: {command: make browser-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `locale-it`: complete Italian AOT application locale
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Italian Locale Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

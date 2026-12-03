@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: locale-de
+requires: [angular]
+artifacts:
+  - {source: templates/messages.de.xlf, target: frontend/src/locale/messages.de.xlf}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-de: {enabled: true, owner: locale-de}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-de:
+          tests: {command: make browser-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `locale-de`: complete German AOT application locale
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 German Locale Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

@@ -1,0 +1,13 @@
+/* SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+.topbar { min-height: 4rem; padding: .75rem max(1rem, calc((100vw - 72rem) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--d0-color-border); background: var(--d0-color-surface); }
+.brand { color: var(--d0-color-text); font-weight: 800; text-decoration: none; }
+.selectors { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; }
+nav { display: flex; flex-wrap: wrap; gap: .4rem; }
+nav a { color: var(--d0-color-text-muted); padding: .4rem; border-radius: var(--d0-radius-small); }
+nav a[aria-current='page'] { color: var(--d0-color-on-primary); background: var(--d0-color-primary); }
+select { color: var(--d0-color-text); background: var(--d0-color-surface); border: 1px solid var(--d0-color-border); border-radius: var(--d0-radius-small); padding: .45rem; font: inherit; }
+a, button, input, select { outline-offset: .2rem; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--d0-color-focus); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 700px) { .topbar { align-items: flex-start; flex-direction: column; } .selectors { justify-content: flex-start; } }

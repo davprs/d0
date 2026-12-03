@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
+{% set rendering = "angular-ssr" if "angular-ssr" in modules else "angular-static" %}
 environment: local
-modules: [{% if "api" in modules %}api, {% endif %}{% if "angular-static" in modules %}angular-static, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
+modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
 namespace: {{ project.name }}
 release: {{ project.name }}
 images:
 {% if modules == ["core"] %}  {}
 {% endif %}{% if "api" in modules %}  api: "{{ project.name }}-api:local"
-{% endif %}{% if "angular-static" in modules %}  frontend: "{{ project.name }}-frontend:local"
+{% endif %}{% if rendering in modules %}  frontend: "{{ project.name }}-frontend:local"
 {% endif %}{% if "postgres" in modules %}  postgres: "postgres:{{ dependencies["postgres-image"] }}"
   postgres-init: "{{ project.name }}-postgres-operations:local"
   postgres-migrate: "{{ project.name }}-postgres-operations:local"
@@ -24,10 +25,10 @@ secrets:
   app-runtime: {name: local-app-runtime, key: credentials, file: .runtime/secrets/app-runtime}
   restic-repository: {name: local-restic-repository, key: credentials, file: .runtime/secrets/restic-repository}
 {% endif %}{% if "redis" in modules %}  redis-credentials: {name: local-redis-credentials, key: credentials, file: .runtime/secrets/redis-credentials}
-{% endif %}public_origins: [{% if "angular-static" in modules %}http://127.0.0.1:8080{% endif %}]
+{% endif %}public_origins: [{% if rendering in modules %}http://127.0.0.1:8080{% endif %}]
 exposures:
-{% if "angular-static" not in modules %}  {}
-{% endif %}{% if "angular-static" in modules %}  frontend: {enabled: true, host: 127.0.0.1, port: 8080}
+{% if rendering not in modules %}  {}
+{% endif %}{% if rendering in modules %}  frontend: {enabled: true, host: 127.0.0.1, port: 8080}
 {% endif %}schedules:
 {% if "postgres" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-backup:

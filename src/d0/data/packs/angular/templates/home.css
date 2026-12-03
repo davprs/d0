@@ -1,0 +1,30 @@
+/* SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+.shell {
+  width: min(72rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: clamp(2rem, 7vw, 6rem) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(16rem, 0.65fr);
+  gap: clamp(2rem, 6vw, 5rem);
+}
+.eyebrow, .utility { color: var(--d0-color-primary); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+h1 { font-family: var(--d0-font-display); font-size: clamp(2.75rem, 8vw, 5.5rem); line-height: .95; margin: 1rem 0; }
+h2 { line-height: 1.15; }
+.mark { color: var(--d0-color-primary); }
+.lede { max-width: 42rem; color: var(--d0-color-text-muted); font-size: 1.125rem; line-height: 1.7; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 2rem 0; }
+.status-panel, dialog { background: var(--d0-color-surface); border: 1px solid var(--d0-color-border); border-radius: var(--d0-radius-large); padding: 1.5rem; box-shadow: var(--d0-shadow); }
+.status-content dl > div { border-top: 1px solid var(--d0-color-border); padding: .8rem 0; }
+dt { color: var(--d0-color-text-muted); font-size: .85rem; }
+dd { margin: .25rem 0 0; }
+.result dd { color: var(--d0-color-primary); font-weight: 700; }
+.field { display: grid; gap: .4rem; max-width: 24rem; }
+input { background: var(--d0-color-surface); color: var(--d0-color-text); border: 1px solid var(--d0-color-border); border-radius: var(--d0-radius-small); padding: .7rem; font: inherit; }
+.status-message { border-left: .25rem solid var(--d0-color-success); padding: .75rem; background: var(--d0-color-surface-muted); }
+dialog { color: var(--d0-color-text); max-width: min(28rem, calc(100% - 2rem)); }
+dialog::backdrop { background: var(--d0-color-backdrop); }
+@media (max-width: 700px) {
+  .shell { grid-template-columns: 1fr; padding-top: 2rem; }
+  .actions { align-items: stretch; flex-direction: column; }
+}

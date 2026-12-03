@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 pack_format: 1
 name: core
-requires: [angular-static, api, postgres, redis]
+requires: [angular, api, postgres, redis]
 artifacts:
   - {source: templates/README.md.j2, target: README.md}
   - {source: templates/Makefile.j2, target: Makefile}

@@ -55,6 +55,7 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
             artifact.target
             for name in modules
             for artifact in Release.bundled().packs[name].artifacts
+            if artifact.active(sorted(modules))
         }
         assertions = {assertion.path: assertion.present for assertion in pruning.assertions}
         assert assertions.keys() >= REQUIRED_LIFECYCLE_ARTIFACTS

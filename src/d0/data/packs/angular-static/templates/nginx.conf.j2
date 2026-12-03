@@ -17,12 +17,21 @@ http {
   scgi_temp_path /tmp/scgi_temp;
   map $uri $cache_control {
     default "no-cache";
-    "~*\.[a-f0-9]{8,}\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$" "public, max-age=31536000, immutable";
+    "~*.[a-z0-9]{8,}.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$" "public, max-age=31536000, immutable";
   }
   map $http_host $d0_public_origin {
     default "";
     $D0_ORIGIN_HOST_MAP
   }
+  # Only allowlisted supported locales can become redirect targets. The source
+  # locale stays at /; a missing/unsupported preference falls back to English.
+  map $http_accept_language $d0_negotiated_locale {
+    default "";
+{% if "locale-it" in modules %}    "~*(?:^|,)\s*it(?:-[a-z]+)?\s*(?:,|;|$)" "/it";
+{% endif %}{% if "locale-de" in modules %}    "~*(?:^|,)\s*de(?:-[a-z]+)?\s*(?:,|;|$)" "/de";
+{% endif %}{% if "locale-fr" in modules %}    "~*(?:^|,)\s*fr(?:-[a-z]+)?\s*(?:,|;|$)" "/fr";
+{% endif %}{% if "locale-es" in modules %}    "~*(?:^|,)\s*es(?:-[a-z]+)?\s*(?:,|;|$)" "/es";
+{% endif %}  }
   server {
     listen 8081;
     server_name _;
@@ -34,19 +43,30 @@ http {
     server_name _;
     $D0_TLS_CERTIFICATE_DIRECTIVES
     if ($d0_public_origin = "") { return 421; }
+    absolute_redirect off;
     root /usr/share/nginx/html;
     $D0_REAL_IP_DIRECTIVES
     $D0_EXPOSURE_ALLOW_RULES
     deny all;
-    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; $D0_CSP_UPGRADE" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; $D0_CSP_UPGRADE" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
     add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Vary "Accept-Language" always;
     add_header Cache-Control $cache_control always;
-    location / { try_files $uri $uri/ /index.html; }
     location = /healthz { default_type text/plain; return 200 "ok\n"; }
-{% if "api" in modules %}    location /api/ {
+    location = / {
+      if ($d0_negotiated_locale) { return 307 $d0_negotiated_locale/; }
+      try_files $uri $uri/ =404;
+    }
+    error_page 404 =404 /404/index.html;
+    location / { try_files $uri $uri/ =404; }
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}    location ^~ /{{ locale }}/ {
+      error_page 404 =404 /{{ locale }}/404/index.html;
+      try_files $uri $uri/ =404;
+    }
+{% endfor %}{% if "api" in modules %}    location /api/ {
       proxy_pass http://${D0_SERVICE_API_HOST}:8000;
       proxy_http_version 1.1;
       proxy_set_header Host $host;
