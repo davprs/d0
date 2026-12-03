@@ -6,9 +6,11 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build && npm test -- --watch=false
+RUN cd dist/frontend/browser && find . -type f -print0 | sort -z | xargs -0 sha256sum > /static.sha256
 
 FROM nginx:{{ dependencies["nginx-image"] }} AS runtime
-COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/nginx.conf /etc/nginx/nginx.conf.template
+COPY --from=frontend-build /static.sha256 /static.sha256
 COPY --from=frontend-build /build/dist/frontend/browser/ /usr/share/nginx/html/
 USER 101
 EXPOSE 8080

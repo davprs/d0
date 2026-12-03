@@ -28,7 +28,7 @@ def test_clean_room_double_generation_is_byte_identical(tmp_path: Path) -> None:
 
     assert tracked_tree(first.destination) == tracked_tree(second.destination)
     assert first.files == second.files
-    assert len(first.files) == 67
+    assert first.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
     assert (first.destination / "d0.normalized.yaml").read_text(
         encoding="utf-8"
     ) == first.profile.to_yaml()
@@ -42,52 +42,72 @@ def test_clean_room_double_generation_is_byte_identical(tmp_path: Path) -> None:
     assert '"inlineCritical": false' in angular
     assert (first.destination / "db/versions/0001_notes.py").is_file()
     assert (first.destination / "compose.yaml").is_file()
-    assert (first.destination / "helm/application/templates/api.yaml").is_file()
+    assert (first.destination / "chart/templates/resources.yaml").is_file()
+    assert not (first.destination / "helm").exists()
 
 
-def test_every_unselected_pack_contribution_is_pruned(tmp_path: Path) -> None:
-    profile = write_profile(tmp_path / "d0.yaml", [])
-    result = generate_project(profile, tmp_path / "core")
+def test_empty_profile_is_dependency_closed_and_prunes_retired_modules(tmp_path: Path) -> None:
+    result = generate_project(write_profile(tmp_path / "d0.yaml", []), tmp_path / "minimal")
     root = result.destination
 
-    assert len(result.files) == 20
-    assert (root / "compose.yaml").is_file()
-    assert (root / "helm/application/Chart.yaml").is_file()
-    assert (root / "deploy/overlays/production.example.yaml").is_file()
-    for absent in (
+    assert result.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    for retained in (
         "src/app/application.py",
         "frontend/package.json",
         "db/alembic.ini",
-        "helm/application/templates/redis.yaml",
+        "compose.yaml",
+        "chart/Chart.yaml",
+        "deploy/catalog.yaml",
+        "deploy/overlays/production.example.yaml",
         "pyproject.toml",
     ):
-        assert not (root / absent).exists()
+        assert (root / retained).is_file()
     module_config = (root / "config/modules.yaml").read_text(encoding="utf-8")
-    assert "core" in module_config
-    for absent in ("api", "angular-static", "postgres", "redis", "celery", "keycloak"):
+    for absent in ("celery", "keycloak", "sqlite", "cache-memory", "cache-redis", "worker"):
         assert absent not in module_config
 
 
-def test_selected_application_contributions_are_retained_without_unselected_packs(
-    tmp_path: Path,
+@pytest.mark.parametrize("modules", [[], ["api"], ["postgres"], ["angular-static"], ["redis"]])
+def test_every_supported_partial_selection_normalizes_to_the_complete_application(
+    tmp_path: Path, modules: list[str]
 ) -> None:
-    result = generate_project(
-        write_profile(tmp_path / "d0.yaml", ["api", "postgres"]), tmp_path / "api"
-    )
+    result = generate_project(write_profile(tmp_path / "d0.yaml", modules), tmp_path / "minimal")
     root = result.destination
-    assert result.profile.modules == ["api", "core", "postgres"]
-    assert (root / "src/app/application.py").is_file()
-    assert (root / "db/alembic.ini").is_file()
-    assert not (root / "frontend/package.json").exists()
-    assert not (root / "helm/application/templates/redis.yaml").exists()
+    assert result.profile.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    for retained in (
+        "src/app/application.py",
+        "frontend/package.json",
+        "db/alembic.ini",
+        "chart/templates/resources.yaml",
+    ):
+        assert (root / retained).is_file()
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
     assert "flask==3.1.3" in pyproject
     assert "sqlalchemy==2.1.9" in pyproject
-    assert "redis==" not in pyproject
-    for path in ("NOTICE", "docs/modules.md", "config/modules.yaml"):
-        content = (root / path).read_text(encoding="utf-8")
-        assert "API" in content or "api" in content
-        assert "Angular Static" not in content and "angular-static" not in content
+    assert "redis==" in pyproject
+
+
+@pytest.mark.parametrize(
+    "target", ["compose.yaml", "chart/templates/handwritten.yaml", "helm/app.yaml"]
+)
+def test_pack_owned_target_topology_is_rejected_before_output(
+    tmp_path: Path, bundled_release_copy: Path, target: str
+) -> None:
+    pack_path = bundled_release_copy / "packs/api/pack.yaml"
+
+    def add_handwritten_topology(data: object) -> None:
+        assert isinstance(data, dict)
+        data["merges"].append({"target": target, "kind": "text", "value": "not engine-rendered\n"})
+
+    update_yaml(pack_path, add_handwritten_topology)
+    destination = tmp_path / "output"
+    with pytest.raises(GenerationError, match="must not hand-write deployment artifacts"):
+        generate_project(
+            write_profile(tmp_path / "d0.yaml", []),
+            destination,
+            release=Release.from_path(bundled_release_copy),
+        )
+    assert not destination.exists()
 
 
 def test_merger_conflict_fails_before_creating_destination(

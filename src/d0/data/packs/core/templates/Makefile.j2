@@ -1,49 +1,74 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 .DEFAULT_GOAL := help
-COMPOSE = docker compose --env-file .env.local -f compose.yaml
+D0 = python -m d0.deployment
+CATALOG = deploy/catalog.yaml
+LOCAL = deploy/overlays/local.yaml
+PRODUCTION = deploy/overlays/production.yaml
+COMPOSE = docker compose -f compose.yaml
 
-.PHONY: help setup up down clean test smoke browser-test backup restore-test helm-lint check-prod
+.PHONY: help setup render build up down clean test smoke browser-test backup operations-test restore-test kube-secrets helm-up helm-lint check-prod
 help: ## Show applicable commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*##' $(MAKEFILE_LIST) | sort
 
-setup: ## Create local secrets once without overwriting them
+setup: ## Create local secrets once and render both targets through d0.deployment
 	@sh scripts/setup.sh
+	$(D0) setup --catalog $(CATALOG) --overlay $(LOCAL) --output .
 
-up: setup ## Build and start the selected application safely
-	$(COMPOSE) up --build --detach --remove-orphans
+render: setup ## Re-render Compose and Helm from the declarative catalog
+
+build: setup ## Build all local application and operations images
+	docker build --target runtime -t {{ project.name }}-api:local -f docker/api.Dockerfile .
+	docker build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
+	docker build --target runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
+
+up: build ## Build and start the dependency-closed application through the shared engine
+	$(D0) compose-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
 	$(COMPOSE) ps
 
 down: ## Stop workloads while preserving named volumes
-	$(COMPOSE) down --remove-orphans
+	$(D0) compose-down --catalog $(CATALOG) --overlay $(LOCAL) --output .
 
 clean: ## Destroy only this Compose project's local data after confirmation
 	@echo "This destroys local volumes for this project only. Press Ctrl-C to abort."; sleep 5
 	$(COMPOSE) down --volumes --remove-orphans
 
-test: setup ## Run selected real source tests and builds
-{% if "api" in modules %}	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
-	docker run --rm {{ project.name }}-api-test
-{% endif %}{% if "angular-static" in modules %}	docker build --target frontend-build -t {{ project.name }}-frontend-build -f docker/frontend.Dockerfile .
-{% endif %}
+test: up ## Run real API tests against migrated PostgreSQL and authenticated Redis
+	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
+	@set -eu; runtime="$$(cat .runtime/secrets/app-runtime)"; cache="$$(cat .runtime/secrets/redis-credentials)"; \
+	docker run --rm --network {{ project.name }}_backend \
+	  -e DATABASE_URL="postgresql+psycopg://app_runtime:$$runtime@postgres:5432/app" \
+	  -e REDIS_URL="redis://:$$cache@redis:6379/0" {{ project.name }}-api-test
 
-smoke: ## Exercise the running Compose application
+smoke: ## Exercise live HTTP, CRUD, static integrity, and security checks
 	@sh scripts/smoke.sh
 
-{% if "angular-static" in modules %}browser-test: ## Run Chromium browser assertions against the running UI
+browser-test: ## Run Chromium browser and negative CSP assertions against the running UI
 	docker run --rm --network host -v "$(CURDIR)/frontend:/work" -w /work mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} sh -c 'npm ci && npx playwright test'
 
-{% endif %}{% if "postgres" in modules %}backup: setup ## Collect an online encrypted PostgreSQL snapshot
+backup: setup ## Collect an online encrypted PostgreSQL snapshot
 	$(COMPOSE) --profile operations run --rm postgres-backup
 
-restore-test: setup ## Restore RESTORE_SNAPSHOT into an isolated database
-	@test -n "$(RESTORE_SNAPSHOT)" || (echo 'Set RESTORE_SNAPSHOT explicitly' >&2; exit 2)
-	$(COMPOSE) --profile operations run --rm -e RESTORE_SNAPSHOT postgres-restore
+operations-test: up ## Run backup failure, retention, online, and fresh isolated restore drills
+	@sh scripts/operations-test.sh
 
-{% endif %}helm-lint: ## Validate the generated module-conditional Helm chart
-	helm lint helm/application
-	helm template {{ project.name }} helm/application >/dev/null
+restore-test: operations-test ## Verify exact sentinel restore without promotion (runs the full drill)
 
-check-prod: ## Explain the shared production-audit integration boundary
-	@echo 'Use the d0 deployment audit with deploy/catalog.yaml and a production overlay; no audit is bypassed by this target.'
-	@test -f deploy/overlays/production.example.yaml
+kube-secrets: setup ## Provision local-cluster external Secrets from ignored local files
+	kubectl create namespace {{ project.name }} --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-postgres-admin --from-file=credentials=.runtime/secrets/postgres-admin --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-app-migration --from-file=credentials=.runtime/secrets/app-migration --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-app-runtime --from-file=credentials=.runtime/secrets/app-runtime --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-restic-repository --from-file=credentials=.runtime/secrets/restic-repository --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-redis-credentials --from-file=credentials=.runtime/secrets/redis-credentials --dry-run=client -o yaml | kubectl apply -f -
+
+helm-up: build kube-secrets ## Install/upgrade the generated chart through the shared engine
+	$(D0) helm-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
+
+helm-lint: setup ## Validate the engine-rendered module-conditional Helm chart
+	helm lint chart
+	helm template {{ project.name }} chart --namespace {{ project.name }} >/dev/null
+
+check-prod: ## Audit a real production overlay; examples never count as certification
+	@test -f $(PRODUCTION) || (echo 'Copy production.example.yaml to production.yaml and replace every example reference first.' >&2; exit 2)
+	$(D0) check-prod --catalog $(CATALOG) --overlay $(PRODUCTION) --report artifacts/production.txt

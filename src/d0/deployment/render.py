@@ -9,6 +9,7 @@ import hashlib
 import ipaddress
 import json
 from dataclasses import dataclass
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -56,8 +57,26 @@ def _string(value: str | int | float | bool) -> str:
     return str(value)
 
 
+def compose_value(value: str) -> str:
+    """Preserve a literal dollar sign through Compose environment interpolation."""
+
+    return value.replace("$", "$$")
+
+
 def _environment(config_refs: tuple[str, ...], overlay: EnvironmentOverlay) -> dict[str, str]:
     return {name: _string(overlay.config[name]) for name in config_refs}
+
+
+def _service_discovery_environment(
+    view: CatalogView, overlay: EnvironmentOverlay, *, namespaced: bool
+) -> dict[str, str]:
+    return {
+        f"D0_SERVICE_{name.upper().replace('-', '_')}_HOST": (
+            f"{overlay.release}-{name}" if namespaced else name
+        )
+        for name, service in view.services.items()
+        if service.port is not None
+    }
 
 
 def _retention_environment(overlay: EnvironmentOverlay) -> dict[str, str]:
@@ -107,10 +126,24 @@ def _compose_secret_mounts(
         {
             "source": alias,
             "target": _secret_path(alias, overlay.secrets[alias].key),
-            "mode": 0o400,
+            # File-backed local secrets inherit their source permissions; their parent is 0700.
+            "mode": 0o444 if overlay.secrets[alias].file is not None else 0o400,
         }
         for alias in aliases
     ]
+
+
+def _compose_secret_definitions(
+    aliases: tuple[str, ...] | frozenset[str] | set[str], overlay: EnvironmentOverlay
+) -> dict[str, JsonObject]:
+    definitions: dict[str, JsonObject] = {}
+    for alias in sorted(aliases):
+        reference = overlay.secrets[alias]
+        if reference.file is not None:
+            definitions[alias] = {"name": reference.name, "file": reference.file}
+        else:
+            definitions[alias] = {"name": reference.name, "external": True}
+    return definitions
 
 
 def _compose_secret_environment(
@@ -235,10 +268,20 @@ def _rollout_metadata(
     }
 
 
+def compose_arguments(arguments: tuple[str, ...]) -> list[str]:
+    """Preserve literal dollar signs through Compose's environment interpolation."""
+
+    return [compose_value(argument) for argument in arguments]
+
+
+def _compose_environment(environment: dict[str, str]) -> dict[str, str]:
+    return {name: compose_value(value) for name, value in environment.items()}
+
+
 def _compose_health(service: Service) -> JsonObject:
     probe = service.health.readiness
     return {
-        "test": list(probe.test),
+        "test": compose_arguments(probe.test),
         "interval": f"{probe.interval_seconds}s",
         "timeout": f"{probe.timeout_seconds}s",
         "retries": probe.retries,
@@ -282,13 +325,15 @@ def _compose_resources(resources: ResourceRequirements | None) -> JsonObject | N
     }
 
 
-def _security_context() -> JsonObject:
+def _security_context(
+    entry: Service | InitializationJob | OperationalJob | None = None,
+) -> JsonObject:
     return {
         "runAsNonRoot": True,
-        "runAsUser": 1000,
-        "runAsGroup": 1000,
+        "runAsUser": entry.user_id if entry is not None else 1000,
+        "runAsGroup": entry.group_id if entry is not None else 1000,
         "allowPrivilegeEscalation": False,
-        "readOnlyRootFilesystem": True,
+        "readOnlyRootFilesystem": entry.read_only_root if entry is not None else True,
         "capabilities": {"drop": ["ALL"]},
         "seccompProfile": {"type": "RuntimeDefault"},
     }
@@ -308,13 +353,16 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
                 "d0.dev/exposure": service.exposure.value,
                 **_rollout_metadata(service, overlay),
             },
-            "environment": {
-                **_environment(service.config_refs, overlay),
-                **_proxy_policy_environment(name, service, overlay),
-                **_compose_secret_environment(service.secret_refs, overlay),
-                **_probe_environment(service),
-                **_exposure_environment(name, service, overlay),
-            },
+            "environment": _compose_environment(
+                {
+                    **_environment(service.config_refs, overlay),
+                    **_proxy_policy_environment(name, service, overlay),
+                    **_service_discovery_environment(view, overlay, namespaced=False),
+                    **_compose_secret_environment(service.secret_refs, overlay),
+                    **_probe_environment(service),
+                    **_exposure_environment(name, service, overlay),
+                }
+            ),
             "secrets": [
                 *_compose_secret_mounts(service.secret_refs, overlay),
                 *(
@@ -327,15 +375,17 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             ],
             "networks": list(service.networks),
             "healthcheck": _compose_health(service),
-            "read_only": True,
+            "read_only": service.read_only_root,
             "privileged": False,
             "cap_drop": ["ALL"],
             "security_opt": ["no-new-privileges:true"],
-            "user": "1000:1000",
+            "user": f"{service.user_id}:{service.group_id}",
             "tmpfs": ["/tmp:rw,noexec,nosuid,size=64m"],  # noqa: S108 - bounded container tmpfs
             "stop_grace_period": f"{service.stop_grace_seconds}s",
             "deploy": {"replicas": overlay.replicas.get(name, 1)},
         }
+        if service.command is not None:
+            rendered["command"] = compose_arguments(service.command)
         resources = _compose_resources(overlay.resources.get(name))
         if resources is not None:
             rendered["deploy"]["resources"] = resources
@@ -397,10 +447,7 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             or any(name in job.networks for job in view.operational_jobs.values())
         },
         "secrets": {
-            **{
-                alias: {"name": overlay.secrets[alias].name, "external": True}
-                for alias in sorted(view.secret_refs)
-            },
+            **_compose_secret_definitions(view.secret_refs, overlay),
             **_tls_secret_definitions(overlay),
         },
     }
@@ -422,19 +469,34 @@ def _compose_job(
             **_labels("operational-job" if operational else "job", name, job.module),
             **_rollout_metadata(job, overlay),
         },
-        "environment": {
-            **_environment(job.config_refs, overlay),
-            **_compose_secret_environment(job.secret_refs, overlay),
-        },
+        "environment": _compose_environment(
+            {
+                **_environment(job.config_refs, overlay),
+                **_service_discovery_environment(view, overlay, namespaced=False),
+                **_compose_secret_environment(job.secret_refs, overlay),
+            }
+        ),
         "secrets": _compose_secret_mounts(job.secret_refs, overlay),
         "networks": list(job.networks),
-        "read_only": True,
+        "read_only": job.read_only_root,
         "privileged": False,
         "cap_drop": ["ALL"],
         "security_opt": ["no-new-privileges:true"],
-        "user": "1000:1000",
+        "user": f"{job.user_id}:{job.group_id}",
         "tmpfs": ["/tmp:rw,noexec,nosuid,size=64m"],  # noqa: S108 - bounded container tmpfs
     }
+    if job.command is not None:
+        rendered["command"] = compose_arguments(job.command)
+    if job.volume_mounts:
+        rendered["volumes"] = [
+            {
+                "type": "volume",
+                **({"source": mount.name} if mount.name in view.retained_volumes else {}),
+                "target": mount.path,
+                "read_only": mount.read_only,
+            }
+            for mount in job.volume_mounts
+        ]
     resources = _compose_resources(overlay.resources.get(name))
     if resources is not None:
         rendered["deploy"] = {"resources": resources}
@@ -714,6 +776,12 @@ def _pod_spec(
             ),
             *({"name": key, "value": value} for key, value in proxy_environment.items()),
             *(
+                {"name": key, "value": value}
+                for key, value in _service_discovery_environment(
+                    view, overlay, namespaced=True
+                ).items()
+            ),
+            *(
                 {
                     "name": f"D0_SECRET_{alias.upper().replace('-', '_')}",
                     "valueFrom": {
@@ -725,12 +793,29 @@ def _pod_spec(
                 }
                 for alias in entry.secret_refs
             ),
+            *(
+                {
+                    "name": f"D0_SECRET_{alias.upper().replace('-', '_')}_FILE",
+                    "value": _secret_path(alias, overlay.secrets[alias].key),
+                }
+                for alias in entry.secret_refs
+            ),
         ],
-        "securityContext": _security_context(),
+        "securityContext": _security_context(entry),
         "volumeMounts": [
-            {"name": "tmp", "mountPath": "/tmp"}  # noqa: S108 - bounded container emptyDir
+            {"name": "tmp", "mountPath": "/tmp"},  # noqa: S108 - bounded container emptyDir
+            *(
+                {
+                    "name": f"secret-{alias}",
+                    "mountPath": f"/run/secrets/{alias}",
+                    "readOnly": True,
+                }
+                for alias in entry.secret_refs
+            ),
         ],
     }
+    if entry.command is not None:
+        container["command"] = list(entry.command)
     if isinstance(entry, InitializationJob):
         container["env"].extend(
             {
@@ -760,6 +845,11 @@ def _pod_spec(
             container["volumeMounts"].append(
                 {"name": mount.name, "mountPath": mount.path, "readOnly": mount.read_only}
             )
+    else:
+        for mount in entry.volume_mounts:
+            container["volumeMounts"].append(
+                {"name": mount.name, "mountPath": mount.path, "readOnly": mount.read_only}
+            )
     init_containers = _wait_containers(entry, overlay, view)
     wait_resources = _resources(overlay.resources.get(name))
     for init_container in init_containers:
@@ -771,7 +861,7 @@ def _pod_spec(
     spec: JsonObject = {
         "automountServiceAccountToken": bool(init_containers),
         "serviceAccountName": f"{overlay.release}-dependency-waiter",
-        "securityContext": {"runAsNonRoot": True, "fsGroup": 1000},
+        "securityContext": {"runAsNonRoot": True, "fsGroup": entry.group_id},
         "terminationGracePeriodSeconds": entry.stop_grace_seconds
         if isinstance(entry, Service)
         else 30,
@@ -780,16 +870,26 @@ def _pod_spec(
         "volumes": [{"name": "tmp", "emptyDir": {"sizeLimit": "64Mi"}}],
         "restartPolicy": "Never" if kind != "service" else "Always",
     }
-    if isinstance(entry, Service):
-        spec["volumes"].extend(
-            {
-                "name": mount.name,
-                "persistentVolumeClaim": {"claimName": f"{overlay.release}-{mount.name}"},
-            }
-            if mount.name in view.retained_volumes
-            else {"name": mount.name, "emptyDir": {}}
-            for mount in entry.volume_mounts
-        )
+    spec["volumes"].extend(
+        {
+            "name": mount.name,
+            "persistentVolumeClaim": {"claimName": f"{overlay.release}-{mount.name}"},
+        }
+        if mount.name in view.retained_volumes
+        else {"name": mount.name, "emptyDir": {}}
+        for mount in entry.volume_mounts
+    )
+    spec["volumes"].extend(
+        {
+            "name": f"secret-{alias}",
+            "secret": {
+                "secretName": overlay.secrets[alias].name,
+                "items": [{"key": overlay.secrets[alias].key, "path": overlay.secrets[alias].key}],
+                "defaultMode": 0o440,
+            },
+        }
+        for alias in entry.secret_refs
+    )
     pod = {"metadata": {"labels": labels, "annotations": annotations}, "spec": spec}
     annotations["d0.dev/pod-config-digest"] = _pod_configuration_digest(pod)
     return pod
@@ -1089,35 +1189,44 @@ def _ingress(name: str, service: Service, overlay: EnvironmentOverlay) -> JsonOb
     exposure = overlay.exposures.get(name)
     if service.exposure is not Exposure.PUBLIC or exposure is None or not exposure.enabled:
         return None
-    hosts = [urlsplit(origin).hostname for origin in overlay.public_origins]
-    hosts = [host for host in hosts if host is not None]
+    hosts: list[str | None] = []
+    for origin in overlay.public_origins:
+        host = urlsplit(origin).hostname
+        if host is None:
+            continue
+        try:
+            ip_address(host)
+        except ValueError:
+            hosts.append(host)
+        else:
+            # Kubernetes Ingress rules reject IP literals; an omitted host matches them.
+            hosts.append(None)
     if not hosts:
         return None
-    spec: JsonObject = {
-        "ingressClassName": "nginx",
-        "rules": [
-            {
-                "host": host,
-                "http": {
-                    "paths": [
-                        {
-                            "path": "/",
-                            "pathType": "Prefix",
-                            "backend": {
-                                "service": {
-                                    "name": f"{overlay.release}-{name}",
-                                    "port": {"name": "application"},
-                                }
-                            },
-                        }
-                    ]
-                },
+    rules: list[JsonObject] = []
+    for host in hosts:
+        rule: JsonObject = {
+            "http": {
+                "paths": [
+                    {
+                        "path": "/",
+                        "pathType": "Prefix",
+                        "backend": {
+                            "service": {
+                                "name": f"{overlay.release}-{name}",
+                                "port": {"name": "application"},
+                            }
+                        },
+                    }
+                ]
             }
-            for host in hosts
-        ],
-    }
-    if overlay.tls.enabled:
-        spec["tls"] = [{"hosts": hosts, "secretName": overlay.tls.certificate_secret}]
+        }
+        if host is not None:
+            rule["host"] = host
+        rules.append(rule)
+    spec: JsonObject = {"ingressClassName": "nginx", "rules": rules}
+    if overlay.tls.enabled and (tls_hosts := [host for host in hosts if host is not None]):
+        spec["tls"] = [{"hosts": tls_hosts, "secretName": overlay.tls.certificate_secret}]
     metadata = _metadata("service", name, service.module, overlay)
     metadata["annotations"] = {"d0.dev/tls-verify": _string(overlay.tls.verify)}
     if exposure.allowlist:

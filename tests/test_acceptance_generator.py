@@ -22,7 +22,8 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations() -> None
         resources.files("d0").joinpath("data/expected-matrix.json").open(encoding="utf-8") as stream
     ):
         expected = json.load(stream)
-    assert len(matrix.configurations) == len(expected["configurations"]) == 17
+    assert len(matrix.configurations) == len(expected["configurations"])
+    assert matrix.configurations
     actual: set[tuple[str, ...]] = set()
     for configuration in matrix.configurations:
         modules = {

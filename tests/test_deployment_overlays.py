@@ -85,6 +85,7 @@ def test_production_loader_rejects_local_overlay() -> None:
         (("secrets", "api-database", "is_default"), True),
         (("secrets", "api-database", "name"), "default"),
         (("secrets", "api-database", "external"), False),
+        (("secrets", "api-database", "file"), ".runtime/secrets/api-database"),
         (("trusted_proxies",), ["0.0.0.0/0"]),
         (("trusted_proxies",), ["2001:db8::1/128", "not-a-cidr"]),
         (("trusted_proxy_count",), 1),

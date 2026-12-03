@@ -1,133 +1,8 @@
 {
-  "schema_version": 1,
-  "release": "0.1.0.dev0",
   "catalog_version": 1,
-  "required_checks": [
-    "deterministic-generation",
-    "pruning",
-    "generated-tests"
-  ],
   "configurations": [
     {
-      "id": "minimal-0d45f5fd462b8c70",
-      "modules": [
-        "core"
-      ]
-    },
-    {
-      "id": "minimal-98d72611d503ce74",
-      "modules": [
-        "angular-static",
-        "core"
-      ]
-    },
-    {
-      "id": "minimal-7f7b9c4860f82621",
-      "modules": [
-        "api",
-        "core"
-      ]
-    },
-    {
-      "id": "minimal-d521f0aab39902cc",
-      "modules": [
-        "core",
-        "postgres"
-      ]
-    },
-    {
-      "id": "minimal-e239aacb6a77879f",
-      "modules": [
-        "core",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-97bbfc12ad1716be",
-      "modules": [
-        "angular-static",
-        "api",
-        "core"
-      ]
-    },
-    {
-      "id": "minimal-8ab88564d3d75812",
-      "modules": [
-        "angular-static",
-        "core",
-        "postgres"
-      ]
-    },
-    {
-      "id": "minimal-d0c7381e6142d058",
-      "modules": [
-        "angular-static",
-        "core",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-f4255cbb4f682f08",
-      "modules": [
-        "api",
-        "core",
-        "postgres"
-      ]
-    },
-    {
-      "id": "minimal-448bd638ec0f3541",
-      "modules": [
-        "api",
-        "core",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-9971a145b52e25af",
-      "modules": [
-        "core",
-        "postgres",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-59652bf3c612b924",
-      "modules": [
-        "angular-static",
-        "api",
-        "core",
-        "postgres"
-      ]
-    },
-    {
-      "id": "minimal-a756b90bcec2e427",
-      "modules": [
-        "angular-static",
-        "api",
-        "core",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-d1be0c24888b51c3",
-      "modules": [
-        "angular-static",
-        "core",
-        "postgres",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-9a4c25538ebbcbfd",
-      "modules": [
-        "api",
-        "core",
-        "postgres",
-        "redis"
-      ]
-    },
-    {
-      "id": "minimal-184bfa4e8d2b8687",
+      "id": "cfg-dcb9daf623bdf276aa68bebf64470c4f0038db397ed90f06e0f70d66cf8548ab",
       "modules": [
         "angular-static",
         "api",
@@ -136,5 +11,12 @@
         "redis"
       ]
     }
-  ]
+  ],
+  "release": "0.1.0.dev0",
+  "required_checks": [
+    "deterministic-generation",
+    "pruning",
+    "generated-tests"
+  ],
+  "schema_version": 1
 }

@@ -18,6 +18,7 @@ from d0.deployment import (
     LocalOverlay,
     ProductionOverlay,
     SecretReference,
+    VolumeMount,
     render_compose,
     render_helm,
     semantic_parity,
@@ -182,6 +183,140 @@ def test_external_secret_reference_rollout_is_reflected_in_both_targets(
     }
 
 
+def test_commands_execution_security_and_job_mounts_pass_both_artifact_audits(
+    catalog: DeploymentCatalog, production_overlay: ProductionOverlay
+) -> None:
+    services = catalog.services.copy()
+    api = services["api"]
+    health = api.health.model_copy(
+        update={
+            "readiness": api.health.readiness.model_copy(
+                update={"test": ("CMD-SHELL", 'test -n "$D0_SECRET_API_DATABASE_FILE"')}
+            )
+        }
+    )
+    services["api"] = api.model_copy(
+        update={
+            "command": ("sh", "-c", 'printf "%s" "$D0_SECRET_API_DATABASE_FILE"'),
+            "health": health,
+            "user_id": 2000,
+            "group_id": 2001,
+            "read_only_root": False,
+        }
+    )
+    jobs = catalog.jobs.copy()
+    jobs["initialize-database"] = jobs["initialize-database"].model_copy(
+        update={
+            "command": ("/operations/init.sh",),
+            "volume_mounts": (VolumeMount(name="database-data", path="/backup"),),
+        }
+    )
+    extended = catalog.model_copy(update={"services": services, "jobs": jobs})
+
+    compose_yaml = render_compose(extended, production_overlay)
+    compose = yaml.safe_load(compose_yaml)
+    assert compose["services"]["api"]["command"] == [
+        "sh",
+        "-c",
+        'printf "%s" "$$D0_SECRET_API_DATABASE_FILE"',
+    ]
+    assert compose["services"]["api"]["healthcheck"]["test"] == [
+        "CMD-SHELL",
+        'test -n "$$D0_SECRET_API_DATABASE_FILE"',
+    ]
+    assert compose["services"]["api"]["user"] == "2000:2001"
+    assert compose["services"]["api"]["read_only"] is False
+    assert compose["services"]["api"]["environment"]["D0_SERVICE_API_HOST"] == "api"
+    assert compose["services"]["api"]["environment"]["D0_SERVICE_DATABASE_HOST"] == "database"
+    assert compose["services"]["initialize-database"]["command"] == ["/operations/init.sh"]
+    assert compose["services"]["initialize-database"]["volumes"] == [
+        {
+            "type": "volume",
+            "source": "database-data",
+            "target": "/backup",
+            "read_only": False,
+        }
+    ]
+    chart = render_helm(extended, production_overlay)
+    api = named(documents(chart, "Deployment"), "d0.dev/service", "api")
+    api_container = api["spec"]["template"]["spec"]["containers"][0]
+    assert api_container["command"] == ["sh", "-c", 'printf "%s" "$D0_SECRET_API_DATABASE_FILE"']
+    assert api_container["readinessProbe"]["exec"]["command"] == [
+        "/bin/sh",
+        "-c",
+        'test -n "$D0_SECRET_API_DATABASE_FILE"',
+    ]
+    assert api["spec"]["template"]["spec"]["securityContext"]["fsGroup"] == 2001
+    assert api_container["securityContext"]["runAsUser"] == 2000
+    assert api_container["securityContext"]["runAsGroup"] == 2001
+    assert api_container["securityContext"]["readOnlyRootFilesystem"] is False
+    assert {
+        "name": "D0_SERVICE_API_HOST",
+        "value": "d0prod-api",
+    } in api_container["env"]
+    assert {
+        "name": "D0_SERVICE_DATABASE_HOST",
+        "value": "d0prod-database",
+    } in api_container["env"]
+    initialization = named(documents(chart, "Job"), "d0.dev/job", "initialize-database")
+    job_container = initialization["spec"]["template"]["spec"]["containers"][0]
+    assert job_container["command"] == ["/operations/init.sh"]
+    assert {"name": "database-data", "mountPath": "/backup", "readOnly": False} in job_container[
+        "volumeMounts"
+    ]
+    assert validate_compose_artifact(extended, production_overlay, compose_yaml) == []
+    assert validate_helm_artifact(extended, production_overlay, chart) == []
+    assert semantic_parity(extended, production_overlay, compose_yaml, chart) == []
+
+
+def test_local_file_secrets_render_only_in_compose_and_keep_kubernetes_external(
+    catalog: DeploymentCatalog, local_overlay: LocalOverlay
+) -> None:
+    secrets = local_overlay.secrets.copy()
+    secrets["api-database"] = secrets["api-database"].model_copy(
+        update={"file": ".runtime/secrets/api-database"}
+    )
+    overlay = local_overlay.model_copy(update={"secrets": secrets})
+
+    compose_yaml = render_compose(catalog, overlay)
+    compose = yaml.safe_load(compose_yaml)
+    assert compose["secrets"]["api-database"] == {
+        "name": "local-api-database",
+        "file": ".runtime/secrets/api-database",
+    }
+    assert compose["services"]["api"]["secrets"] == [
+        {
+            "source": "api-database",
+            "target": "/run/secrets/api-database/credentials",
+            "mode": 0o444,
+        }
+    ]
+    chart = render_helm(catalog, overlay)
+    api = named(documents(chart, "Deployment"), "d0.dev/service", "api")
+    pod = api["spec"]["template"]["spec"]
+    environment = pod["containers"][0]["env"]
+    assert {
+        "name": "D0_SECRET_API_DATABASE_FILE",
+        "value": "/run/secrets/api-database/credentials",
+    } in environment
+    assert {
+        "name": "secret-api-database",
+        "mountPath": "/run/secrets/api-database",
+        "readOnly": True,
+    } in pod["containers"][0]["volumeMounts"]
+    assert {
+        "name": "secret-api-database",
+        "secret": {
+            "secretName": "local-api-database",
+            "items": [{"key": "credentials", "path": "credentials"}],
+            "defaultMode": 0o440,
+        },
+    } in pod["volumes"]
+    assert validate_compose_artifact(catalog, overlay, compose_yaml) == []
+    assert validate_helm_artifact(catalog, overlay, chart) == []
+    assert semantic_parity(catalog, overlay, compose_yaml, chart) == []
+
+
 def test_unselected_modules_and_their_configuration_are_completely_pruned(
     catalog: DeploymentCatalog, production_overlay: ProductionOverlay
 ) -> None:
@@ -287,6 +422,26 @@ def test_local_artifacts_allow_http_and_loopback_management_without_management_i
     assert (
         semantic_parity(catalog, local_overlay, render_compose(catalog, local_overlay), chart) == []
     )
+
+
+def test_ip_origins_render_hostless_ingress_rules_without_losing_dns_rules(
+    catalog: DeploymentCatalog, local_overlay: LocalOverlay
+) -> None:
+    overlay = local_overlay.model_copy(
+        update={
+            "public_origins": (
+                "http://127.0.0.1:8080",
+                "http://[::1]:8080",
+                "http://localhost:8080",
+            )
+        }
+    )
+    chart = render_helm(catalog, overlay)
+    ingress = documents(chart, "Ingress")[0]
+    assert ["host" in rule for rule in ingress["spec"]["rules"]] == [False, False, True]
+    assert ingress["spec"]["rules"][2]["host"] == "localhost"
+    assert validate_helm_artifact(catalog, overlay, chart) == []
+    assert semantic_parity(catalog, overlay, render_compose(catalog, overlay), chart) == []
 
 
 def test_docker_compose_executable_accepts_the_actual_file(

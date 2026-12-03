@@ -144,7 +144,28 @@ class Network(CatalogModel):
         return self
 
 
-class Service(CatalogModel):
+class Execution(CatalogModel):
+    """Target-independent container execution shared by services and jobs."""
+
+    command: tuple[str, ...] | None = None
+    volume_mounts: tuple[VolumeMount, ...] = ()
+    user_id: int = Field(default=1000, ge=1, le=65534)
+    group_id: int = Field(default=1000, ge=1, le=65534)
+    read_only_root: bool = True
+
+    @model_validator(mode="after")
+    def executable_and_mounts_are_unambiguous(self) -> Self:
+        if self.command is not None and (
+            not self.command or any(not argument for argument in self.command)
+        ):
+            raise ValueError("container commands must have nonempty arguments")
+        mounts = [mount.name for mount in self.volume_mounts]
+        if len(set(mounts)) != len(mounts):
+            raise ValueError("container volume mounts must be unique")
+        return self
+
+
+class Service(Execution):
     """A long-running service and its target-independent semantics."""
 
     module: Identifier
@@ -152,7 +173,6 @@ class Service(CatalogModel):
     port: int | None = Field(default=None, ge=1, le=65535)
     dependencies: Dependencies = Dependencies()
     health: HealthCheck
-    volume_mounts: tuple[VolumeMount, ...] = ()
     networks: tuple[Identifier, ...] = ("backend",)
     exposure: Exposure = Exposure.INTERNAL
     scalable: bool = True
@@ -176,9 +196,6 @@ class Service(CatalogModel):
             self.secret_refs
         ):
             raise ValueError("service configuration and secret references must be unique")
-        mounts = [mount.name for mount in self.volume_mounts]
-        if len(set(mounts)) != len(mounts):
-            raise ValueError("service volume mounts must be unique")
         return self
 
     @property
@@ -190,7 +207,7 @@ class Service(CatalogModel):
         return self.rollout
 
 
-class InitializationJob(CatalogModel):
+class InitializationJob(Execution):
     module: Identifier
     dependencies: Dependencies = Dependencies()
     idempotent: bool = True
@@ -208,7 +225,7 @@ class InitializationJob(CatalogModel):
         return self
 
 
-class OperationalJob(CatalogModel):
+class OperationalJob(Execution):
     """A scheduled job independent of any application scheduler."""
 
     module: Identifier
@@ -310,6 +327,12 @@ class DeploymentCatalog(CatalogModel):
             for network in job.networks:
                 if network not in self.networks:
                     errors.append(f"job {name}: unknown network {network}")
+            for mount in job.volume_mounts:
+                volume = self.volumes.get(mount.name)
+                if volume is None:
+                    errors.append(f"job {name}: unknown volume {mount.name}")
+                elif volume.module != job.module:
+                    errors.append(f"job {name}: volume {mount.name} has another module owner")
         return errors
 
     @classmethod

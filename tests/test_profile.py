@@ -32,21 +32,24 @@ def test_normalized_profile_is_canonical_and_release_locked(tmp_path: Path) -> N
     assert first.dependencies["postgres-image"] == "18.3-alpine"
 
 
-def test_base_pack_is_added_to_an_empty_feature_selection() -> None:
+def test_empty_feature_selection_resolves_the_complete_minimal_application() -> None:
     normalized = Release.bundled().normalize(
         parse_profile({"schema_version": 1, "project": {"name": "empty"}, "modules": []})
     )
-    assert normalized.modules == ["core"]
-    assert normalized.dependencies == {}
+    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert normalized.dependencies["flask"] == "3.1.3"
+    assert normalized.dependencies["@angular/core"] == "22.3.2"
 
 
 @pytest.mark.parametrize("module", ["api", "angular-static", "postgres", "redis"])
-def test_every_optional_module_is_independently_selectable(module: str) -> None:
+def test_every_optional_module_dependency_closes_over_the_complete_application(
+    module: str,
+) -> None:
     profile = parse_profile(
         {"schema_version": 1, "project": {"name": "sample"}, "modules": [module]}
     )
     normalized = Release.bundled().normalize(profile)
-    assert normalized.modules == sorted(["core", module])
+    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
 
 
 def test_unknown_module_is_rejected() -> None:

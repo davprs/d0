@@ -3,23 +3,38 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 umask 077
-if [ -f .env.local ]; then
-  echo "Keeping existing .env.local"
-  exit 0
-fi
+mkdir -p .runtime/secrets
+chmod 700 .runtime .runtime/secrets
 random_hex() {
   od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
 }
-{
-  echo "# Generated once by make setup; never commit this file."
-{% if "postgres" in modules %}  echo "POSTGRES_ADMIN_PASSWORD=$(random_hex)"
-  echo "APP_MIGRATION_PASSWORD=$(random_hex)"
-  echo "APP_RUNTIME_PASSWORD=$(random_hex)"
-  echo "RESTIC_PASSWORD=$(random_hex)"
-  echo "BACKUP_KEEP_DAILY=30"
-  echo "BACKUP_KEEP_WITHIN=720h"
-{% endif %}{% if "redis" in modules %}  echo "REDIS_PASSWORD=$(random_hex)"
-{% endif %}{% if "angular-static" in modules %}  echo "HTTP_PORT=8080"
-{% endif %}} > .env.local
+write_secret() {
+  target=".runtime/secrets/$1"
+  if [ -s "$target" ]; then
+    return
+  fi
+  temporary="$target.new.$$"
+  trap 'rm -f "$temporary"' EXIT HUP INT TERM
+  random_hex > "$temporary"
+  # The private parent protects host access. Compose file mounts ignore target mode;
+  # designated containers use different non-root UIDs and must be able to read it.
+  chmod 400 "$temporary"
+  mv "$temporary" "$target"
+  trap - EXIT HUP INT TERM
+}
+{% if "postgres" in modules %}write_secret postgres-admin
+write_secret app-migration
+write_secret app-runtime
+write_secret restic-repository
+{% endif %}{% if "redis" in modules %}write_secret redis-credentials
+{% endif %}if [ ! -f .env.local ]; then
+  {
+    echo "# Generated once by make setup; local non-secret settings only."
+{% if "angular-static" in modules %}    echo "HTTP_PORT=8080"
+{% endif %}  } > .env.local
+fi
 chmod 600 .env.local
-echo "Created .env.local with random local-only credentials"
+# Compose file-backed secrets need their source readable by the declared container UID.
+# The 0700 parent remains the host access boundary; production never uses these files.
+chmod 444 .runtime/secrets/*
+echo 'Local secrets are present; existing values were not overwritten.'

@@ -8,11 +8,24 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+import yaml
 from jinja2 import StrictUndefined, TemplateError
 from jinja2.sandbox import SandboxedEnvironment
+from pydantic import ValidationError
 
 from d0.catalog import Release
+from d0.deployment import (
+    DeploymentCatalog,
+    LocalOverlay,
+    ProductionOverlay,
+    render_compose,
+    render_helm,
+    semantic_parity,
+    validate_compose_artifact,
+    validate_helm_artifact,
+)
 from d0.errors import GenerationError
 from d0.merge import MergeInput, merge_documents
 from d0.paths import validate_relative_path
@@ -132,10 +145,66 @@ def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
                 f"Output path '{target}' is both an artifact and a structured merge"
             )
         files[target] = content
+    files.update(_render_deployment(files))
     if NORMALIZED_PROFILE_PATH in files:
         raise GenerationError(f"Output path '{NORMALIZED_PROFILE_PATH}' is reserved by d0")
     files[NORMALIZED_PROFILE_PATH] = profile.to_yaml()
     return {target: files[target] for target in sorted(files)}
+
+
+def _yaml_mapping(content: str, label: str) -> dict[str, Any]:
+    data = yaml.safe_load(content)
+    if not isinstance(data, dict):
+        raise GenerationError(f"Generated {label} must be a YAML mapping")
+    return data
+
+
+def _render_deployment(files: dict[str, str]) -> dict[str, str]:
+    """Materialize target artifacts exclusively through the shared deployment engine."""
+
+    if "deploy/catalog.yaml" not in files:
+        return {}
+    try:
+        catalog = DeploymentCatalog.model_validate(
+            _yaml_mapping(files["deploy/catalog.yaml"], "deployment catalog")
+        )
+        local = LocalOverlay.model_validate(
+            _yaml_mapping(files["deploy/overlays/local.yaml"], "local overlay")
+        )
+        compose = render_compose(catalog, local)
+        chart = render_helm(catalog, local)
+        errors = validate_compose_artifact(catalog, local, compose)
+        errors.extend(validate_helm_artifact(catalog, local, chart))
+        errors.extend(semantic_parity(catalog, local, compose, chart))
+        if "deploy/overlays/production.example.yaml" in files:
+            production = ProductionOverlay.model_validate(
+                _yaml_mapping(
+                    files["deploy/overlays/production.example.yaml"],
+                    "production example overlay",
+                )
+            )
+            production_compose = render_compose(catalog, production)
+            production_chart = render_helm(catalog, production)
+            errors.extend(validate_compose_artifact(catalog, production, production_compose))
+            errors.extend(validate_helm_artifact(catalog, production, production_chart))
+            errors.extend(
+                semantic_parity(catalog, production, production_compose, production_chart)
+            )
+    except (ValidationError, ValueError, yaml.YAMLError) as error:
+        raise GenerationError("Generated deployment catalog or overlays are invalid") from error
+    if errors:
+        raise GenerationError("Generated deployment artifacts failed audit or semantic parity")
+    collisions = {
+        path for path in files if path == "compose.yaml" or path.startswith(("chart/", "helm/"))
+    }
+    if collisions:
+        raise GenerationError(
+            "Packs must not hand-write deployment artifacts: " + ", ".join(sorted(collisions))
+        )
+    return {
+        "compose.yaml": compose,
+        **{f"chart/{name}": content for name, content in chart.files.items()},
+    }
 
 
 def _check_destination(destination: Path) -> None:

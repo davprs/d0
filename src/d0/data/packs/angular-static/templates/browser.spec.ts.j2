@@ -26,3 +26,22 @@ test('deep links return the unchanged application shell', async ({ request }) =>
   expect(deep.status()).toBe(200);
   expect(await deep.text()).toBe(root);
 });
+
+test('CSP prevents inline script and eval execution', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    type CspWindow = Window & { d0InlineExecuted?: boolean; d0EvalExecuted?: boolean };
+    const target = window as CspWindow;
+    for (const payload of [
+      'window.d0InlineExecuted = true;',
+      "window.d0EvalExecuted = eval('true');",
+    ]) {
+      const script = document.createElement('script');
+      script.textContent = payload;
+      document.body.appendChild(script);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return { inline: target.d0InlineExecuted === true, eval: target.d0EvalExecuted === true };
+  });
+  expect(result).toEqual({ inline: false, eval: false });
+});

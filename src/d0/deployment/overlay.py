@@ -47,12 +47,17 @@ class SecretReference(OverlayModel):
     name: str = Field(pattern=r"^[a-z0-9](?:[-a-z0-9.]{0,251}[a-z0-9])?$")
     key: str = Field(pattern=r"^[A-Za-z0-9._-]{1,128}$")
     external: bool = True
+    file: str | None = None
     is_default: bool = False
 
     @model_validator(mode="after")
     def must_be_external(self) -> Self:
         if not self.external:
             raise ValueError("only external secret references are supported")
+        if self.file is not None and (
+            not self.file or "\x00" in self.file or "\n" in self.file or "\r" in self.file
+        ):
+            raise ValueError("local secret file references must be nonempty single-line paths")
         return self
 
     @property
@@ -144,7 +149,9 @@ class Overlay(OverlayModel):
     namespace: Annotated[str, _NAME] = "d0-local"
     release: Annotated[str, _NAME] = "d0"
     images: dict[Identifier, str] = {}
-    utility_image: str = "bitnami/kubectl:1.33.4"
+    utility_image: str = (
+        "bitnami/kubectl@sha256:2e3118eead7cc4090a4a682f39b6532e8788955b3560e24694255d5bf6760e07"
+    )
     replicas: dict[Identifier, Annotated[int, Field(ge=0, le=100)]] = {}
     resources: dict[Identifier, ResourceRequirements] = {}
     volume_sizes: dict[Identifier, str] = {}
@@ -252,6 +259,8 @@ class ProductionOverlay(Overlay):
         for alias, secret in self.secrets.items():
             if secret.looks_like_default:
                 raise ValueError(f"secret reference {alias} is a default or placeholder")
+            if secret.file is not None:
+                raise ValueError(f"production secret reference {alias} cannot use a local file")
         if self.retention is None:
             raise ValueError("production requires finite retention settings")
         if not self.retention.prune or not self.retention.checks:

@@ -19,11 +19,11 @@ replicas: {}
 config: {}
 secrets:
 {% if "postgres" not in modules and "redis" not in modules %}  {}
-{% endif %}{% if "postgres" in modules %}  postgres-admin: {name: local-postgres-admin, key: credentials}
-  app-migration: {name: local-app-migration, key: credentials}
-  app-runtime: {name: local-app-runtime, key: credentials}
-  restic-repository: {name: local-restic-repository, key: credentials}
-{% endif %}{% if "redis" in modules %}  redis-credentials: {name: local-redis-credentials, key: credentials}
+{% endif %}{% if "postgres" in modules %}  postgres-admin: {name: local-postgres-admin, key: credentials, file: .runtime/secrets/postgres-admin}
+  app-migration: {name: local-app-migration, key: credentials, file: .runtime/secrets/app-migration}
+  app-runtime: {name: local-app-runtime, key: credentials, file: .runtime/secrets/app-runtime}
+  restic-repository: {name: local-restic-repository, key: credentials, file: .runtime/secrets/restic-repository}
+{% endif %}{% if "redis" in modules %}  redis-credentials: {name: local-redis-credentials, key: credentials, file: .runtime/secrets/redis-credentials}
 {% endif %}public_origins: [{% if "angular-static" in modules %}http://127.0.0.1:8080{% endif %}]
 exposures:
 {% if "angular-static" not in modules %}  {}

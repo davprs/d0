@@ -41,6 +41,7 @@ resources:
 {% endif %}volume_sizes:
 {% if "postgres" not in modules and "redis" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-data: 10Gi
+  postgres-backups: 20Gi
 {% endif %}{% if "redis" in modules %}  redis-data: 1Gi
 {% endif %}replicas: {}
 config: {}

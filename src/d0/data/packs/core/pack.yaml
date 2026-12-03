@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 pack_format: 1
 name: core
+requires: [angular-static, api, postgres, redis]
 artifacts:
   - {source: templates/README.md.j2, target: README.md}
   - {source: templates/Makefile.j2, target: Makefile}
@@ -12,9 +13,6 @@ artifacts:
   - {source: templates/smoke.sh.j2, target: scripts/smoke.sh}
   - {source: templates/local.yaml, target: deploy/overlays/local.yaml}
   - {source: templates/production.example.yaml, target: deploy/overlays/production.example.yaml}
-  - {source: templates/Chart.yaml.j2, target: helm/application/Chart.yaml}
-  - {source: templates/helmignore.j2, target: helm/application/.helmignore}
-  - {source: templates/values.yaml.j2, target: helm/application/values.yaml}
   - {source: templates/secrets-example.yaml, target: deploy/production-secret.example.yaml}
 merges:
   - target: config/modules.yaml
@@ -42,15 +40,6 @@ merges:
       d0 core Module Pack
       Copyright 2026 Davide Crisante and d0 contributors
       Licensed under Apache-2.0.
-  - target: compose.yaml
-    kind: yaml
-    value:
-      name: "{{ project.name }}"
-      services: {}
-      networks:
-        backend: {internal: true}
-        edge: {}
-      volumes: {}
   - target: deploy/catalog.yaml
     kind: yaml
     value:

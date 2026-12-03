@@ -1,28 +1,53 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 
+import os
 from uuid import uuid4
 
 import pytest
+from redis import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
-from app.application import _secret_setting, create_app
-{% if "postgres" in modules %}from app.application import Base
-{% endif %}
+from app.application import _database_url, _redis_url, _secret_file, create_app
+
 
 @pytest.fixture
 def client():
-    config = {"TESTING": True{% if "postgres" in modules %}, "DATABASE_URL": "sqlite:///:memory:"{% endif %}{% if "redis" in modules %}, "REDIS_URL": "redis://localhost:6379/0"{% endif %}}
-    app = create_app(config)
-{% if "postgres" in modules %}    Base.metadata.create_all(app.extensions["database_engine"])
-{% endif %}    return app.test_client()
+    """Exercise only real migrated PostgreSQL and authenticated Redis release evidence."""
+    app = create_app(
+        {
+            "TESTING": True,
+            "DATABASE_URL": os.environ["DATABASE_URL"],
+            "REDIS_URL": os.environ["REDIS_URL"],
+        }
+    )
+    engine = app.extensions["database_engine"]
+    with Session(engine) as database:
+        database.execute(text("DELETE FROM app.notes"))
+        database.commit()
+    with app.test_client() as client:
+        yield client
+    with Session(engine) as database:
+        database.execute(text("DELETE FROM app.notes"))
+        database.commit()
+    engine.dispose()
 
 
-def test_deployment_secret_file_is_supported(tmp_path, monkeypatch):
-    secret = tmp_path / "database-url"
-    secret.write_text("postgresql+psycopg://runtime@database/app\n")
-    monkeypatch.delenv("APP_DATABASE_URL", raising=False)
+def test_secret_files_and_url_unsafe_passwords_round_trip(tmp_path, monkeypatch):
+    password = "p@ss:/?#%+"
+    secret = tmp_path / "runtime-password"
+    secret.write_text(password + "\n")
     monkeypatch.setenv("D0_SECRET_APP_RUNTIME_FILE", str(secret))
-    assert _secret_setting("APP_DATABASE_URL", "D0_SECRET_APP_RUNTIME_FILE").endswith("/app")
+    assert _secret_file("D0_SECRET_APP_RUNTIME_FILE") == password
+    database_url = _database_url(password)
+    assert make_url(database_url).password == password
+    assert "p@ss" not in database_url
+    redis = Redis.from_url(_redis_url(password))
+    assert redis.connection_pool.connection_kwargs["password"] == password
 
 
 def test_health_openapi_and_correlation(client):
@@ -36,6 +61,7 @@ def test_health_openapi_and_correlation(client):
     assert schema.status_code == 200
     assert schema.json["openapi"].startswith("3.")
     assert "/api/v1/health" in schema.json["paths"]
+    assert sum(rule.rule == "/api/v1/openapi.json" for rule in client.application.url_map.iter_rules()) == 1
 
 
 def test_not_found_is_rfc9457_without_html(client):
@@ -47,20 +73,17 @@ def test_not_found_is_rfc9457_without_html(client):
     assert response.json["correlation_id"]
 
 
-def test_readiness(client):
+def test_readiness_uses_real_dependencies(client):
     response = client.get("/api/v1/ready")
-{% if "postgres" not in modules and "redis" not in modules %}    assert response.status_code == 200
-{% elif "postgres" in modules and "redis" not in modules %}    assert response.status_code == 200
-{% else %}    assert response.status_code in {200, 503}
-{% endif %}
+    assert response.status_code == 200
 
-{% if "postgres" in modules %}
-def test_real_crud_and_validation(client):
+
+def test_real_postgresql_crud_and_validation(client):
     created = client.post("/api/v1/notes", json={"title": "First", "content": "Persist me"})
     assert created.status_code == 201, created.text
     note_id = created.json["id"]
     assert client.get(f"/api/v1/notes/{note_id}").json["content"] == "Persist me"
-    assert client.get("/api/v1/notes").json[0]["id"] == note_id
+    assert any(note["id"] == note_id for note in client.get("/api/v1/notes").json)
     updated = client.patch(f"/api/v1/notes/{note_id}", json={"title": "Updated"})
     assert updated.status_code == 200
     assert updated.json["title"] == "Updated"
@@ -71,4 +94,25 @@ def test_real_crud_and_validation(client):
     assert invalid.json["errors"][0]["field"] == "title"
     assert client.delete(f"/api/v1/notes/{note_id}").status_code == 204
     assert client.get(f"/api/v1/notes/{note_id}").status_code == 404
-{% endif %}
+
+
+def test_wrong_postgresql_password_fails():
+    url = make_url(os.environ["DATABASE_URL"]).set(password="definitely-wrong")
+    engine = create_engine(url, pool_pre_ping=True)
+    with pytest.raises(SQLAlchemyError):
+        engine.connect()
+    engine.dispose()
+
+
+def test_wrong_redis_password_fails():
+    redis = Redis.from_url(_redis_url("definitely-wrong"), socket_connect_timeout=2)
+    with pytest.raises(RedisError):
+        redis.ping()
+
+
+def test_runtime_role_cannot_execute_ddl(client):
+    engine = client.application.extensions["database_engine"]
+    with engine.connect() as connection:
+        with pytest.raises(SQLAlchemyError):
+            connection.execute(text("CREATE TABLE app.runtime_ddl_denied (id integer)"))
+        connection.rollback()

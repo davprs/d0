@@ -42,7 +42,7 @@ def test_expected_manifest_exactly_matches_dependency_closure() -> None:
     configurations = EXPECTED_MATRIX["configurations"]
     assert EXPECTED_MATRIX["release"] == release.catalog.release
     assert EXPECTED_MATRIX["catalog_version"] == release.catalog.catalog_version
-    assert len(configurations) == 16
+    assert configurations
     assert len({entry["id"] for entry in configurations}) == len(configurations)
     assert {tuple(entry["modules"]) for entry in configurations} == valid_module_selections(release)
 
@@ -89,39 +89,31 @@ def test_every_expected_configuration_passes_generation_and_pruning(
     acceptance = yaml.load((first.destination / "acceptance/modules.yaml").read_text())
     assert set(acceptance["modules"]) == selected
     compose = yaml.load((first.destination / "compose.yaml").read_text())
+    catalog = yaml.load((first.destination / "deploy/catalog.yaml").read_text())
     expected_services = {
-        service
-        for service, module in (
-            ("api", "api"),
-            ("frontend", "angular-static"),
-            ("postgres", "postgres"),
-            ("postgres-init", "postgres"),
-            ("postgres-migrate", "postgres"),
-            ("postgres-backup", "postgres"),
-            ("postgres-restore", "postgres"),
-            ("redis", "redis"),
-        )
-        if module in selected
+        name
+        for group in ("services", "jobs", "operational_jobs")
+        for name, entry in catalog.get(group, {}).items()
+        if entry["module"] in selected
     }
     assert set(compose["services"]) == expected_services
     if "api" in selected:
         api = compose["services"]["api"]
         assert set(api.get("depends_on", {})) == {
-            service
-            for service, module in (
-                ("postgres", "postgres"),
-                ("postgres-migrate", "postgres"),
-                ("redis", "redis"),
+            name
+            for name, entry in (
+                *catalog.get("services", {}).items(),
+                *catalog.get("jobs", {}).items(),
             )
-            if module in selected
+            if name in {"postgres", "postgres-migrate", "redis"}
         }
-        assert set(api.get("environment", {})) == {
-            variable
-            for variable, module in (("APP_DATABASE_URL", "postgres"), ("REDIS_URL", "redis"))
-            if module in selected
-        }
+        environment = api.get("environment", {})
+        assert environment["D0_SECRET_APP_RUNTIME_FILE"] == "/run/secrets/app-runtime/credentials"
+        assert environment["D0_SECRET_REDIS_CREDENTIALS_FILE"] == (
+            "/run/secrets/redis-credentials/credentials"
+        )
     if "angular-static" in selected:
         frontend = compose["services"]["frontend"]
-        assert set(frontend.get("depends_on", {})) == ({"api"} if "api" in selected else set())
+        assert set(frontend.get("depends_on", {})) == {"api"}
     for path in first.destination.rglob("*.py"):
         compile(path.read_text(encoding="utf-8"), str(path), "exec")

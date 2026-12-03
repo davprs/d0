@@ -9,4 +9,4 @@ keepalive = 5
 accesslog = "-"
 errorlog = "-"
 capture_output = True
-control_socket = "/run/gunicorn/control.sock"
+control_socket = "/tmp/gunicorn-control.sock"  # noqa: S108 - engine-provided writable tmpfs

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 import os
 from pathlib import Path
 import re
+from urllib.parse import quote
 from uuid import uuid4
 
 from flask import g, request
@@ -14,7 +15,7 @@ from pydantic import ValidationError
 
 from app.errors import log_unexpected, problem
 from app.schemas import Health{% if "postgres" in modules %}, NoteCreate, NoteList, NotePatch, NotePath, NotePublic{% endif %}, Problem
-{% if "postgres" in modules %}from sqlalchemy import DateTime, String, create_engine, select, text
+{% if "postgres" in modules %}from sqlalchemy import URL, DateTime, String, create_engine, select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
@@ -46,16 +47,31 @@ from redis.exceptions import RedisError
 _CORRELATION = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 
-def _secret_setting(environment_name: str, file_name: str) -> str | None:
-    """Read a direct local value or a deployment-engine secret-file reference."""
-    if value := os.environ.get(environment_name):
-        return value
+def _secret_file(file_name: str) -> str | None:
+    """Read one deployment-engine secret file without logging its value."""
     if path := os.environ.get(file_name):
         return Path(path).read_text(encoding="utf-8").strip()
     return None
 
 
-def _validation_error(error: ValidationError):
+{% if "postgres" in modules %}def _database_url(password: str) -> str:
+    """Build a URL safely even when an externally supplied password is not URL-safe."""
+    return URL.create(
+        "postgresql+psycopg",
+        username="app_runtime",
+        password=password,
+        host=os.environ.get("D0_SERVICE_POSTGRES_HOST", "postgres"),
+        port=5432,
+        database="app",
+    ).render_as_string(hide_password=False)
+
+
+{% endif %}{% if "redis" in modules %}def _redis_url(password: str) -> str:
+    host = os.environ.get("D0_SERVICE_REDIS_HOST", "redis")
+    return f"redis://:{quote(password, safe='')}@{host}:6379/0"
+
+
+{% endif %}def _validation_error(error: ValidationError):
     diagnostics = [
         {"field": ".".join(str(part) for part in item["loc"]), "message": item["msg"]}
         for item in error.errors()
@@ -81,34 +97,35 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
         validation_error_callback=_validation_error,
         responses={400: Problem, 404: Problem, 422: Problem, 500: Problem, 503: Problem},
     )
+    app.add_url_rule(
+        "/api/v1/openapi.json",
+        endpoint="openapi_json",
+        view_func=lambda: app.api_doc,
+        methods=["GET"],
+    )
     app.config.update(JSON_SORT_KEYS=False)
     if test_config:
         app.config.update(test_config)
 {% if "postgres" in modules %}
-    database_url = app.config.get("DATABASE_URL") or _secret_setting(
-        "APP_DATABASE_URL", "D0_SECRET_APP_RUNTIME_FILE"
-    )
+    database_url = app.config.get("DATABASE_URL") or os.environ.get("APP_DATABASE_URL")
     if not database_url:
-        raise RuntimeError("APP_DATABASE_URL is required")
-    if database_url.startswith("sqlite"):
-        engine = create_engine(
-            database_url,
-            connect_args={"check_same_thread": False},
-            execution_options={"schema_translate_map": {"app": None}},
-        )
-    else:
-        engine = create_engine(database_url, pool_pre_ping=True, pool_timeout=5)
+        password = _secret_file("D0_SECRET_APP_RUNTIME_FILE")
+        if password is None:
+            raise RuntimeError("APP_DATABASE_URL or the app-runtime secret is required")
+        database_url = _database_url(password)
+    engine = create_engine(database_url, pool_pre_ping=True, pool_timeout=5)
     app.extensions["database_engine"] = engine
 
     def session() -> Session:
         return Session(engine, expire_on_commit=False)
 
 {% endif %}{% if "redis" in modules %}
-    redis_url = app.config.get("REDIS_URL") or _secret_setting(
-        "REDIS_URL", "D0_SECRET_REDIS_CREDENTIALS_FILE"
-    )
+    redis_url = app.config.get("REDIS_URL") or os.environ.get("REDIS_URL")
     if not redis_url:
-        raise RuntimeError("REDIS_URL is required")
+        password = _secret_file("D0_SECRET_REDIS_CREDENTIALS_FILE")
+        if password is None:
+            raise RuntimeError("REDIS_URL or the redis-credentials secret is required")
+        redis_url = _redis_url(password)
     redis_client = Redis.from_url(
         redis_url,
         socket_connect_timeout=2,
@@ -196,11 +213,6 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
             return "", 204
 
 {% endif %}    app.register_api(api)
-
-    @app.get("/api/v1/openapi.json")
-    def openapi_document():
-        # Keep the production schema without registering interactive inline-script UIs.
-        return app.api_doc
 
     from werkzeug.exceptions import HTTPException
 

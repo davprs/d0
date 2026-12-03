@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 pack_format: 1
 name: angular-static
+requires: [api]
 dependencies: ["@angular/cli", "@angular/core", "@playwright/test", "@spartan-ng/brain", "@spartan-ng/cli", nginx-image, node-image, playwright-image, tailwindcss]
 artifacts:
   - {source: templates/package.json, target: frontend/package.json}
@@ -26,7 +27,6 @@ artifacts:
   - {source: templates/browser.spec.ts.j2, target: frontend/tests/browser.spec.ts}
   - {source: templates/frontend.Dockerfile.j2, target: docker/frontend.Dockerfile}
   - {source: templates/nginx.conf.j2, target: docker/nginx.conf}
-  - {source: templates/frontend-deployment.yaml, target: helm/application/templates/frontend.yaml}
 merges:
   - target: config/modules.yaml
     kind: yaml
@@ -38,7 +38,7 @@ merges:
     value:
       modules:
         angular-static:
-          tests: {command: "docker build --target frontend-build -f docker/frontend.Dockerfile ."}
+          tests: {command: make test}
   - target: docs/modules.md
     kind: text
     value: |
@@ -49,25 +49,6 @@ merges:
       d0 Angular Static Module Pack
       Copyright 2026 Davide Crisante and d0 contributors
       Licensed under Apache-2.0.
-  - target: compose.yaml
-    kind: yaml
-    value:
-      services:
-        frontend:
-          build: {context: ., dockerfile: docker/frontend.Dockerfile, target: runtime}
-          image: '{{ project.name }}-frontend:local'
-          restart: unless-stopped
-          networks: [backend, edge]
-          ports: ["${HTTP_PORT:-8080}:8080"]
-          depends_on:
-            api:
-              $when: api
-              value: {condition: service_healthy}
-          healthcheck:
-            test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
-            interval: 5s
-            timeout: 3s
-            retries: 20
   - target: deploy/catalog.yaml
     kind: yaml
     value:
@@ -76,9 +57,9 @@ merges:
           module: angular-static
           kind: stateless
           port: 8080
+          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "$D0_TLS_ENABLED" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST $D0_CSP_UPGRADE'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
           dependencies:
-            services:
-              - {$when: api, value: api}
+            services: [api]
           health:
             startup:
               test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/healthz]

@@ -8,6 +8,7 @@ artifacts:
   - {source: templates/alembic-env.py, target: db/env.py}
   - {source: templates/0001_notes.py, target: db/versions/0001_notes.py}
   - {source: templates/init.sql, target: scripts/postgres/init.sql}
+  - {source: templates/secrets.sh, target: scripts/postgres/secrets.sh}
   - {source: templates/init.sh, target: scripts/postgres/init.sh}
   - {source: templates/migrate.sh, target: scripts/postgres/migrate.sh}
   - {source: templates/backup.sh, target: scripts/postgres/backup.sh}
@@ -15,7 +16,6 @@ artifacts:
   - {source: templates/operations-test.sh, target: scripts/operations-test.sh}
   - {source: templates/operations.Dockerfile.j2, target: docker/postgres-operations.Dockerfile}
   - {source: templates/test_operations.py, target: tests/test_postgres_operations.py}
-  - {source: templates/postgres-deployment.yaml, target: helm/application/templates/postgres.yaml}
 merges:
   - target: config/modules.yaml
     kind: yaml
@@ -27,7 +27,7 @@ merges:
     value:
       modules:
         postgres:
-          tests: {command: "python -m pytest tests/test_postgres_operations.py"}
+          tests: {command: make operations-test}
   - target: docs/modules.md
     kind: text
     value: |
@@ -38,68 +38,6 @@ merges:
       d0 PostgreSQL Module Pack
       Copyright 2026 Davide Crisante and d0 contributors
       Licensed under Apache-2.0.
-  - target: compose.yaml
-    kind: yaml
-    value:
-      services:
-        postgres:
-          image: 'postgres:{{ dependencies["postgres-image"] }}'
-          restart: unless-stopped
-          environment:
-            POSTGRES_PASSWORD: "${POSTGRES_ADMIN_PASSWORD}"
-            POSTGRES_DB: postgres
-          networks: [backend]
-          volumes: ["postgres-data:/var/lib/postgresql"]
-          healthcheck:
-            test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
-            interval: 5s
-            timeout: 3s
-            retries: 30
-        postgres-init:
-          build: {context: ., dockerfile: docker/postgres-operations.Dockerfile}
-          image: "{{ project.name }}-postgres-operations:local"
-          entrypoint: ["sh", "/operations/init.sh"]
-          environment: &postgres-operation-environment
-            POSTGRES_ADMIN_PASSWORD: "${POSTGRES_ADMIN_PASSWORD}"
-            APP_MIGRATION_PASSWORD: "${APP_MIGRATION_PASSWORD}"
-            APP_RUNTIME_PASSWORD: "${APP_RUNTIME_PASSWORD}"
-            RESTIC_PASSWORD: "${RESTIC_PASSWORD}"
-            RESTIC_REPOSITORY: /repository
-            BACKUP_KEEP_DAILY: "${BACKUP_KEEP_DAILY:-30}"
-            BACKUP_KEEP_WITHIN: "${BACKUP_KEEP_WITHIN:-720h}"
-          networks: [backend]
-          depends_on:
-            postgres: {condition: service_healthy}
-        postgres-migrate:
-          image: "{{ project.name }}-postgres-operations:local"
-          entrypoint: ["sh", "/operations/migrate.sh"]
-          environment: *postgres-operation-environment
-          networks: [backend]
-          depends_on:
-            postgres-init: {condition: service_completed_successfully}
-        postgres-backup:
-          profiles: [operations]
-          image: "{{ project.name }}-postgres-operations:local"
-          entrypoint: ["sh", "/operations/backup.sh"]
-          environment: *postgres-operation-environment
-          networks: [backend]
-          volumes: ["postgres-backups:/repository", "backup-work:/backup"]
-          depends_on:
-            postgres-migrate: {condition: service_completed_successfully}
-        postgres-restore:
-          profiles: [operations]
-          image: "{{ project.name }}-postgres-operations:local"
-          entrypoint: ["sh", "/operations/restore.sh"]
-          environment: *postgres-operation-environment
-          networks: [backend]
-          volumes: ["postgres-backups:/repository", "restore-work:/backup"]
-          depends_on:
-            postgres: {condition: service_healthy}
-      volumes:
-        postgres-data: {}
-        postgres-backups: {}
-        backup-work: {}
-        restore-work: {}
   - target: deploy/catalog.yaml
     kind: yaml
     value:
@@ -110,6 +48,10 @@ merges:
           port: 5432
           singleton: true
           scalable: false
+          user_id: 70
+          group_id: 70
+          read_only_root: false
+          command: [sh, -c, 'export POSTGRES_PASSWORD="$(cat "$D0_SECRET_POSTGRES_ADMIN_FILE")"; exec docker-entrypoint.sh postgres']
           health:
             startup:
               test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
@@ -128,9 +70,20 @@ merges:
           owner: postgres
           retained: true
           purpose: PostgreSQL 18 data and major-version upgrade layout
+        postgres-backups:
+          module: postgres
+          owner: postgres
+          retained: true
+          purpose: Encrypted restic repository with finite retention
+        backup-work:
+          module: postgres
+          owner: postgres
+          retained: false
+          purpose: Ephemeral backup and isolated restore working files
       jobs:
         postgres-init:
           module: postgres
+          command: [/operations/init.sh]
           dependencies: {services: [postgres]}
           idempotent: true
           max_attempts: 3
@@ -138,6 +91,7 @@ merges:
           secret_refs: [postgres-admin, app-migration, app-runtime]
         postgres-migrate:
           module: postgres
+          command: [/operations/migrate.sh]
           dependencies: {jobs: [postgres-init]}
           idempotent: true
           max_attempts: 3
@@ -146,6 +100,10 @@ merges:
       operational_jobs:
         postgres-backup:
           module: postgres
+          command: [/operations/backup.sh]
           dependencies: {jobs: [postgres-migrate]}
-          secret_refs: [postgres-admin, restic-repository]
+          secret_refs: [postgres-admin, app-runtime, restic-repository]
+          volume_mounts:
+            - {name: postgres-backups, path: /repository}
+            - {name: backup-work, path: /backup}
           retention: true
