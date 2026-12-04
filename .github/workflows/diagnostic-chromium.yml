@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+name: Diagnostic Chromium network navigation
+
+on:
+  push:
+    branches:
+      - diagnostic/chromium-network-117d550
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out diagnostic revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.12
+      - name: Install locked development tools
+        run: uv sync --frozen
+      - name: Start Calico-enabled Kubernetes
+        run: minikube start --driver=docker --container-runtime=docker --cni=calico --wait=all
+      - name: Generate the canonical project and install the diagnostic specification
+        run: >-
+          mkdir -p diagnostic &&
+          printf '%s\n' 'schema_version: 1' 'project: {name: acceptance-fixture}' 'modules: [angular-static, ui-spartan]' > diagnostic/profile.yaml &&
+          uv run d0 generate diagnostic/profile.yaml diagnostic/generated &&
+          cp .github/diagnostic/browser-network.spec.ts diagnostic/generated/frontend/tests/browser-network.spec.ts &&
+          sed -i 's/npx playwright test --output=/npx playwright test tests\/browser-network.spec.ts --project=chromium --output=/' diagnostic/generated/scripts/kubernetes-test.sh
+      - name: Run the Chromium navigation matrix once
+        run: >-
+          export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" &&
+          cd diagnostic/generated &&
+          D0_ARTIFACT_DIR="$GITHUB_WORKSPACE/artifacts" make kube-test
+      - name: Retain diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: chromium-navigation-diagnostic-${{ github.sha }}
+          path: artifacts
+          if-no-files-found: error
