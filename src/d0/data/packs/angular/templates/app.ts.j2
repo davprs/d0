@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Location } from '@angular/common';
-import { Component, LOCALE_ID, inject } from '@angular/core';
+import { DOCUMENT, Location } from '@angular/common';
+import { afterNextRender, Component, LOCALE_ID, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 {% if "theme" in modules %}import { Theme, ThemePreference } from './theme';
 {% endif %}
@@ -15,6 +15,7 @@ export class App {
   protected readonly title = '{{ project.name }}';
   protected readonly currentLocale = inject(LOCALE_ID);
   private readonly location = inject(Location);
+  private readonly document = inject(DOCUMENT);
 {% if "theme" in modules %}  protected readonly theme = inject(Theme);
 {% endif %}
   protected readonly locales = [
@@ -24,6 +25,12 @@ export class App {
 {% endif %}{% if "locale-fr" in modules %}    { id: 'fr', label: 'Français' },
 {% endif %}{% if "locale-es" in modules %}    { id: 'es', label: 'Español' },
 {% endif %}  ];
+
+  constructor() {
+    afterNextRender(() => {
+      this.document.documentElement.setAttribute('data-application-ready', 'true');
+    });
+  }
 
   protected localeHref(locale: string): string {
     const current = this.location.path() || '/';

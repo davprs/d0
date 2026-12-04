@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 set -eu
+artifact_root=${D0_ARTIFACT_DIR:-$PWD/frontend/artifacts}
+mkdir -p "$artifact_root"
+artifact_root=$(CDPATH= cd -- "$artifact_root" && pwd)
 run_id=$(cat /proc/sys/kernel/random/uuid | cut -c 1-12)
 namespace="{{ project.name }}-k8s-${run_id}"
 release="{{ project.name }}-k-${run_id}"
@@ -350,6 +353,7 @@ spec:
         items: [{key: credentials, path: credentials}]
         defaultMode: 288
 EOF
+browser_evidence="$artifact_root/kubernetes-playwright-$run_id"
 cat >"$work/frontend-test.yaml" <<EOF
 apiVersion: v1
 kind: Pod
@@ -368,8 +372,17 @@ spec:
       args:
         - |
           set -e
-          curl --fail --silent --show-error --insecure --connect-timeout 5 --max-time 15 -H "X-Forwarded-For: \$D0_PLAYWRIGHT_FORWARDED_FOR" "\$BASE_URL/" >/dev/null
-          exec npx playwright test
+          curl --fail --silent --show-error --insecure --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 1 --retry-all-errors -H "X-Forwarded-For: \$D0_PLAYWRIGHT_FORWARDED_FOR" "\$BASE_URL/" >/dev/null
+          status=0
+          mkdir -p /tmp/playwright-output
+          npx playwright test --output=/tmp/playwright-output || status=\$?
+          touch /tmp/d0-playwright-done
+          attempt=0
+          while [ ! -f /tmp/d0-playwright-collected ] && [ "\$attempt" -lt 60 ]; do
+            attempt=\$((attempt + 1))
+            sleep 1
+          done
+          exit "\$status"
       env:
         - {name: BASE_URL, value: https://$release-frontend:8080}
         - {name: D0_PLAYWRIGHT_INSECURE, value: "1"}
@@ -393,6 +406,33 @@ wait_for_test_pod() {
   done
   kubectl -n "$namespace" logs "$pod" || :
   test "$phase" = Succeeded
+}
+wait_for_frontend_test_pod() {
+  pod=$1
+  attempts=0
+  while ! kubectl -n "$namespace" exec "$pod" -- test -f /tmp/d0-playwright-done 2>/dev/null; do
+    phase=$(kubectl -n "$namespace" get pod "$pod" -o jsonpath='{.status.phase}')
+    case "$phase" in Succeeded|Failed|Unknown) break;; esac
+    attempts=$((attempts + 1))
+    test "$attempts" -lt 300
+    sleep 1
+  done
+  if kubectl -n "$namespace" exec "$pod" -- test -f /tmp/d0-playwright-done 2>/dev/null; then
+    copy_status=0
+    mkdir -p "$(dirname "$browser_evidence")"
+    if ! kubectl -n "$namespace" cp "$namespace/$pod:/tmp/playwright-output" "$browser_evidence"; then
+      echo 'Could not retain owned Kubernetes Playwright evidence' >&2
+      copy_status=1
+    fi
+    if ! kubectl -n "$namespace" exec "$pod" -- touch /tmp/d0-playwright-collected; then
+      echo 'Could not release the owned Kubernetes browser test container' >&2
+      copy_status=1
+    fi
+    wait_for_test_pod "$pod"
+    test "$copy_status" = 0
+    return
+  fi
+  wait_for_test_pod "$pod"
 }
 kubectl -n "$namespace" create -f "$work/postgres-test.yaml" >/dev/null
 wait_for_test_pod "postgres-kubernetes-test-$run_id"
@@ -427,5 +467,5 @@ PY
 kubectl -n "$namespace" create -f "$work/postgres-denied-test.yaml" >/dev/null
 wait_for_test_pod "postgres-network-denied-$run_id"
 kubectl -n "$namespace" create -f "$work/frontend-test.yaml" >/dev/null
-wait_for_test_pod "frontend-kubernetes-test-$run_id"
+wait_for_frontend_test_pod "frontend-kubernetes-test-$run_id"
 printf 'Owned Kubernetes TLS/Host/origin, Gunicorn CRUD, PostgreSQL/Redis negatives, NetworkPolicy, static bytes/CSP, and Chromium checks passed.\n'

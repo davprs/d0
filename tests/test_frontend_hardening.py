@@ -208,6 +208,113 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
     assert "acceptance-generator-run" not in aggregate
 
 
+def test_browser_waits_for_explicit_hydration_not_network_idle(tmp_path: Path) -> None:
+    for rendering in ("angular-static", "angular-ssr"):
+        result = generate_project(
+            write_profile(
+                tmp_path / f"{rendering}.yaml",
+                [rendering, "ui-spartan"],
+                name=f"hydration-{rendering}",
+            ),
+            tmp_path / rendering,
+        )
+        root = result.destination
+        app = (root / "frontend/src/app/app.ts").read_text()
+        unit = (root / "frontend/src/app/app.spec.ts").read_text()
+        browser = (root / "frontend/tests/browser.spec.ts").read_text()
+        config = (root / "frontend/playwright.config.ts").read_text()
+        assert "afterNextRender" in app
+        assert "data-application-ready" in app
+        assert "data-application-ready" in unit
+        assert "waitForLoadState('networkidle')" not in browser
+        assert browser.count("toHaveAttribute('data-application-ready', 'true')") >= 2
+        gated = browser.index("await page.waitForSelector('[data-hydration-probe]')")
+        released = browser.index("release();")
+        assert "not.toHaveAttribute('data-application-ready'" in browser[gated:released]
+        assert config.count("retries: 0") == 1
+
+
+def _assert_evidence_survives_cleanup(root: Path, script_name: str, tmp_path: Path) -> None:
+    script = root.joinpath(script_name).read_text()
+    prelude = script[: script.index("run_id=")]
+    cleanup_start = script.index("cleanup() {")
+    cleanup_end = script.index("\n}\n", cleanup_start) + 3
+    cleanup = script[cleanup_start:cleanup_end]
+    shell = shutil.which("sh")
+    assert shell is not None
+    for label, configured in (("default", None), ("relative", "relative-evidence")):
+        work = tmp_path / f"{Path(script_name).stem}-{label}-work"
+        project = work / "project"
+        project.mkdir(parents=True)
+        environment = os.environ.copy()
+        environment.pop("D0_ARTIFACT_DIR", None)
+        environment.update(TEST_WORK=str(work), TEST_PROJECT=str(project))
+        if configured is not None:
+            environment["D0_ARTIFACT_DIR"] = configured
+        completed = subprocess.run(  # noqa: S603 - fixed shell executing generated cleanup
+            [
+                shell,
+                "-c",
+                prelude
+                + "\nwork=$TEST_WORK\nproject=$TEST_PROJECT\ncreated=0\n"
+                + "port_forward=\nremote_created=0\n"
+                + cleanup
+                + '\ntrap cleanup EXIT\ncd "$project"\n'
+                + 'printf retained >"$artifact_root/retained"\n',
+            ],
+            cwd=root,
+            env=environment,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert completed.returncode == 0, completed.stdout + completed.stderr
+        assert not work.exists()
+        evidence = root / (configured or "frontend/artifacts")
+        assert (evidence / "retained").read_text() == "retained"
+
+
+def test_kubernetes_preflight_is_bounded_and_browser_traces_survive(tmp_path: Path) -> None:
+    result = generate_project(
+        write_profile(
+            tmp_path / "profile.yaml",
+            ["angular-static", "ui-spartan"],
+            name="kubernetes-browser-evidence",
+        ),
+        tmp_path / "generated",
+    )
+    script = (result.destination / "scripts/kubernetes-test.sh").read_text()
+    preflight = script[script.index("curl --fail") : script.index("npx playwright test")]
+    assert "--retry 2 --retry-delay 1 --retry-all-errors" in preflight
+    assert "--output=/tmp/playwright-output" in script
+    assert "d0-playwright-done" in script
+    assert "d0-playwright-collected" in script
+    assert "artifact_root=${D0_ARTIFACT_DIR:-$PWD/frontend/artifacts}" in script
+    assert 'artifact_root=$(CDPATH= cd -- "$artifact_root" && pwd)' in script
+    assert 'browser_evidence="$artifact_root/kubernetes-playwright-$run_id"' in script
+    assert 'kubectl -n "$namespace" cp' in script
+    _assert_evidence_survives_cleanup(result.destination, "scripts/kubernetes-test.sh", tmp_path)
+
+
+def test_compose_browser_evidence_outlives_temporary_project(tmp_path: Path) -> None:
+    result = generate_project(
+        write_profile(
+            tmp_path / "profile.yaml",
+            ["angular-static", "ui-spartan"],
+            name="compose-browser-evidence",
+        ),
+        tmp_path / "generated",
+    )
+    compose_test = (result.destination / "scripts/compose-test.sh").read_text()
+    assert "artifact_root=${D0_ARTIFACT_DIR:-$PWD/frontend/artifacts}" in compose_test
+    assert 'artifact_root=$(CDPATH= cd -- "$artifact_root" && pwd)' in compose_test
+    retention = 'export D0_BROWSER_EVIDENCE="$artifact_root/compose-browser"'
+    assert retention in compose_test
+    assert compose_test.index(retention) < compose_test.index("make browser-test")
+    _assert_evidence_survives_cleanup(result.destination, "scripts/compose-test.sh", tmp_path)
+
+
 def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path: Path) -> None:
     for rendering in ("angular-static", "angular-ssr"):
         result = generate_project(

@@ -26,7 +26,7 @@ import { expect, test, type APIResponse, type Page } from '@playwright/test';
 {% endif %}async function boot(page: Page, path = '/') {
   await page.goto(path);
   await expect(page.locator('[data-hydration-probe]')).toBeVisible();
-  await page.waitForLoadState('networkidle');
+  await expect(page.locator('html')).toHaveAttribute('data-application-ready', 'true');
 }
 
 async function accessibility(page: Page) {
@@ -51,6 +51,7 @@ test('first paint is themed before Angular and hydration reuses the emitted DOM'
   try {
     await page.goto('/', { waitUntil: 'commit' });
     await page.waitForSelector('[data-hydration-probe]');
+    await expect(page.locator('html')).not.toHaveAttribute('data-application-ready');
 {% if "theme" in modules %}    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme-ready', 'true');
     const background = await page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -66,7 +67,7 @@ test('first paint is themed before Angular and hydration reuses the emitted DOM'
   } finally {
     release();
   }
-  await page.waitForLoadState('networkidle');
+  await expect(page.locator('html')).toHaveAttribute('data-application-ready', 'true');
   await expect(page.getByRole('heading', { name: '{{ project.name }}', exact: true })).toBeVisible();
   const tokens = await page.locator('html').evaluate((element) => {
     const style = getComputedStyle(element);
