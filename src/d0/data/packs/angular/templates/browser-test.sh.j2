@@ -10,6 +10,7 @@ for engine in chromium firefox webkit; do
   rm -rf "$evidence/playwright-$engine"
   rm -f "$evidence/browser-$engine.json" "$evidence/browser-$engine.log"
 done
+rm -f "$evidence/chromium-netlog.json"
 (
   container="d0-browser-$(cat /proc/sys/kernel/random/uuid | cut -c 1-12)"
   created=0
@@ -55,7 +56,8 @@ cp -a /source/. /work/
 npm ci || exit $?
 status=0
 for engine in chromium firefox webkit; do
-  npx playwright test --project="$engine" --reporter=json \
+  D0_PLAYWRIGHT_CHROMIUM_NET_LOG="/evidence/chromium-netlog.json" \
+    npx playwright test --project="$engine" --reporter=json \
     --output="/evidence/playwright-$engine" \
     > "/evidence/browser-$engine.json" 2> "/evidence/browser-$engine.log"
   result=$?
