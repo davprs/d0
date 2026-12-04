@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: api
+requires: [postgres, redis]
+dependencies: [flask, flask-openapi3, gunicorn, pydantic, python-image, pytest]
+artifacts:
+  - {source: templates/pyproject.toml.j2, target: pyproject.toml}
+  - {source: templates/requirements.lock.j2, target: requirements.lock}
+  - {source: templates/init.py, target: src/app/__init__.py}
+  - {source: templates/wsgi.py, target: src/app/wsgi.py}
+  - {source: templates/application.py.j2, target: src/app/application.py}
+  - {source: templates/errors.py, target: src/app/errors.py}
+  - {source: templates/schemas.py, target: src/app/schemas.py}
+  - {source: templates/gunicorn.conf.py, target: docker/gunicorn.conf.py}
+  - {source: templates/api.Dockerfile.j2, target: docker/api.Dockerfile}
+  - {source: templates/test_api.py.j2, target: tests/test_api.py}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        api: {enabled: true, owner: api}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        api:
+          tests: {command: make test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `api`: Flask/Gunicorn, code-first OpenAPI, RFC 9457 and required PostgreSQL/Redis adapters
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 API Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        api:
+          module: api
+          kind: stateless
+          port: 8000
+          dependencies:
+            services: [postgres, redis]
+            jobs: [postgres-migrate]
+          health:
+            startup:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+              start_period_seconds: 30
+            readiness:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready')"]
+            liveness:
+              test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+          networks: [backend, edge]
+          exposure: internal
+          secret_refs: [app-runtime, redis-credentials]

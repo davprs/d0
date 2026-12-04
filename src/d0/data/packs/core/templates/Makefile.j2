@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+.DEFAULT_GOAL := help
+D0 = python -m d0.deployment
+CATALOG = deploy/catalog.yaml
+LOCAL = deploy/overlays/local.yaml
+PRODUCTION = deploy/overlays/production.yaml
+COMPOSE = docker compose -f compose.yaml
+BACKEND_NETWORK = $(shell $(COMPOSE) config --format json | python -c 'import json,sys; print(next(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith("_backend")))')
+
+.PHONY: help setup render build up down clean test smoke browser-test backup operations-test restore-test compose-test kube-test kube-secrets helm-up helm-lint check-prod
+help: ## Show applicable commands
+	@grep -E '^[a-zA-Z0-9_-]+:.*##' $(MAKEFILE_LIST) | sort
+
+setup: ## Create local secrets once and render both targets through d0.deployment
+	@sh scripts/setup.sh
+	$(D0) setup --catalog $(CATALOG) --overlay $(LOCAL) --output .
+
+render: setup ## Re-render Compose and Helm from the declarative catalog
+
+build: setup ## Build all local application and operations images
+	docker build --target runtime -t {{ project.name }}-api:local -f docker/api.Dockerfile .
+	docker build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
+	docker build --target runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
+
+up: build ## Build and start the dependency-closed application through the shared engine
+	$(D0) compose-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
+	$(COMPOSE) ps
+
+down: ## Stop workloads while preserving named volumes
+	$(D0) compose-down --catalog $(CATALOG) --overlay $(LOCAL) --output .
+
+clean: ## Destroy only this Compose project's local data after confirmation
+	@echo "This destroys local volumes for this project only. Press Ctrl-C to abort."; sleep 5
+	$(COMPOSE) down --volumes --remove-orphans
+
+test: up ## Run real API tests against migrated PostgreSQL and authenticated Redis
+	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
+	docker run --rm --network $(BACKEND_NETWORK) \
+	  -e D0_SERVICE_POSTGRES_HOST=postgres -e D0_SERVICE_REDIS_HOST=redis \
+	  -e D0_SECRET_POSTGRES_ADMIN_FILE=/run/secrets/postgres-admin \
+	  -e D0_SECRET_APP_MIGRATION_FILE=/run/secrets/app-migration \
+	  -e D0_SECRET_APP_RUNTIME_FILE=/run/secrets/app-runtime \
+	  -e D0_SECRET_REDIS_CREDENTIALS_FILE=/run/secrets/redis-credentials \
+	  -v "$(CURDIR)/.runtime/secrets/postgres-admin:/run/secrets/postgres-admin:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/app-migration:/run/secrets/app-migration:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/app-runtime:/run/secrets/app-runtime:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/redis-credentials:/run/secrets/redis-credentials:ro" \
+	  {{ project.name }}-api-test
+
+smoke: ## Exercise live HTTP, CRUD, static integrity, and security checks
+	@sh scripts/smoke.sh
+
+browser-test: ## Run Chromium browser and negative CSP assertions against the running UI
+	docker build --target browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
+	docker run --rm --network host -e BASE_URL {{ project.name }}-frontend-test:local
+
+backup: setup ## Collect an online encrypted PostgreSQL snapshot
+	$(COMPOSE) --profile operations run --rm postgres-backup
+
+operations-test: up ## Run backup failure, retention, online, and fresh isolated restore drills
+	@sh scripts/operations-test.sh
+
+restore-test: operations-test ## Verify exact sentinel restore without promotion (runs the full drill)
+
+compose-test: ## Run the owned Compose/API/Chromium/backup-restore acceptance lifecycle
+	@sh scripts/compose-test.sh
+
+kube-test: setup ## Run the owned Kubernetes/Gunicorn/Chromium acceptance lifecycle
+	@sh scripts/kubernetes-test.sh
+
+kube-secrets: setup ## Provision local-cluster external Secrets from ignored local files
+	kubectl create namespace {{ project.name }} --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-postgres-admin --from-file=credentials=.runtime/secrets/postgres-admin --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-app-migration --from-file=credentials=.runtime/secrets/app-migration --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-app-runtime --from-file=credentials=.runtime/secrets/app-runtime --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-restic-repository --from-file=credentials=.runtime/secrets/restic-repository --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n {{ project.name }} create secret generic local-redis-credentials --from-file=credentials=.runtime/secrets/redis-credentials --dry-run=client -o yaml | kubectl apply -f -
+
+helm-up: build kube-secrets ## Install/upgrade the generated chart through the shared engine
+	$(D0) helm-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
+
+helm-lint: setup ## Validate the engine-rendered module-conditional Helm chart
+	helm lint chart
+	helm template {{ project.name }} chart --namespace {{ project.name }} >/dev/null
+
+check-prod: ## Audit a real production overlay; examples never count as certification
+	@test -f $(PRODUCTION) || (echo 'Copy production.example.yaml to production.yaml and replace every example reference first.' >&2; exit 2)
+	$(D0) check-prod --catalog $(CATALOG) --overlay $(PRODUCTION) --report artifacts/production.txt

@@ -8,11 +8,24 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+import yaml
 from jinja2 import StrictUndefined, TemplateError
 from jinja2.sandbox import SandboxedEnvironment
+from pydantic import ValidationError
 
 from d0.catalog import Release
+from d0.deployment import (
+    DeploymentCatalog,
+    LocalOverlay,
+    ProductionOverlay,
+    render_compose,
+    render_helm,
+    semantic_parity,
+    validate_compose_artifact,
+    validate_helm_artifact,
+)
 from d0.errors import GenerationError
 from d0.merge import MergeInput, merge_documents
 from d0.paths import validate_relative_path
@@ -34,6 +47,38 @@ def normalize_profile(path: Path, *, release: Release | None = None) -> Resolved
     """Load and resolve one profile through the release-owned catalog."""
     active_release = release or Release.bundled()
     return active_release.normalize(load_profile(path))
+
+
+_OMIT = object()
+
+
+def _render_merge_value(
+    value: object, *, environment: SandboxedEnvironment, profile: ResolvedProfile
+) -> object:
+    """Render declarative mergers and omit entries owned by inactive modules."""
+    if isinstance(value, dict) and set(value) == {"$when", "value"}:
+        if value["$when"] not in profile.modules:
+            return _OMIT
+        return _render_merge_value(value["value"], environment=environment, profile=profile)
+    if isinstance(value, str):
+        return environment.from_string(value).render(
+            profile=profile,
+            project=profile.project,
+            modules=profile.modules,
+            dependencies=profile.dependencies,
+        )
+    if isinstance(value, list):
+        rendered_list = [
+            _render_merge_value(item, environment=environment, profile=profile) for item in value
+        ]
+        return [item for item in rendered_list if item is not _OMIT]
+    if isinstance(value, dict):
+        rendered_dict = {
+            key: _render_merge_value(item, environment=environment, profile=profile)
+            for key, item in value.items()
+        }
+        return {key: item for key, item in rendered_dict.items() if item is not _OMIT}
+    return value
 
 
 def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
@@ -79,8 +124,19 @@ def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
             files[artifact.target] = rendered
             origins[artifact.target] = name
         for merge in pack.merges:
+            try:
+                value = _render_merge_value(
+                    merge.value,
+                    environment=environment,
+                    profile=profile,
+                )
+            except TemplateError as error:
+                raise GenerationError(
+                    f"Failed to render Module Pack '{name}' merger for "
+                    f"'{merge.target}': {type(error).__name__}"
+                ) from error
             contributions.append(
-                MergeInput(pack=name, target=merge.target, kind=merge.kind, value=merge.value)
+                MergeInput(pack=name, target=merge.target, kind=merge.kind, value=value)
             )
 
     for target, content in merge_documents(contributions).items():
@@ -89,10 +145,66 @@ def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
                 f"Output path '{target}' is both an artifact and a structured merge"
             )
         files[target] = content
+    files.update(_render_deployment(files))
     if NORMALIZED_PROFILE_PATH in files:
         raise GenerationError(f"Output path '{NORMALIZED_PROFILE_PATH}' is reserved by d0")
     files[NORMALIZED_PROFILE_PATH] = profile.to_yaml()
     return {target: files[target] for target in sorted(files)}
+
+
+def _yaml_mapping(content: str, label: str) -> dict[str, Any]:
+    data = yaml.safe_load(content)
+    if not isinstance(data, dict):
+        raise GenerationError(f"Generated {label} must be a YAML mapping")
+    return data
+
+
+def _render_deployment(files: dict[str, str]) -> dict[str, str]:
+    """Materialize target artifacts exclusively through the shared deployment engine."""
+
+    if "deploy/catalog.yaml" not in files:
+        return {}
+    try:
+        catalog = DeploymentCatalog.model_validate(
+            _yaml_mapping(files["deploy/catalog.yaml"], "deployment catalog")
+        )
+        local = LocalOverlay.model_validate(
+            _yaml_mapping(files["deploy/overlays/local.yaml"], "local overlay")
+        )
+        compose = render_compose(catalog, local)
+        chart = render_helm(catalog, local)
+        errors = validate_compose_artifact(catalog, local, compose)
+        errors.extend(validate_helm_artifact(catalog, local, chart))
+        errors.extend(semantic_parity(catalog, local, compose, chart))
+        if "deploy/overlays/production.example.yaml" in files:
+            production = ProductionOverlay.model_validate(
+                _yaml_mapping(
+                    files["deploy/overlays/production.example.yaml"],
+                    "production example overlay",
+                )
+            )
+            production_compose = render_compose(catalog, production)
+            production_chart = render_helm(catalog, production)
+            errors.extend(validate_compose_artifact(catalog, production, production_compose))
+            errors.extend(validate_helm_artifact(catalog, production, production_chart))
+            errors.extend(
+                semantic_parity(catalog, production, production_compose, production_chart)
+            )
+    except (ValidationError, ValueError, yaml.YAMLError) as error:
+        raise GenerationError("Generated deployment catalog or overlays are invalid") from error
+    if errors:
+        raise GenerationError("Generated deployment artifacts failed audit or semantic parity")
+    collisions = {
+        path for path in files if path == "compose.yaml" or path.startswith(("chart/", "helm/"))
+    }
+    if collisions:
+        raise GenerationError(
+            "Packs must not hand-write deployment artifacts: " + ", ".join(sorted(collisions))
+        )
+    return {
+        "compose.yaml": compose,
+        **{f"chart/{name}": content for name, content in chart.files.items()},
+    }
 
 
 def _check_destination(destination: Path) -> None:

@@ -70,6 +70,8 @@ class CheckDefinition:
     expected: str | None = None
     command: tuple[str, ...] = ()
     phase: str | None = None
+    live: bool = False
+    timeout_seconds: int = 300
 
     @property
     def ref(self) -> str:
@@ -140,6 +142,8 @@ class ExpectedMatrix:
                     expected=cast(str | None, value.get("expected")),
                     command=command,
                     phase=cast(str | None, value.get("phase")),
+                    live=cast(bool, value.get("live", False)),
+                    timeout_seconds=cast(int, value.get("timeout_seconds", 300)),
                 )
                 _validate_check_paths(check)
                 checks[check.ref] = check
@@ -235,6 +239,8 @@ def _validate_check_fields(pack: str, name: str, value: JsonObject) -> None:
     }
     kind = cast(str, value["kind"])
     expected = common | specific[kind]
+    if kind == "subprocess":
+        expected |= set(value) & {"live", "timeout_seconds"}
     if set(value) != expected:
         raise ContractError(
             f"check fields for {pack}/{name} must be exactly {sorted(expected)} for {kind}"

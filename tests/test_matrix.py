@@ -1,12 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 
-"""Exhaustive valid fixture-matrix generation, pruning, and pack-check evidence."""
+"""Exhaustive real-pack matrix generation, determinism, and pruning evidence."""
 
 import json
-import os
-import shlex
-import subprocess
 from importlib import resources
 from itertools import combinations
 from pathlib import Path
@@ -45,7 +42,7 @@ def test_expected_manifest_exactly_matches_dependency_closure() -> None:
     configurations = EXPECTED_MATRIX["configurations"]
     assert EXPECTED_MATRIX["release"] == release.catalog.release
     assert EXPECTED_MATRIX["catalog_version"] == release.catalog.catalog_version
-    assert len(configurations) == 17
+    assert configurations
     assert len({entry["id"] for entry in configurations}) == len(configurations)
     assert {tuple(entry["modules"]) for entry in configurations} == valid_module_selections(release)
 
@@ -65,68 +62,58 @@ def test_every_expected_configuration_passes_generation_and_pruning(
 
     assert first.profile.modules == sorted(selected)
     assert tracked_tree(first.destination) == tracked_tree(second.destination)
+    expected_dependencies = {
+        dependency: release.locks[dependency]
+        for dependency in {
+            dependency for name in selected for dependency in release.packs[name].dependencies
+        }
+    }
+    assert first.profile.dependencies == dict(sorted(expected_dependencies.items()))
+
     selected_targets = {
         artifact.target for name in selected for artifact in release.packs[name].artifacts
     }
-    for name in selected:
-        for artifact in release.packs[name].artifacts:
-            assert artifact.target in first.files, (configuration["id"], name, artifact.target)
     for name, pack in release.packs.items():
-        if name in selected:
-            continue
         for artifact in pack.artifacts:
-            if artifact.target not in selected_targets:
+            if name in selected:
+                assert artifact.target in first.files, (configuration["id"], artifact.target)
+            elif artifact.target not in selected_targets:
                 assert artifact.target not in first.files, (
                     configuration["id"],
-                    name,
                     artifact.target,
                 )
 
     yaml = YAML(typ="safe")
     module_config = yaml.load((first.destination / "config/modules.yaml").read_text())
     assert set(module_config["modules"]) == selected
-    pyproject = (first.destination / "pyproject.toml").read_text()
-    for dependency, version in release.locks.items():
-        assert (f"{dependency}=={version}" in pyproject) == any(
-            dependency in release.packs[name].dependencies for name in selected
-        )
-
     acceptance = yaml.load((first.destination / "acceptance/modules.yaml").read_text())
     assert set(acceptance["modules"]) == selected
-    commands = [
-        acceptance["modules"][name]["tests"]["command"] for name in sorted(acceptance["modules"])
-    ]
-
-    workflow = yaml.load((first.destination / ".github/workflows/fixture.yml").read_text())
-    assert set(workflow["jobs"]) == selected
-    for name in selected:
-        assert (
-            workflow["jobs"][name]["steps"][0]["run"]
-            == acceptance["modules"][name]["tests"]["command"]
-        )
-
-    for name, pack in release.packs.items():
-        for contribution in pack.merges:
-            if contribution.kind != "text":
-                continue
-            rendered = (first.destination / contribution.target).read_text(encoding="utf-8")
-            section = contribution.value.strip("\n")
-            assert (section in rendered) == (name in selected), (
-                configuration["id"],
-                name,
-                contribution.target,
+    compose = yaml.load((first.destination / "compose.yaml").read_text())
+    catalog = yaml.load((first.destination / "deploy/catalog.yaml").read_text())
+    expected_services = {
+        name
+        for group in ("services", "jobs", "operational_jobs")
+        for name, entry in catalog.get(group, {}).items()
+        if entry["module"] in selected
+    }
+    assert set(compose["services"]) == expected_services
+    if "api" in selected:
+        api = compose["services"]["api"]
+        assert set(api.get("depends_on", {})) == {
+            name
+            for name, entry in (
+                *catalog.get("services", {}).items(),
+                *catalog.get("jobs", {}).items(),
             )
-
-    environment = dict(os.environ)
-    environment["PYTHONPATH"] = str(first.destination / "src")
-    for command in commands:
-        # Commands come only from the trusted, release-owned fixture packs.
-        completed = subprocess.run(  # noqa: S603
-            shlex.split(command),
-            cwd=first.destination,
-            env=environment,
-            capture_output=True,
-            text=True,
-            check=False,
+            if name in {"postgres", "postgres-migrate", "redis"}
+        }
+        environment = api.get("environment", {})
+        assert environment["D0_SECRET_APP_RUNTIME_FILE"] == "/run/secrets/app-runtime/credentials"
+        assert environment["D0_SECRET_REDIS_CREDENTIALS_FILE"] == (
+            "/run/secrets/redis-credentials/credentials"
         )
-        assert completed.returncode == 0, completed.stdout + completed.stderr
+    if "angular-static" in selected:
+        frontend = compose["services"]["frontend"]
+        assert set(frontend.get("depends_on", {})) == {"api"}
+    for path in first.destination.rglob("*.py"):
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")

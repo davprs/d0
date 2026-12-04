@@ -1,0 +1,29 @@
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<main class="shell">
+  <section class="intro" aria-labelledby="page-title">
+    <p class="eyebrow">A clean starting point</p>
+    <h1 id="page-title">{{ project.name }}<span class="mark" aria-hidden="true">.</span></h1>
+    <p class="lede">
+      Your application is running from a production build. Verify its live readiness,
+      then make this screen your own.
+    </p>
+    <button brnButton class="action" type="button" (click)="checkReadiness()" [disabled]="checking()">
+      {% raw %}{{ checking() ? 'Checking…' : 'Check readiness' }}{% endraw %}
+    </button>
+  </section>
+
+  <aside class="status-panel" aria-labelledby="status-title">
+    <div class="status-rail" aria-hidden="true"><span></span></div>
+    <div class="status-content">
+      <p class="utility">Live application</p>
+      <h2 id="status-title">One check. No guesswork.</h2>
+      <dl>
+        <div><dt>Frontend</dt><dd>Static Angular</dd></div>
+        <div><dt>Component system</dt><dd>Spartan NG</dd></div>
+        <div><dt>Delivery</dt><dd>Nginx, unchanged files</dd></div>
+        <div class="result"><dt>Readiness</dt><dd aria-live="polite">{% raw %}{{ status() }}{% endraw %}</dd></div>
+      </dl>
+    </div>
+  </aside>
+</main>

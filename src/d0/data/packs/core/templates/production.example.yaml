@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+# References only. Replace image digests and environment-specific external references.
+environment: production
+modules: [{% if "api" in modules %}api, {% endif %}{% if "angular-static" in modules %}angular-static, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
+namespace: replace-with-project-namespace
+release: replace-with-release-name
+images:
+{% if modules == ["core"] %}  {}
+{% endif %}{% if "api" in modules %}  api: "example.invalid/d0-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "angular-static" in modules %}  frontend: "example.invalid/d0-frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "postgres" in modules %}  postgres: "example.invalid/postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  postgres-init: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  postgres-migrate: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  postgres-backup: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "redis" in modules %}  redis: "example.invalid/redis@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}utility_image: "example.invalid/kubectl@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+resources:
+{% if modules == ["core"] %}  {}
+{% endif %}{% if "api" in modules %}  api:
+    requests: {cpu: 250m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "angular-static" in modules %}  frontend:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "postgres" in modules %}  postgres:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  postgres-init:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  postgres-migrate:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  postgres-backup:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "redis" in modules %}  redis:
+    requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}volume_sizes:
+{% if "postgres" not in modules and "redis" not in modules %}  {}
+{% endif %}{% if "postgres" in modules %}  postgres-data: 10Gi
+  postgres-backups: 20Gi
+{% endif %}{% if "redis" in modules %}  redis-data: 1Gi
+{% endif %}replicas: {}
+config: {}
+secrets:
+{% if "postgres" not in modules and "redis" not in modules %}  {}
+{% endif %}{% if "postgres" in modules %}  postgres-admin: {name: production-postgres-admin, key: credentials}
+  app-migration: {name: production-app-migration, key: credentials}
+  app-runtime: {name: production-app-runtime, key: credentials}
+  restic-repository: {name: production-restic-repository, key: credentials}
+{% endif %}{% if "redis" in modules %}  redis-credentials: {name: production-redis-credentials, key: credentials}
+{% endif %}public_origins: [https://app.example.invalid]
+tls:
+  enabled: true
+  verify: true
+  certificate_secret: production-frontend-tls
+exposures:
+{% if "angular-static" not in modules %}  {}
+{% endif %}{% if "angular-static" in modules %}  frontend:
+    enabled: true
+    host: "::"
+    port: 443
+    allowlist: [192.0.2.0/24]
+{% endif %}# Controller/node peers for NetworkPolicy and real-IP trust; must match the
+# NGINX Ingress controller's proxy-real-ip-cidr setting, not the client allowlist.
+trusted_proxies: [10.0.0.0/8]
+trusted_proxy_count: 1
+schedules:
+{% if "postgres" not in modules %}  {}
+{% endif %}{% if "postgres" in modules %}  postgres-backup:
+    cron: 0 2 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+{% endif %}retention:
+  generations: 30
+  days: 30
+  prune: true
+  checks: true
+source_mounts: false
+debug: false
+rollout_revision: replace-with-controlled-revision

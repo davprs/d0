@@ -1,80 +1,24 @@
 {
-  "schema_version": 1,
-  "release": "0.1.0.dev0",
   "catalog_version": 1,
+  "configurations": [
+    {
+      "id": "cfg-dcb9daf623bdf276aa68bebf64470c4f0038db397ed90f06e0f70d66cf8548ab",
+      "modules": [
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis"
+      ]
+    }
+  ],
+  "release": "0.1.0.dev0",
   "required_checks": [
     "deterministic-generation",
     "pruning",
-    "generated-tests"
+    "generated-tests",
+    "live-compose",
+    "live-kubernetes"
   ],
-  "configurations": [
-    {
-      "id": "fixture-0d45f5fd462b8c70",
-      "modules": ["core"]
-    },
-    {
-      "id": "fixture-17642a7b73c95e2f",
-      "modules": ["cache-memory", "core", "sqlite", "web"]
-    },
-    {
-      "id": "fixture-20ce543ecab79a7d",
-      "modules": ["cache-memory", "core"]
-    },
-    {
-      "id": "fixture-2978cc32ed113af8",
-      "modules": ["cache-redis", "core", "sqlite", "web"]
-    },
-    {
-      "id": "fixture-2e5a0fc46d50785e",
-      "modules": ["core", "postgres"]
-    },
-    {
-      "id": "fixture-2e68816ce37bf8d6",
-      "modules": ["cache-redis", "core", "postgres"]
-    },
-    {
-      "id": "fixture-2f02e690cdae9870",
-      "modules": ["core", "sqlite"]
-    },
-    {
-      "id": "fixture-561279643b6890f0",
-      "modules": ["cache-redis", "core", "sqlite"]
-    },
-    {
-      "id": "fixture-626ef8c86c5aa0fd",
-      "modules": ["cache-redis", "core", "postgres", "web"]
-    },
-    {
-      "id": "fixture-705f4facd490dc13",
-      "modules": ["cache-memory", "core", "postgres", "web"]
-    },
-    {
-      "id": "fixture-ba13c58665e11667",
-      "modules": ["cache-memory", "core", "postgres"]
-    },
-    {
-      "id": "fixture-ebf25018705b670c",
-      "modules": ["core", "postgres", "web"]
-    },
-    {
-      "id": "fixture-ede04087ce15907f",
-      "modules": ["cache-redis", "core", "postgres", "web", "worker"]
-    },
-    {
-      "id": "fixture-f16e620436ac3aa5",
-      "modules": ["core", "sqlite", "web"]
-    },
-    {
-      "id": "fixture-f2ebc1b06816d940",
-      "modules": ["cache-redis", "core"]
-    },
-    {
-      "id": "fixture-f2f73beb0ce40cae",
-      "modules": ["cache-memory", "core", "sqlite"]
-    },
-    {
-      "id": "fixture-fd30303b85d1d7ff",
-      "modules": ["cache-memory", "core", "postgres", "web", "worker"]
-    }
-  ]
+  "schema_version": 1
 }

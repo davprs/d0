@@ -2,7 +2,7 @@
 
 An opinionated AI-assisted project to quickly spin up your on-prem web service.
 
-> **Status:** the generator and deployment foundations are implemented. d0 remains an unsupported `0.x` development package. It currently generates core fixture repositories only; application Module Packs and a stable release are not available.
+> **Status:** d0 is an unsupported `0.x` development package. The bundled release contains minimal Angular/Flask/PostgreSQL/Redis application packs and the shared deployment engine; integrated runtime acceptance and a stable release are not yet available.
 
 d0 is implementing a versioned `d0.yaml` Project Profile, a deterministic Python generation engine, a thin CLI, and a coding-agent skill. The first-release scope covers selectable Angular UI variants, Flask, PostgreSQL, Keycloak, Redis/Celery, optional S3-compatible storage with bundled SILO and non-stopping backups, Prometheus/Grafana observability, consent-gated Matomo analytics, Nginx, Docker Compose, Helm, and security-conscious CI.
 
@@ -23,21 +23,25 @@ The development CLI provides `normalize`, `generate`, and `catalog` commands. A 
 # d0.yaml
 schema_version: 1
 project:
-  name: fixture-demo
+  name: minimal-demo
 modules:
-  - web
+  - api
+  - angular-static
   - postgres
+  - redis
 ```
 
 ```sh
 uv run d0 catalog
 uv run d0 normalize d0.yaml
-uv run d0 generate d0.yaml generated-fixture
+uv run d0 generate d0.yaml generated-app
 ```
 
 The destination must be absent or an existing empty directory. Generation renders in memory, writes a private sibling staging tree, and atomically renames it into place; validation, merge, or write failures leave no partial destination. Resolution deterministically produces a **Resolved Profile**, a generation input distinct from the user's version-free Project Profile. It records independent schema and pack-format versions, dependency-closed modules, release coordinates, and exact release-owned dependency locks. Profile fields for dependency versions, secrets, environment overlays, or design guidance are rejected.
 
-The bundled `core`, `web`, `worker`, database-variant, and cache-variant packs are realistic **fixtures for testing the engine**, not Angular, Flask, or deployable application implementations. Their source, tests, configuration, notices, CI jobs, and documentation are pruned as one dependency-closed unit. The bundled `expected-matrix.json` identifies all 17 unique valid fixture configurations; repository tests double-generate each one, assert positive and negative pruning, and execute every generated pack check referenced by `acceptance/modules.yaml`.
+The bundled `core`, `api`, `angular-static`, `postgres`, and `redis` packs generate the minimal runnable application. Angular uses Spartan NG and is served as unchanged production output by Nginx with an enforced external-script CSP. Flask/Gunicorn exposes code-first OpenAPI under `/api/v1`, RFC 9457 errors, health/readiness, and real SQLAlchemy CRUD when PostgreSQL is selected. PostgreSQL includes separate roles, Alembic migrations, persistent volumes, online encrypted restic backups, finite retention, and isolated restore tooling. Redis is authenticated and persistent; selecting it does not add Celery or another worker.
+
+The earlier fixture-only `web`, `worker`, `sqlite`, `cache-memory`, and `cache-redis` packs were superseded and removed rather than retained as dead examples. The bundled configuration metadata identifies the dependency-valid minimal module set. Repository tests double-generate every entry, verify release locks and structured contributions, and assert positive and negative pruning. The canonical Expected Matrix and generator-matrix companion register real generated checks and opt-in live Compose/Kubernetes runtime checks through the real generator adapter; synthetic fixture matrices remain separate harness tests.
 
 Run `make acceptance-check` for the synthetic and real generator-fixture acceptance matrices and see [`docs/acceptance.md`](docs/acceptance.md) for their public JSON/CLI interfaces. The typed deployment catalog, overlays, Compose/Helm renderers, lifecycle helpers, and production audits are documented in [`docs/deployment.md`](docs/deployment.md). See [`CONTRIBUTING.md`](CONTRIBUTING.md) for DCO, independent-review, provenance, and acceptance requirements, and [`SECURITY.md`](SECURITY.md) for private vulnerability reporting and support boundaries.
 

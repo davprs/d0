@@ -47,12 +47,17 @@ class SecretReference(OverlayModel):
     name: str = Field(pattern=r"^[a-z0-9](?:[-a-z0-9.]{0,251}[a-z0-9])?$")
     key: str = Field(pattern=r"^[A-Za-z0-9._-]{1,128}$")
     external: bool = True
+    file: str | None = None
     is_default: bool = False
 
     @model_validator(mode="after")
     def must_be_external(self) -> Self:
         if not self.external:
             raise ValueError("only external secret references are supported")
+        if self.file is not None and (
+            not self.file or "\x00" in self.file or "\n" in self.file or "\r" in self.file
+        ):
+            raise ValueError("local secret file references must be nonempty single-line paths")
         return self
 
     @property
@@ -81,6 +86,21 @@ class TlsSettings(OverlayModel):
     enabled: bool = False
     verify: bool = False
     certificate_secret: str | None = None
+    certificate_file: str | None = None
+    private_key_file: str | None = None
+
+    @model_validator(mode="after")
+    def local_files_are_a_complete_pair(self) -> Self:
+        if self.enabled and not self.certificate_secret:
+            raise ValueError("enabled TLS requires an external certificate secret")
+        if (self.certificate_file is None) != (self.private_key_file is None):
+            raise ValueError(
+                "local TLS certificate and private key files must be provided together"
+            )
+        for path in (self.certificate_file, self.private_key_file):
+            if path is not None and (not path or "\x00" in path or "\n" in path or "\r" in path):
+                raise ValueError("local TLS files must be nonempty single-line paths")
+        return self
 
 
 class ExposureSettings(OverlayModel):
@@ -144,7 +164,9 @@ class Overlay(OverlayModel):
     namespace: Annotated[str, _NAME] = "d0-local"
     release: Annotated[str, _NAME] = "d0"
     images: dict[Identifier, str] = {}
-    utility_image: str = "bitnami/kubectl:1.33.4"
+    utility_image: str = (
+        "bitnami/kubectl@sha256:2e3118eead7cc4090a4a682f39b6532e8788955b3560e24694255d5bf6760e07"
+    )
     replicas: dict[Identifier, Annotated[int, Field(ge=0, le=100)]] = {}
     resources: dict[Identifier, ResourceRequirements] = {}
     volume_sizes: dict[Identifier, str] = {}
@@ -156,6 +178,7 @@ class Overlay(OverlayModel):
     trusted_proxies: tuple[str, ...] = ()
     trusted_proxy_count: int = Field(default=0, ge=0, le=32)
     control_plane_cidrs: tuple[str, ...] = ("10.96.0.1/32",)
+    control_plane_port: int = Field(default=443, ge=1, le=65535)
     schedules: dict[Identifier, ScheduleSettings] = {}
     retention: RetentionSettings | None = None
     source_mounts: bool = False
@@ -168,6 +191,9 @@ class Overlay(OverlayModel):
         origins = tuple(_normalize_origin(value) for value in values)
         if len(set(origins)) != len(origins):
             raise ValueError("public origins must be unique")
+        hosts = [urlsplit(origin).netloc for origin in origins]
+        if len(set(hosts)) != len(hosts):
+            raise ValueError("public origin host/port combinations must be unique")
         return origins
 
     @field_validator("trusted_proxies")
@@ -244,6 +270,8 @@ class ProductionOverlay(Overlay):
                 raise ValueError("production public origins must not use loopback addresses")
         if not self.tls.enabled or not self.tls.verify or not self.tls.certificate_secret:
             raise ValueError("production requires enabled, verified TLS and a certificate secret")
+        if self.tls.certificate_file is not None or self.tls.private_key_file is not None:
+            raise ValueError("production TLS must use an external Kubernetes TLS secret")
         certificate = SecretReference(name=self.tls.certificate_secret, key="tls.crt")
         if certificate.looks_like_default:
             raise ValueError("production TLS certificate secret must not be a default")
@@ -252,6 +280,8 @@ class ProductionOverlay(Overlay):
         for alias, secret in self.secrets.items():
             if secret.looks_like_default:
                 raise ValueError(f"secret reference {alias} is a default or placeholder")
+            if secret.file is not None:
+                raise ValueError(f"production secret reference {alias} cannot use a local file")
         if self.retention is None:
             raise ValueError("production requires finite retention settings")
         if not self.retention.prune or not self.retention.checks:
@@ -437,7 +467,7 @@ def validate_overlay(overlay: EnvironmentOverlay, catalog: DeploymentCatalog) ->
     _check_mapping_keys(overlay.exposures, set(view.services), "exposure", errors)
     _check_mapping_keys(overlay.replicas, set(view.services), "replicas", errors)
     if overlay.tls.enabled and not overlay.tls.certificate_secret:
-        errors.append("enabled TLS requires a certificate secret")
+        errors.append("enabled TLS requires an external certificate secret")
 
     for name, service in view.services.items():
         replicas = overlay.replicas.get(name, 1)
@@ -448,6 +478,15 @@ def validate_overlay(overlay: EnvironmentOverlay, catalog: DeploymentCatalog) ->
         exposure = overlay.exposures.get(name, ExposureSettings())
         if exposure.enabled and service.exposure is Exposure.INTERNAL:
             errors.append(f"service {name} cannot be exposed")
+        if exposure.enabled and service.exposure is Exposure.PUBLIC and not overlay.public_origins:
+            errors.append(f"public service {name} requires explicit public origins")
+        if (
+            production
+            and exposure.enabled
+            and service.exposure is Exposure.PUBLIC
+            and not overlay.trusted_proxies
+        ):
+            errors.append(f"public service {name} requires trusted controller/node CIDRs")
         if production and exposure.enabled and service.exposure is Exposure.MANAGEMENT:
             errors.append(f"production management service {name} must remain internal")
         if exposure.enabled and service.exposure is Exposure.MANAGEMENT:
@@ -483,20 +522,6 @@ def validate_overlay(overlay: EnvironmentOverlay, catalog: DeploymentCatalog) ->
             break
         if network.prefixlen != network.max_prefixlen:
             errors.append("control-plane destinations must be valid host-only CIDRs")
-            break
-    ingress_enabled = any(
-        service.exposure is Exposure.PUBLIC
-        and overlay.exposures.get(name) is not None
-        and overlay.exposures[name].enabled
-        for name, service in view.services.items()
-    )
-    if ingress_enabled:
-        for origin in overlay.public_origins:
-            try:
-                ipaddress.ip_address(urlsplit(origin).hostname or "")
-            except ValueError:
-                continue
-            errors.append("IP-based public origins cannot be used as Ingress rules.host values")
             break
     if production and overlay.retention is None:
         errors.append("production requires finite retention")

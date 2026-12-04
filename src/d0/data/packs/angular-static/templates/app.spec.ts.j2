@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { TestBed } from '@angular/core/testing';
+import { App } from './app';
+{% if "api" in modules %}import { vi } from 'vitest';
+{% endif %}
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({ imports: [App] }).compileComponents();
+  });
+
+  it('creates the application and renders the project identity', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('{{ project.name }}');
+    expect(compiled.querySelector('button[brnButton]')).toBeTruthy();
+  });
+
+  it('reports readiness from the selected runtime', async () => {
+{% if "api" in modules %}    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+{% endif %}    const fixture = TestBed.createComponent(App);
+    await fixture.componentInstance['checkReadiness']();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain({% if "api" in modules %}'Application ready'{% else %}'Static frontend ready'{% endif %});
+{% if "api" in modules %}    vi.unstubAllGlobals();
+{% endif %}  });
+});

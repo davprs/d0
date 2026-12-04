@@ -2,88 +2,343 @@
   "configurations": [
     {
       "checks": [
-        "fixture-api/api-smoke",
-        "fixture-base-pruning/artifacts",
-        "fixture-browser/browser-smoke",
-        "fixture-core/double-generation",
-        "fixture-core/generation",
-        "fixture-core/golden",
-        "fixture-core/source-hash"
+        "core/generation",
+        "core/source-hash",
+        "core/double-generation",
+        "cfg-dcb9daf623bdf276aa68bebf64470c4f0038db397ed90f06e0f70d66cf8548ab/pruning",
+        "angular-static/generated-tests",
+        "api/generated-tests",
+        "core/generated-tests",
+        "postgres/generated-tests",
+        "redis/generated-tests",
+        "core/live-compose",
+        "core/live-kubernetes"
       ],
-      "expected_check_count": 7,
-      "features": [],
-      "variants": {
-        "client": "plain"
-      }
-    },
-    {
-      "checks": [
-        "fixture-api/api-smoke",
-        "fixture-api-pruning/artifacts",
-        "fixture-browser/browser-smoke",
-        "fixture-core/double-generation",
-        "fixture-core/generation",
-        "fixture-core/golden",
-        "fixture-core/source-hash"
-      ],
-      "expected_check_count": 7,
+      "expected_check_count": 11,
       "features": [
-        "fixture-api"
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis"
       ],
-      "variants": {
-        "client": "plain"
-      }
-    },
-    {
-      "checks": [
-        "fixture-browser-pruning/artifacts",
-        "fixture-api/api-smoke",
-        "fixture-browser/browser-smoke",
-        "fixture-core/double-generation",
-        "fixture-core/generation",
-        "fixture-core/golden",
-        "fixture-core/source-hash"
-      ],
-      "expected_check_count": 7,
-      "features": [
-        "fixture-api",
-        "fixture-browser"
-      ],
-      "variants": {
-        "client": "styled"
-      }
+      "variants": {}
     }
   ],
-  "expected_configuration_count": 3,
-  "matrix_id": "fixture.release-v1",
+  "expected_configuration_count": 1,
+  "matrix_id": "minimal.release-v1",
   "packs": {
-    "fixture-api": {
+    "angular-static": {
       "checks": {
-        "api-smoke": {
-          "kind": "fixture",
+        "generated-tests": {
+          "command": [
+            "python",
+            "-c",
+            "from pathlib import Path; assert Path('frontend/package.json').is_file(); assert not Path('helm').exists()"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
           "required": true,
-          "requires_feature": "fixture-api"
+          "requires_feature": "angular-static"
         }
       }
     },
-    "fixture-api-pruning": {
+    "api": {
       "checks": {
-        "artifacts": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "compileall",
+            "-q",
+            "src",
+            "tests/test_api.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "api"
+        }
+      }
+    },
+    "cfg-dcb9daf623bdf276aa68bebf64470c4f0038db397ed90f06e0f70d66cf8548ab": {
+      "checks": {
+        "pruning": {
           "assertions": [
             {
-              "path": "base.txt",
+              "path": ".dockerignore",
               "present": true
             },
             {
-              "path": "api.txt",
+              "path": ".env.example",
               "present": true
             },
             {
-              "path": "browser.txt",
-              "present": false
+              "path": ".gitignore",
+              "present": true
             },
             {
-              "path": "legacy.txt",
+              "path": "Makefile",
+              "present": true
+            },
+            {
+              "path": "NOTICE",
+              "present": true
+            },
+            {
+              "path": "README.md",
+              "present": true
+            },
+            {
+              "path": "acceptance/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "chart/.helmignore",
+              "present": true
+            },
+            {
+              "path": "chart/Chart.yaml",
+              "present": true
+            },
+            {
+              "path": "chart/templates/resources.yaml",
+              "present": true
+            },
+            {
+              "path": "chart/values.yaml",
+              "present": true
+            },
+            {
+              "path": "compose.yaml",
+              "present": true
+            },
+            {
+              "path": "config/modules.yaml",
+              "present": true
+            },
+            {
+              "path": "d0.normalized.yaml",
+              "present": true
+            },
+            {
+              "path": "db/alembic.ini",
+              "present": true
+            },
+            {
+              "path": "db/env.py",
+              "present": true
+            },
+            {
+              "path": "db/versions/0001_notes.py",
+              "present": true
+            },
+            {
+              "path": "deploy/catalog.yaml",
+              "present": true
+            },
+            {
+              "path": "deploy/overlays/local.yaml",
+              "present": true
+            },
+            {
+              "path": "deploy/overlays/production.example.yaml",
+              "present": true
+            },
+            {
+              "path": "deploy/production-secret.example.yaml",
+              "present": true
+            },
+            {
+              "path": "docker/api.Dockerfile",
+              "present": true
+            },
+            {
+              "path": "docker/frontend.Dockerfile",
+              "present": true
+            },
+            {
+              "path": "docker/gunicorn.conf.py",
+              "present": true
+            },
+            {
+              "path": "docker/nginx.conf",
+              "present": true
+            },
+            {
+              "path": "docker/postgres-operations.Dockerfile",
+              "present": true
+            },
+            {
+              "path": "docs/modules.md",
+              "present": true
+            },
+            {
+              "path": "frontend/.editorconfig",
+              "present": true
+            },
+            {
+              "path": "frontend/.prettierrc",
+              "present": true
+            },
+            {
+              "path": "frontend/angular.json",
+              "present": true
+            },
+            {
+              "path": "frontend/package-lock.json",
+              "present": true
+            },
+            {
+              "path": "frontend/package.json",
+              "present": true
+            },
+            {
+              "path": "frontend/playwright.config.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/public/favicon.svg",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.config.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.css",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.routes.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.spec.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/index.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/main.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/styles.css",
+              "present": true
+            },
+            {
+              "path": "frontend/tests/browser.spec.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/tsconfig.app.json",
+              "present": true
+            },
+            {
+              "path": "frontend/tsconfig.json",
+              "present": true
+            },
+            {
+              "path": "frontend/tsconfig.spec.json",
+              "present": true
+            },
+            {
+              "path": "pyproject.toml",
+              "present": true
+            },
+            {
+              "path": "requirements.lock",
+              "present": true
+            },
+            {
+              "path": "scripts/compose-test.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/kubernetes-test.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/operations-test.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/backup.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/init.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/init.sql",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/kubernetes_db_test.py",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/migrate.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/restore.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/secrets.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/setup.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/smoke.sh",
+              "present": true
+            },
+            {
+              "path": "src/app/__init__.py",
+              "present": true
+            },
+            {
+              "path": "src/app/application.py",
+              "present": true
+            },
+            {
+              "path": "src/app/errors.py",
+              "present": true
+            },
+            {
+              "path": "src/app/schemas.py",
+              "present": true
+            },
+            {
+              "path": "src/app/wsgi.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_api.py",
+              "present": true
+            },
+            {
+              "path": "tests/test_postgres_operations.py",
+              "present": true
+            },
+            {
+              "path": "helm/application/Chart.yaml",
               "present": false
             }
           ],
@@ -93,92 +348,89 @@
         }
       }
     },
-    "fixture-base-pruning": {
-      "checks": {
-        "artifacts": {
-          "assertions": [
-            {
-              "path": "base.txt",
-              "present": true
-            },
-            {
-              "path": "api.txt",
-              "present": false
-            },
-            {
-              "path": "browser.txt",
-              "present": false
-            },
-            {
-              "path": "legacy.txt",
-              "present": false
-            }
-          ],
-          "kind": "pruning",
-          "required": true,
-          "requires_feature": null
-        }
-      }
-    },
-    "fixture-browser": {
-      "checks": {
-        "browser-smoke": {
-          "kind": "fixture",
-          "required": true,
-          "requires_feature": "fixture-browser"
-        }
-      }
-    },
-    "fixture-browser-pruning": {
-      "checks": {
-        "artifacts": {
-          "assertions": [
-            {
-              "path": "base.txt",
-              "present": true
-            },
-            {
-              "path": "api.txt",
-              "present": true
-            },
-            {
-              "path": "browser.txt",
-              "present": true
-            },
-            {
-              "path": "legacy.txt",
-              "present": false
-            }
-          ],
-          "kind": "pruning",
-          "required": true,
-          "requires_feature": null
-        }
-      }
-    },
-    "fixture-core": {
+    "core": {
       "checks": {
         "double-generation": {
           "kind": "double_generation",
           "required": true,
           "requires_feature": null
         },
+        "generated-tests": {
+          "command": [
+            "python",
+            "-c",
+            "from pathlib import Path; assert Path('compose.yaml').is_file(); assert Path('chart/templates/resources.yaml').is_file()"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "core"
+        },
         "generation": {
           "kind": "generation",
           "required": true,
           "requires_feature": null
         },
-        "golden": {
-          "expected": "d0 acceptance fixture\n",
-          "kind": "golden",
-          "path": "base.txt",
-          "required": true,
-          "requires_feature": null
+        "live-compose": {
+          "command": [
+            "make",
+            "compose-test"
+          ],
+          "kind": "subprocess",
+          "live": true,
+          "phase": "browser",
+          "required": false,
+          "requires_feature": "core",
+          "timeout_seconds": 3600
+        },
+        "live-kubernetes": {
+          "command": [
+            "make",
+            "kube-test"
+          ],
+          "kind": "subprocess",
+          "live": true,
+          "phase": "browser",
+          "required": false,
+          "requires_feature": "core",
+          "timeout_seconds": 3600
         },
         "source-hash": {
           "kind": "source_hash",
           "required": true,
           "requires_feature": null
+        }
+      }
+    },
+    "postgres": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-m",
+            "pytest",
+            "-q",
+            "tests/test_postgres_operations.py"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "postgres"
+        }
+      }
+    },
+    "redis": {
+      "checks": {
+        "generated-tests": {
+          "command": [
+            "python",
+            "-c",
+            "from pathlib import Path; assert 'redis:' in Path('deploy/catalog.yaml').read_text()"
+          ],
+          "kind": "subprocess",
+          "phase": "api",
+          "required": true,
+          "requires_feature": "redis"
         }
       }
     }

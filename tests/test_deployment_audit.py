@@ -19,7 +19,7 @@ from d0.deployment import (
     ProductionOverlay,
     check_production,
 )
-from d0.deployment.audit import check_production_paths
+from d0.deployment.audit import _normalize_live_pod_spec, check_production_paths
 
 
 class Runner:
@@ -542,31 +542,29 @@ def test_live_minikube_omits_empty_initcontainers_and_zero_probe_delays(
 
 
 def test_live_empty_container_environment_may_be_omitted(
-    catalog: DeploymentCatalog,
-    production_overlay: ProductionOverlay,
     healthy_live_items: list[dict[str, Any]],
 ) -> None:
-    items = copy.deepcopy(healthy_live_items)
-    changed_objects = [
-        next(
-            item
-            for item in items
-            if item["kind"] == "Deployment" and item["metadata"]["name"] == "d0prod-scheduler"
-        ),
-        next(
-            item
-            for item in items
-            if item["kind"] == "Pod"
-            and item["metadata"]["labels"].get("d0.dev/service") == "scheduler"
-        ),
-    ]
-    for item in changed_objects:
-        target = item["spec"]["template"] if item["kind"] == "Deployment" else item
-        assert target["spec"]["containers"][0].pop("env") == []
+    """An empty rendered environment has the same API meaning as an omitted field."""
 
-    report = check_production(catalog, production_overlay, live=True, runner=Runner(items=items))
+    deployment = next(
+        item
+        for item in healthy_live_items
+        if item["kind"] == "Deployment" and item["metadata"]["name"] == "d0prod-scheduler"
+    )
+    pod = next(
+        item
+        for item in healthy_live_items
+        if item["kind"] == "Pod" and item["metadata"]["labels"].get("d0.dev/service") == "scheduler"
+    )
+    expected = copy.deepcopy(deployment["spec"]["template"]["spec"])
+    # Model a catalog without service-discovery variables; the full fixture now has them.
+    expected["containers"][0]["env"] = []
+    actual = copy.deepcopy(pod["spec"])
+    actual["containers"][0].pop("env")
 
-    assert report.status is CheckStatus.PASS, report.results[-1].detail
+    assert _normalize_live_pod_spec(expected, expected) == _normalize_live_pod_spec(
+        expected, actual, live_pod=True
+    )
 
 
 @pytest.mark.parametrize(

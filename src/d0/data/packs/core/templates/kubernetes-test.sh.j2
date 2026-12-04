@@ -1,0 +1,427 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+run_id=$(cat /proc/sys/kernel/random/uuid | cut -c 1-12)
+namespace="{{ project.name }}-k8s-${run_id}"
+release="{{ project.name }}-k-${run_id}"
+temporary_root=${D0_ACCEPTANCE_TMPDIR:-$PWD/.runtime}
+mkdir -p "$temporary_root"
+chmod 700 "$temporary_root"
+work=$(mktemp -d "$temporary_root/d0-kubernetes.XXXXXX")
+project="$work/project"
+created=0
+port_forward=
+minikube_local() {
+  env -u DOCKER_HOST -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH minikube "$@"
+}
+cleanup() {
+  original_status=$?
+  trap - EXIT HUP INT TERM
+  cleanup_status=0
+  if [ "$original_status" -ne 0 ] && [ -f "$work/port-forward.log" ]; then
+    cat "$work/port-forward.log" >&2
+  fi
+  if [ -n "$port_forward" ]; then
+    if ! kill "$port_forward" >/dev/null 2>&1 && kill -0 "$port_forward" >/dev/null 2>&1; then
+      echo 'Owned Kubernetes port-forward could not be stopped' >&2
+      cleanup_status=1
+    fi
+    wait "$port_forward" >/dev/null 2>&1 || :
+    if kill -0 "$port_forward" >/dev/null 2>&1; then
+      echo 'Owned Kubernetes port-forward remains after cleanup' >&2
+      cleanup_status=1
+    fi
+  fi
+  if [ "$created" = 1 ]; then
+    if [ "$original_status" -ne 0 ]; then
+      kubectl -n "$namespace" get pods,jobs -o wide || :
+      kubectl -n "$namespace" get pods -o name | while IFS= read -r pod; do
+        kubectl -n "$namespace" logs "$pod" --all-containers --prefix --tail=80 || :
+      done
+    fi
+    if current=$(kubectl get namespace "$namespace" --ignore-not-found -o name); then
+      if [ -n "$current" ]; then
+        owned=$(kubectl get namespace "$namespace" -o jsonpath='{.metadata.labels.d0\.dev/acceptance-run}' 2>/dev/null || :)
+        if [ "$owned" != "$run_id" ]; then
+          echo 'Owned Kubernetes namespace identity changed; refusing deletion' >&2
+          cleanup_status=1
+        else
+          if ! helm uninstall "$release" --namespace "$namespace" --wait; then
+            echo 'Owned Helm release uninstall failed' >&2
+            cleanup_status=1
+          fi
+          if ! kubectl delete namespace "$namespace" --wait=true; then
+            echo 'Owned Kubernetes namespace deletion failed' >&2
+            cleanup_status=1
+          fi
+        fi
+      fi
+    else
+      echo 'Could not inventory the owned Kubernetes namespace' >&2
+      cleanup_status=1
+    fi
+    if remaining=$(kubectl get namespace "$namespace" --ignore-not-found -o name); then
+      if [ -n "$remaining" ]; then
+        echo 'Owned Kubernetes namespace remains after cleanup' >&2
+        cleanup_status=1
+      fi
+    else
+      echo 'Could not verify owned Kubernetes namespace absence' >&2
+      cleanup_status=1
+    fi
+  fi
+  if ! rm -rf "$work" || [ -e "$work" ]; then
+    echo 'Owned Kubernetes temporary-project cleanup failed' >&2
+    cleanup_status=1
+  fi
+  if [ "$original_status" -ne 0 ]; then
+    exit "$original_status"
+  fi
+  exit "$cleanup_status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+python - "$project" <<'PY'
+from pathlib import Path
+import shutil
+import sys
+
+shutil.copytree(
+    Path.cwd(),
+    sys.argv[1],
+    ignore=shutil.ignore_patterns(".git", ".runtime", "artifacts", "node_modules", "dist"),
+)
+PY
+cd "$project"
+python - <<'PY'
+from pathlib import Path
+
+secrets = Path(".runtime/secrets")
+secrets.mkdir(parents=True)
+values = {
+    "postgres-admin": "admin:p@ss/word?#%+$",
+    "app-migration": "migration:p@ss/word?#%+$",
+    "app-runtime": "runtime:p@ss/word?#%+$",
+    "restic-repository": "restic:p@ss/word?#%+$",
+    "redis-credentials": "redis:p@ss/word?#%+$",
+}
+for name, value in values.items():
+    (secrets / name).write_text(value + "\n")
+    (secrets / name).chmod(0o444)
+PY
+export D0_KUBE_ACCEPTANCE_RUN="$run_id"
+cat >"$work/namespace.yaml" <<EOF
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: $namespace
+  labels:
+    d0.dev/acceptance-owned: "true"
+    d0.dev/acceptance-run: "$run_id"
+EOF
+kubectl create -f "$work/namespace.yaml" >/dev/null
+created=1
+for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials; do
+  kubectl -n "$namespace" create secret generic "local-$secret" \
+    --from-file=credentials="$PWD/.runtime/secrets/$secret" >/dev/null
+done
+mkdir -p "$work/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
+  -addext "subjectAltName=IP:127.0.0.1,DNS:second.test,DNS:${release}-frontend" \
+  -keyout "$work/tls/tls.key" -out "$work/tls/tls.crt" >/dev/null 2>&1
+kubectl -n "$namespace" create secret tls local-frontend-tls \
+  --cert="$work/tls/tls.crt" --key="$work/tls/tls.key" >/dev/null
+port=${D0_KUBE_PORT:-$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')}
+redirect_port=$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+if [ "${D0_KUBE_SKIP_IMAGE_LOAD:-0}" != 1 ]; then
+  minikube_local image build --build-opt target=runtime -t {{ project.name }}-api:local -f docker/api.Dockerfile .
+  minikube_local image build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
+  minikube_local image build --build-opt target=runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
+  minikube_local image build --build-opt target=browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
+fi
+nodes=$(kubectl get nodes -o json)
+calico_pools=$(kubectl get ippools.crd.projectcalico.org -o json 2>/dev/null || printf '%s' '{"items":[]}')
+network_sources=$(printf '%s' "$nodes" | python -c '
+import ipaddress
+import json
+import sys
+
+nodes = json.load(sys.stdin)["items"]
+calico_pools = json.loads(sys.argv[1])["items"]
+node_cidrs = sorted({
+    str(ipaddress.ip_network(address["address"], strict=False))
+    for node in nodes
+    for address in node["status"]["addresses"]
+    if address["type"] == "InternalIP"
+})
+pod_cidrs = sorted({
+    cidr
+    for node in nodes
+    for cidr in node["spec"].get("podCIDRs", [node["spec"].get("podCIDR")])
+    if cidr
+} | {
+    pool["spec"]["cidr"]
+    for pool in calico_pools
+    if not pool["spec"].get("disabled", False)
+})
+loopbacks = ["127.0.0.1/32", "::1/128"]
+print(json.dumps({
+    "trusted": sorted({*node_cidrs, *pod_cidrs, *loopbacks}),
+    "clients": sorted({*node_cidrs, *loopbacks, "192.0.2.10/32"}),
+    "control_plane": node_cidrs,
+}))
+' "$calico_pools")
+control_plane_port=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].ports[?(@.name=="https")].port}')
+python - "$work/chart" "$namespace" "$release" "$port" "$network_sources" "$control_plane_port" <<'PY'
+from pathlib import Path
+import json
+import sys
+
+from d0.deployment import load_catalog, load_overlay, render_helm
+
+catalog = load_catalog(Path("deploy/catalog.yaml"))
+overlay = load_overlay(Path("deploy/overlays/local.yaml"), expected="local")
+tls = overlay.tls.model_copy(
+    update={"enabled": True, "verify": True, "certificate_secret": "local-frontend-tls"}
+)
+origins = (
+    f"https://127.0.0.1:{sys.argv[4]}",
+    f"https://second.test:{sys.argv[4]}",
+    f"https://{sys.argv[3]}-frontend:8080",
+)
+sources = json.loads(sys.argv[5])
+exposures = dict(overlay.exposures)
+exposures["frontend"] = exposures["frontend"].model_copy(
+    update={"allowlist": tuple(sources["clients"])}
+)
+overlay = overlay.model_copy(
+    update={
+        "namespace": sys.argv[2],
+        "release": sys.argv[3],
+        "public_origins": origins,
+        "tls": tls,
+        "exposures": exposures,
+        "trusted_proxies": tuple(sources["trusted"]),
+        "trusted_proxy_count": len(sources["trusted"]),
+        "control_plane_cidrs": tuple(sources["control_plane"]),
+        "control_plane_port": int(sys.argv[6]),
+    }
+)
+render_helm(catalog, overlay).write(Path(sys.argv[1]))
+PY
+kubectl -n "$namespace" get secret local-frontend-tls -o json | python -c 'import json,sys; secret=json.load(sys.stdin); assert secret["type"] == "kubernetes.io/tls"; assert set(secret["data"]) == {"tls.crt", "tls.key"}'
+helm upgrade --install "$release" "$work/chart" --namespace "$namespace" \
+  --wait --timeout 10m
+kubectl -n "$namespace" get ingress "${release}-frontend" -o json | python -c 'import json,sys; ingress=json.load(sys.stdin); assert ingress["spec"]["tls"]; assert all(item["secretName"] == "local-frontend-tls" for item in ingress["spec"]["tls"]); assert "192.0.2.10/32" in ingress["metadata"]["annotations"]["nginx.ingress.kubernetes.io/whitelist-source-range"].split(",")'
+kubectl -n "$namespace" get networkpolicy "${release}-frontend" -o json | python -c 'import json,sys; policy=json.load(sys.stdin); expected=set(json.loads(sys.argv[1])["trusted"]); actual={source["ipBlock"]["cidr"] for rule in policy["spec"]["ingress"] for source in rule.get("from", []) if "ipBlock" in source}; assert actual == expected; assert "192.0.2.10/32" not in actual' "$network_sources"
+kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+  sh -c 'test "$(id -u)" = 1000 && test -r /run/d0-tls/tls.crt && test -r /run/d0-tls/tls.key'
+expected_certificate=$(sha256sum "$work/tls/tls.crt" | cut -d ' ' -f 1)
+mounted_certificate=$(kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+  sha256sum /run/d0-tls/tls.crt | cut -d ' ' -f 1)
+test "$mounted_certificate" = "$expected_certificate"
+kubectl -n "$namespace" wait --for=condition=complete job \
+  -l d0.dev/job=postgres-migrate --timeout=300s
+kubectl -n "$namespace" port-forward "deploy/${release}-frontend" \
+  "$port:8080" "$redirect_port:8081" >"$work/port-forward.log" 2>&1 &
+port_forward=$!
+base="https://127.0.0.1:$port"
+redirect_base="http://127.0.0.1:$redirect_port"
+curl_tls() {
+  curl --cacert "$work/tls/tls.crt" \
+    -H "X-Forwarded-For: ${D0_TEST_CLIENT:-192.0.2.10}" "$@"
+}
+attempts=0
+until curl_tls --fail --silent --show-error "$base/healthz" >"$work/healthz" 2>/dev/null; do
+  attempts=$((attempts + 1))
+  test "$attempts" -lt 60
+  sleep 1
+done
+curl_tls --fail --silent --show-error --dump-header "$work/headers" "$base/" --output "$work/index"
+grep -qi '^Content-Security-Policy:.*script-src '\''self'\''' "$work/headers"
+test "$(grep -ci '^Content-Security-Policy:' "$work/headers")" = 1
+! grep -qi 'unsafe-eval' "$work/headers"
+grep -q '<app-root' "$work/index"
+status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
+  -H 'Host: attacker.test' "$base/")
+test "$status" = 421
+curl_tls --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
+curl_tls --silent --dump-header "$work/redirect.headers" --output /dev/null \
+  -H "Host: second.test:$port" "$redirect_base/redirect-check"
+grep -q ' 308 ' "$work/redirect.headers"
+grep -q "Location: https://second.test:$port/redirect-check" "$work/redirect.headers"
+status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
+  -H 'Host: attacker.test' "$redirect_base/redirect-check")
+test "$status" = 421
+status=$(D0_TEST_CLIENT=192.0.2.11 curl_tls --silent --output /dev/null \
+  --write-out '%{http_code}' "$base/")
+test "$status" = 403
+status=$(D0_TEST_CLIENT=192.0.2.10 curl_tls --silent --output /dev/null \
+  --write-out '%{http_code}' "$base/")
+test "$status" = 200
+kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+  sh -c 'cd /usr/share/nginx/html && sha256sum -c /static.sha256'
+kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+  sh -c 'cd /usr/share/nginx/html && find . -type f -print | sed "s#^./##"' >"$work/static-files"
+mkdir -p "$work/static"
+while IFS= read -r relative; do
+  mkdir -p "$(dirname "$work/static/$relative")"
+  curl_tls --fail --silent --show-error "$base/$relative" --output "$work/static/$relative"
+  expected=$(kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+    sha256sum "/usr/share/nginx/html/$relative" | cut -d ' ' -f 1)
+  actual=$(sha256sum "$work/static/$relative" | cut -d ' ' -f 1)
+  test "$actual" = "$expected"
+done <"$work/static-files"
+curl_tls --fail --silent --show-error "$base/api/v1/health" | grep -q '"status":"ok"'
+curl_tls --fail --silent --show-error "$base/api/v1/ready" | grep -q '"status":"ok"'
+curl_tls --fail --silent --show-error "$base/api/v1/openapi.json" --output "$work/openapi"
+grep -q '"openapi":"3\.' "$work/openapi"
+status=$(curl_tls --silent --dump-header "$work/problem.headers" --output "$work/problem" \
+  --write-out '%{http_code}' "$base/api/v1/not-found")
+test "$status" = 404
+grep -qi '^Content-Type: application/problem+json' "$work/problem.headers"
+grep -q '"status":404' "$work/problem"
+sentinel=$(cat /proc/sys/kernel/random/uuid)
+created_note=$(curl_tls --fail --silent --show-error -H 'Content-Type: application/json' \
+  -d "{\"title\":\"kubernetes-$sentinel\",\"content\":\"real Kubernetes CRUD $sentinel\"}" \
+  "$base/api/v1/notes")
+id=$(printf '%s' "$created_note" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+test -n "$id"
+curl_tls --fail --silent --show-error "$base/api/v1/notes/$id" | grep -q "$sentinel"
+curl_tls --fail --silent --show-error -X PATCH -H 'Content-Type: application/json' \
+  -d "{\"title\":\"updated-$sentinel\"}" "$base/api/v1/notes/$id" | grep -q "$sentinel"
+curl_tls --fail --silent --show-error -X DELETE --output /dev/null "$base/api/v1/notes/$id"
+status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/notes/$id")
+test "$status" = 404
+kubectl -n "$namespace" exec -i "deploy/${release}-api" -- python - <<'PY'
+from redis import Redis
+from redis.exceptions import RedisError
+from app.application import _redis_url, _secret_file
+
+password = _secret_file("D0_SECRET_REDIS_CREDENTIALS_FILE")
+assert password is not None
+assert Redis.from_url(_redis_url(password)).ping()
+try:
+    Redis.from_url(_redis_url("definitely-wrong")).ping()
+except RedisError:
+    pass
+else:
+    raise AssertionError("Redis accepted a wrong password")
+print("Kubernetes authenticated Redis and wrong-password checks passed")
+PY
+cat >"$work/postgres-test.yaml" <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres-kubernetes-test-$run_id
+  labels:
+    d0.dev/kind: job
+    d0.dev/job: postgres-migrate
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext: {runAsNonRoot: true, fsGroup: 1000}
+  containers:
+    - name: test
+      image: {{ project.name }}-postgres-operations:local
+      imagePullPolicy: IfNotPresent
+      command: [python, /operations/kubernetes_db_test.py]
+      env:
+        - {name: D0_SERVICE_POSTGRES_HOST, value: $release-postgres}
+        - {name: D0_SECRET_APP_RUNTIME_FILE, value: /run/secrets/app-runtime/credentials}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      volumeMounts:
+        - {name: app-runtime, mountPath: /run/secrets/app-runtime, readOnly: true}
+  volumes:
+    - name: app-runtime
+      secret:
+        secretName: local-app-runtime
+        items: [{key: credentials, path: credentials}]
+        defaultMode: 288
+EOF
+cat >"$work/frontend-test.yaml" <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend-kubernetes-test-$run_id
+  labels:
+    d0.dev/service: api
+spec:
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  containers:
+    - name: test
+      image: {{ project.name }}-frontend-test:local
+      imagePullPolicy: IfNotPresent
+      command: [sh, -c]
+      args:
+        - |
+          set -e
+          curl --fail --silent --show-error --insecure --connect-timeout 5 --max-time 15 -H "X-Forwarded-For: \$D0_PLAYWRIGHT_FORWARDED_FOR" "\$BASE_URL/" >/dev/null
+          exec npx playwright test
+      env:
+        - {name: BASE_URL, value: https://$release-frontend:8080}
+        - {name: D0_PLAYWRIGHT_INSECURE, value: "1"}
+        - {name: D0_PLAYWRIGHT_FORWARDED_FOR, value: "192.0.2.10"}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+EOF
+wait_for_test_pod() {
+  pod=$1
+  attempts=0
+  while :; do
+    phase=$(kubectl -n "$namespace" get pod "$pod" -o jsonpath='{.status.phase}')
+    case "$phase" in Succeeded|Failed|Unknown) break;; esac
+    attempts=$((attempts + 1))
+    test "$attempts" -lt 300
+    sleep 1
+  done
+  kubectl -n "$namespace" logs "$pod" || :
+  test "$phase" = Succeeded
+}
+kubectl -n "$namespace" create -f "$work/postgres-test.yaml" >/dev/null
+wait_for_test_pod "postgres-kubernetes-test-$run_id"
+python - "$work/postgres-test.yaml" "$work/postgres-denied-test.yaml" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+document = yaml.safe_load(Path(sys.argv[1]).read_text())
+document["metadata"]["name"] = document["metadata"]["name"].replace(
+    "postgres-kubernetes-test-", "postgres-network-denied-"
+)
+document["metadata"].pop("labels")
+container = document["spec"]["containers"][0]
+container["command"] = [
+    "python",
+    "-c",
+    "import os,socket; "
+    "host=os.environ['D0_SERVICE_POSTGRES_HOST']; "
+    "denied=False\n"
+    "try:\n"
+    " connection=socket.create_connection((host,5432),timeout=3); connection.close()\n"
+    "except OSError:\n"
+    " denied=True\n"
+    "assert denied, 'unlabeled pod reached PostgreSQL despite NetworkPolicy'",
+]
+container["env"] = [item for item in container["env"] if item["name"] == "D0_SERVICE_POSTGRES_HOST"]
+container["volumeMounts"] = []
+document["spec"]["volumes"] = []
+Path(sys.argv[2]).write_text(yaml.safe_dump(document, sort_keys=False))
+PY
+kubectl -n "$namespace" create -f "$work/postgres-denied-test.yaml" >/dev/null
+wait_for_test_pod "postgres-network-denied-$run_id"
+kubectl -n "$namespace" create -f "$work/frontend-test.yaml" >/dev/null
+wait_for_test_pod "frontend-kubernetes-test-$run_id"
+printf 'Owned Kubernetes TLS/Host/origin, Gunicorn CRUD, PostgreSQL/Redis negatives, NetworkPolicy, static bytes/CSP, and Chromium checks passed.\n'

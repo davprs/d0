@@ -3,11 +3,11 @@
 
 # Acceptance harness
 
-The acceptance harness proves release contracts before application modules are admitted. Its synthetic fixtures and real generator-core fixtures are development evidence, not deployable application acceptance. GitHub Actions, GitLab CI, and local development all use the same provider-neutral JSON and commands.
+The acceptance harness proves release contracts before application modules are admitted. Its synthetic fixtures are harness tests only; the real minimal-application configuration runs through the production generator adapter and includes opt-in Compose and Kubernetes runtime evidence. GitHub Actions, GitLab CI, and local development all use the same provider-neutral JSON and commands.
 
 ## Public contracts
 
-- [`acceptance/expected-matrix.json`](../acceptance/expected-matrix.json) is the canonical synthetic-fixture contract matrix. [`acceptance/generator-matrix.json`](../acceptance/generator-matrix.json) covers all 17 dependency-valid generator-core configurations through the real `GeneratorAdapter`. Their `expected_configuration_count`, per-configuration `expected_check_count`, complete feature/variant selections, and declarative `pack/check` references make additions and removals reviewable and prevent silent count shrinkage.
+- [`acceptance/expected-matrix.json`](../acceptance/expected-matrix.json) is the canonical real minimal-application contract matrix, and [`acceptance/generator-matrix.json`](../acceptance/generator-matrix.json) is its real generator-adapter companion. Both register the single dependency-closed configuration and all 11 checks, including Compose and Kubernetes runtime checks. [`acceptance/fixture-matrix.json`](../acceptance/fixture-matrix.json) separately retains three synthetic configurations exclusively for harness contract tests through `FixtureAdapter`. Their `expected_configuration_count`, per-configuration `expected_check_count`, complete feature/variant selections, and declarative `pack/check` references make additions and removals reviewable and prevent silent count shrinkage.
 - `d0.acceptance/schemas/expected-matrix-v1.schema.json` defines the exact manifest shape. Files must also be byte-for-byte canonical JSON: UTF-8, sorted object keys, two-space indentation, and a final newline. `d0.acceptance.canonical.write_json` is the canonical writer.
 - `d0.acceptance/schemas/result-v1.schema.json` defines exact per-configuration results. Unknown fields, duplicate JSON keys, invalid statuses, and ambiguous evidence are rejected.
 - `d0.acceptance/schemas/summary-v1.schema.json` defines the exact successful aggregate. Failed aggregation writes no successful summary.
@@ -30,14 +30,16 @@ Install dependencies with `uv sync --frozen`. From the repository root:
 ```sh
 make acceptance-matrix       # validate canonical manifest and exact count/references
 make acceptance-shard ACCEPTANCE_SHARD_INDEX=0 ACCEPTANCE_SHARD_COUNT=2
-make acceptance-run          # execute the deterministic fixture adapter
+make acceptance-run          # execute the canonical matrix through the real generator adapter
 make acceptance-aggregate    # require the complete matrix, not just the latest shard
-make acceptance-generator-run      # execute all real generator-core configurations
-make acceptance-generator-aggregate # require all 17 results and 121 checks
-make acceptance-check              # synthetic + real generator runs and exact aggregation
+make acceptance-generator-run      # execute the companion real generator matrix
+make acceptance-generator-aggregate # require its minimal result and all 11 checks
+make acceptance-check              # run and exactly aggregate both real matrices
 ```
 
-`ACCEPTANCE_OUTPUT` defaults to the ignored `artifacts/acceptance/` directory, `GENERATOR_ACCEPTANCE_OUTPUT` defaults to `artifacts/generator-acceptance/`, and `ACCEPTANCE_SOURCE_REVISION` defaults to `git rev-parse HEAD`. The underlying CLI is available as `d0-acceptance validate`, `shard`, `run-fixture`, `run-generator`, and `aggregate`; use `--help` on each command. CI shards should write to separate output directories and collect every per-configuration result before one final aggregation.
+`ACCEPTANCE_OUTPUT` defaults to the ignored `artifacts/acceptance/` directory and `GENERATOR_ACCEPTANCE_OUTPUT` defaults to `artifacts/generator-acceptance/`. `ACCEPTANCE_SOURCE_REVISION` is HEAD for a clean worktree; otherwise `scripts/source_revision.py` records a SHA-256 over every tracked and unignored source path, mode, and content without staging files. The underlying CLI is available as `d0-acceptance validate`, `shard`, `run-fixture`, `run-generator`, and `aggregate`; use `--help` on each command. CI shards should write to separate output directories and collect every per-configuration result before one final aggregation.
+
+Both real matrices register `core/live-compose` and `core/live-kubernetes`. They are optional checks with explicit `NOT_RUN` evidence by default; `make acceptance-check LIVE=1` executes both once in each matrix with bounded one-hour timeouts and captures redacted logs. Compose uses a unique project and isolated databases/restic repository; Kubernetes uses a unique owned namespace. Both include Chromium, and cleanup is limited to those owned resources. `D0_COMPOSE_MINIKUBE_STAGE=1` stages only generated secret/TLS files into the matching Minikube VM paths when a remote Docker daemon is used; set `D0_COMPOSE_PUBLIC_HOST` to the daemon address for host-side HTTP checks. An offline aggregate is not live certification: final live evidence requires actual `PASS` status for both checks in both matrices, not an aggregate containing optional `NOT_RUN` results.
 
 Sharding sorts by canonical configuration ID and assigns `position % shard_count`. It is deterministic, exhaustive, disjoint, and never samples. A shard index is zero-based. Aggregation still requires the entire Expected Matrix, so a single shard can never masquerade as a release pass.
 
@@ -67,7 +69,7 @@ class Adapter:
         ...
 ```
 
-`ConfigurationRunner` accepts the adapter, manifest configuration, source revision, and output root. It checks the returned source hash, generates a second isolated tree, compares both hashes and trees, runs positive/negative pruning and targeted golden checks, and then invokes applicable subprocess checks. Every pruning check must contain at least one retained and one pruned assertion. Generation failure marks dependent required checks `NOT_RUN`; it is never retried as an assertion. `FixtureAdapter` exists only to exercise these contracts without application modules.
+`ConfigurationRunner` accepts the adapter, manifest configuration, source revision, and output root. It checks the returned source hash, generates a second isolated tree, compares both hashes and trees, runs positive/negative pruning and targeted golden checks, and then invokes applicable subprocess checks. Every pruning check must contain at least one retained and one pruned assertion. Generation failure marks dependent required checks `NOT_RUN`; it is never retried as an assertion. `FixtureAdapter` and `acceptance/fixture-matrix.json` exist only to exercise these contracts without application modules, including through `d0-acceptance run-fixture`; they are never canonical application evidence.
 
 Browser and API checks use `CheckOrchestrator`. `SubprocessOrchestrator` executes an argument vector with `shell=False`, a bounded timeout, explicit `D0_*` context variables, and captured stdout/stderr. A command runs exactly once. Nonzero exit and timeout produce `FAIL` evidence with a hash-bound, redacted log; neither is retried. Timeout evidence retains partial stdout/stderr as well as the harness timeout diagnostic.
 
@@ -83,4 +85,4 @@ Both helpers have unique parallel-safe names, bounded infrastructure retries (at
 
 Artifact paths are canonical relative POSIX paths beneath the acceptance output root. Absolute paths, traversal, Windows drives, NUL, duplicates, missing files, symlink escapes, and digest mismatches are invalid. Golden reads likewise reject symlink escapes before reading content. `Redactor` removes explicit environment secrets, bearer tokens, URL credentials, and common bare/prefixed password/token/key assignments, including complete quoted values, before logs or failure messages are written. Do not put credentials in configuration IDs, manifest values, or source revisions. Acceptance artifacts remain ignored and are not generation state.
 
-When real Module Packs are introduced, their expected checks and every dependency-valid feature/finite-variant configuration must be added to the Expected Matrix in the same review. Fixture success is a harness contract test, never a substitute for real Compose, Helm, production-audit, module, or three-engine browser evidence.
+When real Module Packs change, their expected checks and every dependency-valid feature/finite-variant configuration must be added to the canonical and generator matrices in the same review. Fixture success is a harness contract test, never a substitute for real Compose, Helm, production-audit, module, or browser evidence.

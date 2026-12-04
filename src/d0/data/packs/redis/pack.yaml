@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: redis
+dependencies: [redis, redis-image]
+artifacts: []
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        redis: {enabled: true, owner: redis}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        redis:
+          tests: {command: make smoke}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `redis`: authenticated, persistent internal Redis (no worker is implied)
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Redis Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        redis:
+          module: redis
+          kind: stateful
+          port: 6379
+          singleton: true
+          scalable: false
+          user_id: 999
+          group_id: 999
+          command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$(cat "$D0_SECRET_REDIS_CREDENTIALS_FILE")"']
+          health:
+            startup:
+              test: [CMD-SHELL, 'redis-cli -a "$(cat "$D0_SECRET_REDIS_CREDENTIALS_FILE")" --no-auth-warning ping | grep PONG']
+              start_period_seconds: 20
+            readiness:
+              test: [CMD-SHELL, 'redis-cli -a "$(cat "$D0_SECRET_REDIS_CREDENTIALS_FILE")" --no-auth-warning ping | grep PONG']
+            liveness:
+              test: [CMD-SHELL, 'redis-cli -a "$(cat "$D0_SECRET_REDIS_CREDENTIALS_FILE")" --no-auth-warning ping | grep PONG']
+          volume_mounts:
+            - {name: redis-data, path: /data}
+          networks: [backend]
+          secret_refs: [redis-credentials]
+      volumes:
+        redis-data:
+          module: redis
+          owner: redis
+          retained: true
+          purpose: Redis append-only persistence

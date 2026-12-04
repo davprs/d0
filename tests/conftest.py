@@ -26,7 +26,7 @@ from d0.deployment import (
 from d0.yaml_io import dump_yaml, read_yaml
 
 REVISION = "a" * 40
-MANIFEST = Path(__file__).parent.parent / "acceptance" / "expected-matrix.json"
+MANIFEST = Path(__file__).parent.parent / "acceptance" / "fixture-matrix.json"
 FIXTURES = Path(__file__).parent / "fixtures" / "deployment"
 
 

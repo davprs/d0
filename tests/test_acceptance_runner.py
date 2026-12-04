@@ -220,6 +220,39 @@ def test_runner_connects_declarative_api_checks_to_subprocess_interface(
         aggregate_results(subprocess_matrix, paths, REVISION, tmp_path)
 
 
+def test_live_subprocess_is_explicitly_not_run_without_opt_in(
+    matrix: ExpectedMatrix, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = copy.deepcopy(matrix.raw)
+    packs = cast(dict[str, JsonObject], raw["packs"])
+    api_pack = cast(JsonObject, packs["fixture-api"])
+    checks = cast(dict[str, JsonObject], api_pack["checks"])
+    checks["api-smoke"].update(
+        {
+            "kind": "subprocess",
+            "command": [sys.executable, "-c", "raise AssertionError('must not execute offline')"],
+            "phase": "api",
+            "live": True,
+            "required": False,
+            "timeout_seconds": 17,
+        }
+    )
+    live_matrix = ExpectedMatrix.from_json(raw)
+    configuration = next(
+        value
+        for value in live_matrix.configurations
+        if value.selection.features == ("fixture-api",)
+    )
+    monkeypatch.delenv("D0_ACCEPTANCE_LIVE", raising=False)
+    outcome = ConfigurationRunner(
+        live_matrix, configuration, REVISION, FixtureAdapter(), tmp_path
+    ).run()
+    api = next(check for check in outcome.result.checks if check.id == "fixture-api/api-smoke")
+    assert api.status == "NOT_RUN"
+    assert api.reason is not None and "LIVE=1" in api.reason
+    assert live_matrix.checks["fixture-api/api-smoke"].timeout_seconds == 17
+
+
 def test_subprocess_orchestration_redacts_and_hashes_success_log(tmp_path: Path) -> None:
     artifact = tmp_path / "browser.log"
     orchestrator = SubprocessOrchestrator(Redactor(("s3cr3t",)))

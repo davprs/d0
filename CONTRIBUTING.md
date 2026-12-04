@@ -14,7 +14,7 @@ make check
 
 `make check` validates policy records, REUSE licensing, formatting, lint, strict types, tests, and wheel/sdist builds. Before submitting a pull request, also run `make check-dco BASE_REF=origin/main`.
 
-Run `make acceptance-check` to exercise the canonical Expected Matrix, deterministic generation/pruning fixtures, exact result aggregation, and redacted ignored evidence. The fixture adapter proves harness behavior only; it is not real application acceptance. See [`docs/acceptance.md`](docs/acceptance.md) for versioned manifest/result schemas, exhaustive shard commands, the #31 generation adapter, and ownership-safe Compose/Kubernetes helpers. Never aggregate sampled shards, retry assertion failures, quarantine required checks, or mark pruned checks as passed.
+Run `make acceptance-check` to exercise the canonical real-application Expected Matrix and its generator-matrix companion through the real adapter, including deterministic generation/pruning, exact result aggregation, and redacted ignored evidence. `acceptance/fixture-matrix.json` and the fixture adapter prove harness behavior only; they are not real application acceptance. See [`docs/acceptance.md`](docs/acceptance.md) for versioned manifest/result schemas, exhaustive shard commands, the #31 generation adapter, and ownership-safe Compose/Kubernetes helpers. Never aggregate sampled shards, retry assertion failures, quarantine required checks, or mark pruned checks as passed.
 
 The review gate requires the authenticated [GitHub CLI](https://cli.github.com/) and a pull request whose current head has an independent maintainer approval:
 

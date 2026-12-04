@@ -1,0 +1,245 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Flask, flask-openapi3, optional SQLAlchemy and Redis application."""
+
+from datetime import UTC, datetime
+import os
+from pathlib import Path
+import re
+from urllib.parse import quote
+from uuid import uuid4
+
+from flask import g, request
+from flask_openapi3 import APIBlueprint, Info, OpenAPI, Tag
+from pydantic import ValidationError
+
+from app.errors import log_unexpected, problem
+from app.schemas import Health{% if "postgres" in modules %}, NoteCreate, NoteList, NotePatch, NotePath, NotePublic{% endif %}, Problem
+{% if "postgres" in modules %}from sqlalchemy import URL, DateTime, String, create_engine, select, text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Note(Base):
+    __tablename__ = "notes"
+    __table_args__ = {"schema": "app"}
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    content: Mapped[str] = mapped_column(String(10_000), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+{% endif %}{% if "redis" in modules %}from redis import Redis
+from redis.exceptions import RedisError
+{% endif %}
+_CORRELATION = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+
+
+def _secret_file(file_name: str) -> str | None:
+    """Read one deployment-engine secret file without logging its value."""
+    if path := os.environ.get(file_name):
+        return Path(path).read_text(encoding="utf-8").strip()
+    return None
+
+
+{% if "postgres" in modules %}def _database_url(password: str) -> str:
+    """Build a URL safely even when an externally supplied password is not URL-safe."""
+    return URL.create(
+        "postgresql+psycopg",
+        username="app_runtime",
+        password=password,
+        host=os.environ.get("D0_SERVICE_POSTGRES_HOST", "postgres"),
+        port=5432,
+        database="app",
+    ).render_as_string(hide_password=False)
+
+
+{% endif %}{% if "redis" in modules %}def _redis_url(password: str) -> str:
+    host = os.environ.get("D0_SERVICE_REDIS_HOST", "redis")
+    return f"redis://:{quote(password, safe='')}@{host}:6379/0"
+
+
+{% endif %}def _validation_error(error: ValidationError):
+    diagnostics = [
+        {"field": ".".join(str(part) for part in item["loc"]), "message": item["msg"]}
+        for item in error.errors()
+    ]
+    response, _ = problem(
+        422,
+        "Validation failed",
+        "The request does not match the documented schema.",
+        "validation_failed",
+        errors=diagnostics,
+    )
+    return response
+
+
+def create_app(test_config: dict | None = None) -> OpenAPI:
+    api = APIBlueprint("v1", __name__, url_prefix="/api/v1", abp_tags=[Tag(name="baseline")])
+    app = OpenAPI(
+        __name__,
+        info=Info(title="{{ project.name }} API", version="0.1.0"),
+        doc_prefix="/api/v1",
+        doc_url="/openapi.json",
+        doc_ui=False,
+        validation_error_callback=_validation_error,
+        responses={400: Problem, 404: Problem, 422: Problem, 500: Problem, 503: Problem},
+    )
+    app.add_url_rule(
+        "/api/v1/openapi.json",
+        endpoint="openapi_json",
+        view_func=lambda: app.api_doc,
+        methods=["GET"],
+    )
+    app.config.update(JSON_SORT_KEYS=False)
+    if test_config:
+        app.config.update(test_config)
+{% if "postgres" in modules %}
+    database_url = app.config.get("DATABASE_URL") or os.environ.get("APP_DATABASE_URL")
+    if not database_url:
+        password = _secret_file("D0_SECRET_APP_RUNTIME_FILE")
+        if password is None:
+            raise RuntimeError("APP_DATABASE_URL or the app-runtime secret is required")
+        database_url = _database_url(password)
+    engine = create_engine(database_url, pool_pre_ping=True, pool_timeout=5)
+    app.extensions["database_engine"] = engine
+
+    def session() -> Session:
+        return Session(engine, expire_on_commit=False)
+
+{% endif %}{% if "redis" in modules %}
+    redis_url = app.config.get("REDIS_URL") or os.environ.get("REDIS_URL")
+    if not redis_url:
+        password = _secret_file("D0_SECRET_REDIS_CREDENTIALS_FILE")
+        if password is None:
+            raise RuntimeError("REDIS_URL or the redis-credentials secret is required")
+        redis_url = _redis_url(password)
+    redis_client = Redis.from_url(
+        redis_url,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        decode_responses=True,
+    )
+    app.extensions["redis"] = redis_client
+{% endif %}
+
+    @app.before_request
+    def correlation() -> None:
+        supplied = request.headers.get("X-Correlation-ID", "")
+        g.correlation_id = supplied if _CORRELATION.fullmatch(supplied) else uuid4().hex
+
+    @app.after_request
+    def response_headers(response):
+        response.headers["X-Correlation-ID"] = g.correlation_id
+        if request.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @api.get("/health", responses={200: Health}, summary="Process health")
+    def health():
+        return {"status": "ok"}
+
+    @api.get("/ready", responses={200: Health, 503: Problem}, summary="Dependency readiness")
+    def ready():
+        try:
+{% if "postgres" in modules %}            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+{% endif %}{% if "redis" in modules %}            if not redis_client.ping():
+                raise RuntimeError("Redis did not answer PONG")
+{% endif %}{% if "postgres" not in modules and "redis" not in modules %}            pass
+{% endif %}        except Exception:
+            return problem(503, "Dependencies unavailable", "A required dependency is unavailable.", "dependency_unavailable")
+        return {"status": "ok"}
+
+{% if "postgres" in modules %}
+    @api.get("/notes", responses={200: NoteList}, summary="List notes")
+    def list_notes():
+        with session() as database:
+            notes = database.scalars(select(Note).order_by(Note.created_at, Note.id)).all()
+            return [NotePublic.model_validate(note).model_dump(mode="json") for note in notes]
+
+    @api.post("/notes", responses={201: NotePublic}, summary="Create a note")
+    def create_note(body: NoteCreate):
+        with session() as database:
+            note = Note(title=body.title.strip(), content=body.content)
+            database.add(note)
+            database.commit()
+            database.refresh(note)
+            return NotePublic.model_validate(note).model_dump(mode="json"), 201
+
+    @api.get("/notes/<note_id>", responses={200: NotePublic, 404: Problem}, summary="Read a note")
+    def read_note(path: NotePath):
+        with session() as database:
+            note = database.get(Note, path.note_id)
+            if note is None:
+                return problem(404, "Note not found", "The requested note does not exist.", "note_not_found")
+            return NotePublic.model_validate(note).model_dump(mode="json")
+
+    @api.patch("/notes/<note_id>", responses={200: NotePublic, 404: Problem}, summary="Update a note")
+    def update_note(path: NotePath, body: NotePatch):
+        with session() as database:
+            note = database.get(Note, path.note_id)
+            if note is None:
+                return problem(404, "Note not found", "The requested note does not exist.", "note_not_found")
+            changes = body.model_dump(exclude_none=True)
+            for field, value in changes.items():
+                setattr(note, field, value.strip() if field == "title" else value)
+            note.updated_at = datetime.now(UTC)
+            database.commit()
+            database.refresh(note)
+            return NotePublic.model_validate(note).model_dump(mode="json")
+
+    @api.delete("/notes/<note_id>", responses={204: None, 404: Problem}, summary="Delete a note")
+    def delete_note(path: NotePath):
+        with session() as database:
+            note = database.get(Note, path.note_id)
+            if note is None:
+                return problem(404, "Note not found", "The requested note does not exist.", "note_not_found")
+            database.delete(note)
+            database.commit()
+            return "", 204
+
+{% endif %}    app.register_api(api)
+
+    from werkzeug.exceptions import HTTPException
+
+    @app.errorhandler(HTTPException)
+    def http_error(error: HTTPException):
+        return problem(
+            error.code or 500,
+            error.name,
+            error.description,
+            "http_" + str(error.code or 500),
+        )
+
+{% if "postgres" in modules %}
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error: SQLAlchemyError):
+        log_unexpected(error)
+        return problem(503, "Database unavailable", "The database operation could not complete.", "database_unavailable")
+
+{% endif %}{% if "redis" in modules %}
+    @app.errorhandler(RedisError)
+    def redis_error(error: RedisError):
+        log_unexpected(error)
+        return problem(503, "Redis unavailable", "The cache operation could not complete.", "redis_unavailable")
+
+{% endif %}
+    @app.errorhandler(Exception)
+    def unexpected_error(error: Exception):
+        log_unexpected(error)
+        return problem(500, "Internal error", "The request could not be completed.", "internal_error")
+
+    return app

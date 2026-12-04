@@ -13,74 +13,43 @@ from d0.errors import ProfileError
 from d0.profile import PROFILE_SCHEMA_VERSION, load_profile, parse_profile
 
 
-def test_normalized_profile_is_canonical_and_dependency_closed(tmp_path: Path) -> None:
+def test_normalized_profile_is_canonical_and_release_locked(tmp_path: Path) -> None:
     release = Release.bundled()
-    first = release.normalize(
-        load_profile(write_profile(tmp_path / "one.yaml", ["worker", "postgres", "cache-redis"]))
-    )
+    selected = ["api", "angular-static", "postgres", "redis"]
+    first = release.normalize(load_profile(write_profile(tmp_path / "one.yaml", selected)))
     second = release.normalize(
-        load_profile(write_profile(tmp_path / "two.yaml", ["cache-redis", "worker", "postgres"]))
+        load_profile(write_profile(tmp_path / "two.yaml", list(reversed(selected))))
     )
 
-    assert first.modules == ["cache-redis", "core", "postgres", "web", "worker"]
+    assert first.modules == ["angular-static", "api", "core", "postgres", "redis"]
     assert first.to_yaml() == second.to_yaml()
     assert first.schema_version == PROFILE_SCHEMA_VERSION
     assert first.pack_format == PACK_FORMAT_VERSION
     assert first.catalog.catalog_version == CATALOG_VERSION
     assert first.catalog.lock_version == LOCK_VERSION
-    assert first.dependencies == {
-        "d0-fixture-cache-redis": "1.0.0",
-        "d0-fixture-core": "1.0.0",
-        "d0-fixture-postgres": "1.0.0",
-        "d0-fixture-web": "1.0.0",
-        "d0-fixture-worker": "1.0.0",
-    }
+    assert first.dependencies["flask"] == "3.1.3"
+    assert first.dependencies["@angular/core"] == "22.3.2"
+    assert first.dependencies["postgres-image"] == "18.3-alpine"
 
 
-def test_base_pack_is_added_to_an_empty_feature_selection() -> None:
+def test_empty_feature_selection_resolves_the_complete_minimal_application() -> None:
     normalized = Release.bundled().normalize(
         parse_profile({"schema_version": 1, "project": {"name": "empty"}, "modules": []})
     )
-    assert normalized.modules == ["core"]
-    assert normalized.dependencies == {"d0-fixture-core": "1.0.0"}
+    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert normalized.dependencies["flask"] == "3.1.3"
+    assert normalized.dependencies["@angular/core"] == "22.3.2"
 
 
-def test_missing_required_variant_is_actionable() -> None:
+@pytest.mark.parametrize("module", ["api", "angular-static", "postgres", "redis"])
+def test_every_optional_module_dependency_closes_over_the_complete_application(
+    module: str,
+) -> None:
     profile = parse_profile(
-        {"schema_version": 1, "project": {"name": "sample"}, "modules": ["web"]}
+        {"schema_version": 1, "project": {"name": "sample"}, "modules": [module]}
     )
-    with pytest.raises(ProfileError, match="database.*exactly one.*postgres.*sqlite"):
-        Release.bundled().normalize(profile)
-
-
-def test_multiple_required_variants_are_rejected() -> None:
-    profile = parse_profile(
-        {
-            "schema_version": 1,
-            "project": {"name": "sample"},
-            "modules": ["web", "postgres", "sqlite"],
-        }
-    )
-    with pytest.raises(ProfileError, match="database.*exactly one"):
-        Release.bundled().normalize(profile)
-
-
-def test_worker_requires_cache_and_rejects_sqlite_conflict() -> None:
-    without_cache = parse_profile(
-        {"schema_version": 1, "project": {"name": "sample"}, "modules": ["worker", "postgres"]}
-    )
-    with pytest.raises(ProfileError, match="cache.*exactly one"):
-        Release.bundled().normalize(without_cache)
-
-    conflicting = parse_profile(
-        {
-            "schema_version": 1,
-            "project": {"name": "sample"},
-            "modules": ["worker", "sqlite", "cache-memory"],
-        }
-    )
-    with pytest.raises(ProfileError, match="conflict.*sqlite.*worker"):
-        Release.bundled().normalize(conflicting)
+    normalized = Release.bundled().normalize(profile)
+    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
 
 
 def test_unknown_module_is_rejected() -> None:

@@ -2,44 +2,109 @@
 # SPDX-License-Identifier: Apache-2.0
 pack_format: 1
 name: postgres
-variant_group: database
-dependencies:
-  - d0-fixture-postgres
+dependencies: [alembic, postgres-image, psycopg, restic-image, sqlalchemy]
 artifacts:
-  - source: templates/database.py.j2
-    target: src/fixture_project/database.py
-  - source: templates/test_postgres.py
-    target: tests/test_postgres.py
+  - {source: templates/alembic.ini, target: db/alembic.ini}
+  - {source: templates/alembic-env.py, target: db/env.py}
+  - {source: templates/0001_notes.py, target: db/versions/0001_notes.py}
+  - {source: templates/init.sql, target: scripts/postgres/init.sql}
+  - {source: templates/secrets.sh, target: scripts/postgres/secrets.sh}
+  - {source: templates/init.sh, target: scripts/postgres/init.sh}
+  - {source: templates/migrate.sh, target: scripts/postgres/migrate.sh}
+  - {source: templates/backup.sh, target: scripts/postgres/backup.sh}
+  - {source: templates/restore.sh, target: scripts/postgres/restore.sh}
+  - {source: templates/operations-test.sh, target: scripts/operations-test.sh}
+  - {source: templates/kubernetes_db_test.py, target: scripts/postgres/kubernetes_db_test.py}
+  - {source: templates/operations.Dockerfile.j2, target: docker/postgres-operations.Dockerfile}
+  - {source: templates/test_operations.py, target: tests/test_postgres_operations.py}
 merges:
   - target: config/modules.yaml
     kind: yaml
     value:
       modules:
-        postgres:
-          enabled: true
-          owner: postgres
+        postgres: {enabled: true, owner: postgres}
   - target: acceptance/modules.yaml
     kind: yaml
     value:
       modules:
         postgres:
-          tests:
-            command: python -m pytest tests/test_postgres.py
-  - target: .github/workflows/fixture.yml
-    kind: yaml
-    value:
-      jobs:
-        postgres:
-          runs-on: ubuntu-latest
-          steps:
-            - name: PostgreSQL fixture tests
-              run: python -m pytest tests/test_postgres.py
+          tests: {command: make operations-test}
   - target: docs/modules.md
     kind: text
-    value: "- `postgres`\n"
+    value: |
+      - `postgres`: dedicated database, migration/runtime roles, migrations and encrypted online backups
   - target: NOTICE
     kind: text
     value: |
-      d0 PostgreSQL fixture Module Pack
+      d0 PostgreSQL Module Pack
       Copyright 2026 Davide Crisante and d0 contributors
       Licensed under Apache-2.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        postgres:
+          module: postgres
+          kind: stateful
+          port: 5432
+          singleton: true
+          scalable: false
+          user_id: 70
+          group_id: 70
+          read_only_root: false
+          command: [sh, -c, 'export POSTGRES_PASSWORD="$(cat "$D0_SECRET_POSTGRES_ADMIN_FILE")"; exec docker-entrypoint.sh postgres']
+          health:
+            startup:
+              test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+              start_period_seconds: 30
+            readiness:
+              test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+            liveness:
+              test: [CMD-SHELL, "pg_isready -U postgres -d postgres"]
+          volume_mounts:
+            - {name: postgres-data, path: /var/lib/postgresql}
+          networks: [backend]
+          secret_refs: [postgres-admin]
+      volumes:
+        postgres-data:
+          module: postgres
+          owner: postgres
+          retained: true
+          purpose: PostgreSQL 18 data and major-version upgrade layout
+        postgres-backups:
+          module: postgres
+          owner: postgres
+          retained: true
+          purpose: Encrypted restic repository with finite retention
+        backup-work:
+          module: postgres
+          owner: postgres
+          retained: false
+          purpose: Ephemeral backup and isolated restore working files
+      jobs:
+        postgres-init:
+          module: postgres
+          command: [/operations/init.sh]
+          dependencies: {services: [postgres]}
+          idempotent: true
+          max_attempts: 3
+          backoff_seconds: 5
+          secret_refs: [postgres-admin, app-migration, app-runtime]
+        postgres-migrate:
+          module: postgres
+          command: [/operations/migrate.sh]
+          dependencies: {services: [postgres], jobs: [postgres-init]}
+          idempotent: true
+          max_attempts: 3
+          backoff_seconds: 5
+          secret_refs: [app-migration]
+      operational_jobs:
+        postgres-backup:
+          module: postgres
+          command: [/operations/backup.sh]
+          dependencies: {services: [postgres], jobs: [postgres-migrate]}
+          secret_refs: [postgres-admin, app-runtime, restic-repository]
+          volume_mounts:
+            - {name: postgres-backups, path: /repository}
+            - {name: backup-work, path: /backup}
+          retention: true

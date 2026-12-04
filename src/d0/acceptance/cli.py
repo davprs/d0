@@ -20,6 +20,7 @@ from d0.acceptance.results import AggregationError, aggregate_results, write_sum
 from d0.acceptance.runner import ConfigurationRunner
 
 _DEFAULT_MANIFEST = Path("acceptance/expected-matrix.json")
+_FIXTURE_MANIFEST = Path("acceptance/fixture-matrix.json")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,13 +37,13 @@ def build_parser() -> argparse.ArgumentParser:
     shard.add_argument("--output", type=Path)
 
     run = subcommands.add_parser("run-fixture", help="run fixture configurations, not app modules")
-    run.add_argument("--manifest", type=Path, default=_DEFAULT_MANIFEST)
+    run.add_argument("--manifest", type=Path, default=_FIXTURE_MANIFEST)
     run.add_argument("--output-root", type=Path, required=True)
     run.add_argument("--source-revision", required=True)
     run.add_argument("--shard-index", type=int, default=0)
     run.add_argument("--shard-count", type=int, default=1)
 
-    generate = subcommands.add_parser("run-generator", help="run real generator fixture packs")
+    generate = subcommands.add_parser("run-generator", help="run real generator configurations")
     generate.add_argument("--manifest", type=Path, required=True)
     generate.add_argument("--output-root", type=Path, required=True)
     generate.add_argument("--source-revision", required=True)

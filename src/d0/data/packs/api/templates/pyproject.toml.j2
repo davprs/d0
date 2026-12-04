@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "{{ project.name }}-api"
+version = "0.1.0"
+requires-python = ">=3.12,<4"
+dependencies = [
+  "flask=={{ dependencies["flask"] }}",
+  "flask-openapi3=={{ dependencies["flask-openapi3"] }}",
+  "gunicorn=={{ dependencies["gunicorn"] }}",
+  "pydantic=={{ dependencies["pydantic"] }}",
+{% if "postgres" in modules %}  "sqlalchemy=={{ dependencies["sqlalchemy"] }}",
+  "psycopg[binary]=={{ dependencies["psycopg"] }}",
+{% endif %}{% if "redis" in modules %}  "redis=={{ dependencies["redis"] }}",
+{% endif %}]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-config --strict-markers"

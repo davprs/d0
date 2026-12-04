@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+umask 077
+mkdir -p .runtime/secrets
+chmod 700 .runtime .runtime/secrets
+random_hex() {
+  od -An -N32 -tx1 /dev/urandom | tr -d ' \n'
+}
+write_secret() {
+  target=".runtime/secrets/$1"
+  if [ -s "$target" ]; then
+    chmod 444 "$target"
+    return
+  fi
+  temporary="$target.new.$$"
+  trap 'rm -f "$temporary"' EXIT HUP INT TERM
+  random_hex > "$temporary"
+  # The private parent protects host access. Compose file-backed secrets are bind mounts
+  # and ignore target ownership/mode; the mounted file must be readable by every declared
+  # non-root Execution identity without exposing it to other host users through the parent.
+  chmod 444 "$temporary"
+  mv "$temporary" "$target"
+  trap - EXIT HUP INT TERM
+}
+{% if "postgres" in modules %}write_secret postgres-admin
+write_secret app-migration
+write_secret app-runtime
+write_secret restic-repository
+{% endif %}{% if "redis" in modules %}write_secret redis-credentials
+{% endif %}if [ ! -f .env.local ]; then
+  {
+    echo "# Generated once by make setup; local non-secret settings only."
+{% if "angular-static" in modules %}    echo "HTTP_PORT=8080"
+{% endif %}  } > .env.local
+fi
+chmod 600 .env.local
+# Compose file-backed secrets need their source readable by the declared container UID.
+# The 0700 parent remains the host access boundary; production never uses these files.
+chmod 444 .runtime/secrets/*
+echo 'Local secrets are present; existing values were not overwritten.'

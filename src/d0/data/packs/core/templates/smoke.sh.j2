@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+temporary_root=${D0_ACCEPTANCE_TMPDIR:-$PWD/.runtime}
+mkdir -p "$temporary_root"
+work=$(mktemp -d "$temporary_root/d0-smoke.XXXXXX")
+trap 'rm -rf "$work"' EXIT HUP INT TERM
+if [ -f .env.local ]; then
+  . ./.env.local
+fi
+base="${BASE_URL:-http://127.0.0.1:${HTTP_PORT:-8080}}"
+curl --fail --silent --show-error --dump-header "$work/headers" "$base/" --output "$work/index"
+grep -qi '^Content-Security-Policy:.*script-src '\''self'\''' "$work/headers"
+! grep -qi 'unsafe-eval' "$work/headers"
+if grep -Eio '<script[^>]*>' "$work/index" | grep -Eiv 'src=' | grep -q .; then
+  echo 'Inline script found despite external-script CSP' >&2
+  exit 1
+fi
+grep -q '<app-root' "$work/index"
+docker compose -f compose.yaml exec -T frontend sh -c 'cd /usr/share/nginx/html && sha256sum -c /static.sha256'
+mkdir -p "$work/static" "$work/http"
+docker compose -f compose.yaml cp frontend:/usr/share/nginx/html/. "$work/static"
+find "$work/static" -type f -print | while IFS= read -r source; do
+  relative=${source#"$work/static/"}
+  mkdir -p "$(dirname "$work/http/$relative")"
+  curl --fail --silent --show-error "$base/$relative" --output "$work/http/$relative"
+  cmp "$source" "$work/http/$relative"
+done
+curl --fail --silent --show-error "$base/api/v1/health" | grep -q '"status":"ok"'
+curl --fail --silent --show-error "$base/api/v1/ready" | grep -q '"status":"ok"'
+curl --fail --silent --show-error "$base/api/v1/openapi.json" --output "$work/openapi"
+grep -q '"openapi":"3\.' "$work/openapi"
+status=$(curl --silent --dump-header "$work/problem.headers" --output "$work/problem" --write-out '%{http_code}' "$base/api/v1/not-found")
+test "$status" = 404
+grep -qi '^Content-Type: application/problem+json' "$work/problem.headers"
+grep -q '"status":404' "$work/problem"
+grep -q '"type":"urn:d0:' "$work/problem"
+sentinel=$(cat /proc/sys/kernel/random/uuid)
+created=$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d "{\"title\":\"smoke-$sentinel\",\"content\":\"real PostgreSQL CRUD $sentinel\"}" "$base/api/v1/notes")
+id=$(printf '%s' "$created" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+test -n "$id"
+curl --fail --silent --show-error "$base/api/v1/notes/$id" | grep -q "$sentinel"
+curl --fail --silent --show-error -X PATCH -H 'Content-Type: application/json' -d "{\"title\":\"updated-$sentinel\"}" "$base/api/v1/notes/$id" | grep -q "$sentinel"
+curl --fail --silent --show-error -X DELETE --output /dev/null "$base/api/v1/notes/$id"
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/notes/$id")
+test "$status" = 404
+echo 'Smoke checks passed'
