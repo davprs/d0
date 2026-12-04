@@ -38,7 +38,7 @@
     </div>
   </aside>
 
-{% if "ui-spartan" in modules %}  <dialog #demoDialog aria-labelledby="dialog-title" (cancel)="closeDialog()">
+{% if "ui-spartan" in modules %}  <dialog #demoDialog aria-labelledby="dialog-title" (cancel)="closeDialog()" (keydown)="trapDialogFocus($event)">
     <h2 id="dialog-title" i18n="@@overlay.title">Accessible overlay</h2>
     <p i18n="@@overlay.body">Focus stays in this dialog until you close it.</p>
     <app-ui-button id="close-dialog" (pressed)="closeDialog()">

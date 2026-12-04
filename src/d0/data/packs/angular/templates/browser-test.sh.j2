@@ -14,7 +14,8 @@ docker run --rm --network host \
   --env BASE_URL \
   --env D0_HOST_UID="$(id -u)" \
   --env D0_HOST_GID="$(id -g)" \
-  --volume "$PWD/frontend:/work:ro" \
+  --volume "$PWD/frontend:/source:ro" \
+  --volume /work \
   --volume /work/node_modules \
   --volume "$evidence:/evidence" \
   --workdir /work \
@@ -29,6 +30,7 @@ docker run --rm --network host \
   exit "$result"
 }
 trap finish EXIT
+cp -a /source/. /work/
 npm ci || exit $?
 status=0
 for engine in chromium firefox webkit; do

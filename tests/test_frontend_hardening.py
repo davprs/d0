@@ -87,12 +87,17 @@ def test_browser_dependencies_stay_off_the_host_and_evidence_is_owned(
         tmp_path / "project",
     )
     script = (result.destination / "scripts/browser-test.sh").read_text()
-    assert '--volume "$PWD/frontend:/work:ro"' in script
+    assert '--volume "$PWD/frontend:/source:ro"' in script
+    assert "--volume /work" in script
     assert "--volume /work/node_modules" in script
     assert '--env D0_HOST_UID="$(id -u)"' in script
     assert '--env D0_HOST_GID="$(id -g)"' in script
     assert "trap finish EXIT" in script
     assert 'chown -R "$D0_HOST_UID:$D0_HOST_GID" /evidence' in script
+    assert "cp -a /source/. /work/" in script
+    assert "result=$?" in script
+    assert 'exit "$result"' in script
+    assert "Could not restore browser evidence ownership" in script
 
 
 def test_exhaustive_python_checks_have_a_measured_ci_timeout() -> None:

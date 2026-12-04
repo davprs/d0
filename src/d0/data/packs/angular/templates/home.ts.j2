@@ -42,7 +42,32 @@ export class Home {
 {% else %}    this.dialogVisible = true;
 {% endif %}  }
 
-  protected closeDialog(): void {
+{% if "ui-spartan" in modules %}  protected trapDialogFocus(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+    const dialog = this.dialog?.nativeElement;
+    if (!dialog) return;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const first = focusable.at(0);
+    const last = focusable.at(-1);
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
+    const active = dialog.ownerDocument.activeElement;
+    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+{% endif %}  protected closeDialog(): void {
 {% if "ui-spartan" in modules %}    this.dialog?.nativeElement.close();
 {% else %}    this.dialogVisible = false;
 {% endif %}    this.openDialogButton?.focus();
