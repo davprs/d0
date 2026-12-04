@@ -52,6 +52,8 @@ jobs:
           version: 0.12.12
       - name: Install locked development tools
         run: uv sync --frozen
+      - name: Start Calico-enabled Kubernetes
+        run: minikube start --driver=docker --cni=calico --wait=all
       - name: Run the canonical matrix with required live evidence
         run: make acceptance-run LIVE=1 ACCEPTANCE_SOURCE_REVISION="${{ github.sha }}"
       - name: Retain canonical per-engine JSON, screenshots, and traces
@@ -79,6 +81,8 @@ jobs:
           version: 0.12.12
       - name: Install locked development tools
         run: uv sync --frozen
+      - name: Start Calico-enabled Kubernetes
+        run: minikube start --driver=docker --cni=calico --wait=all
       - name: Run ten exhaustive configurations with required live evidence
         run: >-
           make acceptance-generator-run LIVE=1

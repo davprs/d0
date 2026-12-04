@@ -176,6 +176,14 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
     assert generator["strategy"]["fail-fast"] is False
     assert generator["strategy"]["matrix"]["shard"] == list(range(32))
     assert jobs["acceptance"]["needs"] == ["acceptance-canonical", "acceptance-generator"]
+    for job_name in ("acceptance-canonical", "acceptance-generator"):
+        steps = jobs[job_name]["steps"]
+        cluster = next(
+            step for step in steps if step.get("name") == "Start Calico-enabled Kubernetes"
+        )
+        live = next(step for step in steps if "required live evidence" in step.get("name", ""))
+        assert cluster["run"] == "minikube start --driver=docker --cni=calico --wait=all"
+        assert steps.index(cluster) < steps.index(live)
     downloads = [
         step["with"]
         for step in jobs["acceptance"]["steps"]
