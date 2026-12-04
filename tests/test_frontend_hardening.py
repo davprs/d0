@@ -79,6 +79,29 @@ exit 23
     assert overlay["images"]["frontend"] == f"{namespace}-frontend:{namespace}"
 
 
+def test_browser_dependencies_stay_off_the_host_and_evidence_is_owned(
+    tmp_path: Path,
+) -> None:
+    result = generate_project(
+        write_profile(tmp_path / "profile.yaml", ["angular-static", "ui-primeng"]),
+        tmp_path / "project",
+    )
+    script = (result.destination / "scripts/browser-test.sh").read_text()
+    assert '--volume "$PWD/frontend:/work:ro"' in script
+    assert "--volume /work/node_modules" in script
+    assert '--env D0_HOST_UID="$(id -u)"' in script
+    assert '--env D0_HOST_GID="$(id -g)"' in script
+    assert "trap finish EXIT" in script
+    assert 'chown -R "$D0_HOST_UID:$D0_HOST_GID" /evidence' in script
+
+
+def test_exhaustive_python_checks_have_a_measured_ci_timeout() -> None:
+    workflow = yaml.safe_load(
+        (Path(__file__).parent.parent / ".github/workflows/ci.yml").read_text()
+    )
+    assert workflow["jobs"]["check"]["timeout-minutes"] == 45
+
+
 def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path: Path) -> None:
     for rendering in ("angular-static", "angular-ssr"):
         result = generate_project(

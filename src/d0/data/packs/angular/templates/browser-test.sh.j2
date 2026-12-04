@@ -12,11 +12,24 @@ for engine in chromium firefox webkit; do
 done
 docker run --rm --network host \
   --env BASE_URL \
-  --volume "$PWD/frontend:/work" \
+  --env D0_HOST_UID="$(id -u)" \
+  --env D0_HOST_GID="$(id -g)" \
+  --volume "$PWD/frontend:/work:ro" \
+  --volume /work/node_modules \
   --volume "$evidence:/evidence" \
   --workdir /work \
   mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} \
-  sh -c 'npm ci || exit $?
+  sh -c 'finish() {
+  result=$?
+  trap - EXIT
+  if ! chown -R "$D0_HOST_UID:$D0_HOST_GID" /evidence; then
+    echo "Could not restore browser evidence ownership" >&2
+    exit 1
+  fi
+  exit "$result"
+}
+trap finish EXIT
+npm ci || exit $?
 status=0
 for engine in chromium firefox webkit; do
   npx playwright test --project="$engine" --reporter=json \
