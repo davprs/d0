@@ -386,6 +386,7 @@ spec:
       env:
         - {name: BASE_URL, value: https://$release-frontend:8080}
         - {name: D0_PLAYWRIGHT_INSECURE, value: "1"}
+        - {name: D0_PLAYWRIGHT_CHROMIUM_NET_LOG, value: /tmp/playwright-output/chromium-netlog.json}
         - {name: D0_PLAYWRIGHT_FORWARDED_FOR, value: "192.0.2.10"}
       securityContext:
         runAsNonRoot: true
