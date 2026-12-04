@@ -1,0 +1,1252 @@
+{
+  "primeng-tailwind-themed": {
+    "baselineBytes": 3213546,
+    "baselineGzipBytes": 864215,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 788696,
+        "totalGzipBytes": 198502,
+        "baselineBytes": 640661,
+        "baselineGzipBytes": 171825
+      },
+      "it": {
+        "totalBytes": 791270,
+        "totalGzipBytes": 199863,
+        "baselineBytes": 642971,
+        "baselineGzipBytes": 173009
+      },
+      "de": {
+        "totalBytes": 791586,
+        "totalGzipBytes": 199942,
+        "baselineBytes": 643340,
+        "baselineGzipBytes": 173047
+      },
+      "fr": {
+        "totalBytes": 791923,
+        "totalGzipBytes": 200195,
+        "baselineBytes": 643596,
+        "baselineGzipBytes": 173269
+      },
+      "es": {
+        "totalBytes": 791249,
+        "totalGzipBytes": 199917,
+        "baselineBytes": 642978,
+        "baselineGzipBytes": 173065
+      }
+    },
+    "theme": {
+      "enabled": true,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 3954724,
+    "totalGzipBytes": 998419
+  },
+  "primeng-tailwind-unthemed": {
+    "baselineBytes": 3198927,
+    "baselineGzipBytes": 858482,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 784242,
+        "totalGzipBytes": 196926,
+        "baselineBytes": 637748,
+        "baselineGzipBytes": 170687
+      },
+      "it": {
+        "totalBytes": 786760,
+        "totalGzipBytes": 198247,
+        "baselineBytes": 640044,
+        "baselineGzipBytes": 171860
+      },
+      "de": {
+        "totalBytes": 787104,
+        "totalGzipBytes": 198325,
+        "baselineBytes": 640420,
+        "baselineGzipBytes": 171903
+      },
+      "fr": {
+        "totalBytes": 787393,
+        "totalGzipBytes": 198528,
+        "baselineBytes": 640664,
+        "baselineGzipBytes": 172112
+      },
+      "es": {
+        "totalBytes": 786739,
+        "totalGzipBytes": 198298,
+        "baselineBytes": 640051,
+        "baselineGzipBytes": 171920
+      }
+    },
+    "theme": {
+      "enabled": false,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 3932238,
+    "totalGzipBytes": 990324
+  },
+  "primeng-themed": {
+    "baselineBytes": 3141481,
+    "baselineGzipBytes": 852415,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 774283,
+        "totalGzipBytes": 196137,
+        "baselineBytes": 626248,
+        "baselineGzipBytes": 169465
+      },
+      "it": {
+        "totalBytes": 776857,
+        "totalGzipBytes": 197500,
+        "baselineBytes": 628558,
+        "baselineGzipBytes": 170649
+      },
+      "de": {
+        "totalBytes": 777173,
+        "totalGzipBytes": 197579,
+        "baselineBytes": 628927,
+        "baselineGzipBytes": 170687
+      },
+      "fr": {
+        "totalBytes": 777510,
+        "totalGzipBytes": 197829,
+        "baselineBytes": 629183,
+        "baselineGzipBytes": 170909
+      },
+      "es": {
+        "totalBytes": 776836,
+        "totalGzipBytes": 197553,
+        "baselineBytes": 628565,
+        "baselineGzipBytes": 170705
+      }
+    },
+    "theme": {
+      "enabled": true,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 3882659,
+    "totalGzipBytes": 986598
+  },
+  "primeng-unthemed": {
+    "baselineBytes": 3126862,
+    "baselineGzipBytes": 846682,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 769829,
+        "totalGzipBytes": 194561,
+        "baselineBytes": 623335,
+        "baselineGzipBytes": 168327
+      },
+      "it": {
+        "totalBytes": 772347,
+        "totalGzipBytes": 195881,
+        "baselineBytes": 625631,
+        "baselineGzipBytes": 169500
+      },
+      "de": {
+        "totalBytes": 772691,
+        "totalGzipBytes": 195962,
+        "baselineBytes": 626007,
+        "baselineGzipBytes": 169543
+      },
+      "fr": {
+        "totalBytes": 772980,
+        "totalGzipBytes": 196166,
+        "baselineBytes": 626251,
+        "baselineGzipBytes": 169752
+      },
+      "es": {
+        "totalBytes": 772326,
+        "totalGzipBytes": 195934,
+        "baselineBytes": 625638,
+        "baselineGzipBytes": 169560
+      }
+    },
+    "theme": {
+      "enabled": false,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 3860173,
+    "totalGzipBytes": 978504
+  },
+  "spartan-tailwind-themed": {
+    "baselineBytes": 1721666,
+    "baselineGzipBytes": 522818,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 366255,
+        "totalGzipBytes": 111041,
+        "baselineBytes": 342285,
+        "baselineGzipBytes": 103561
+      },
+      "it": {
+        "totalBytes": 368851,
+        "totalGzipBytes": 112388,
+        "baselineBytes": 344595,
+        "baselineGzipBytes": 104724
+      },
+      "de": {
+        "totalBytes": 369169,
+        "totalGzipBytes": 112442,
+        "baselineBytes": 344964,
+        "baselineGzipBytes": 104764
+      },
+      "fr": {
+        "totalBytes": 369504,
+        "totalGzipBytes": 112715,
+        "baselineBytes": 345220,
+        "baselineGzipBytes": 104987
+      },
+      "es": {
+        "totalBytes": 368826,
+        "totalGzipBytes": 112437,
+        "baselineBytes": 344602,
+        "baselineGzipBytes": 104782
+      }
+    },
+    "theme": {
+      "enabled": true,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 1842605,
+    "totalGzipBytes": 561023
+  },
+  "spartan-tailwind-unthemed": {
+    "baselineBytes": 1707062,
+    "baselineGzipBytes": 517170,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 361804,
+        "totalGzipBytes": 109519,
+        "baselineBytes": 339375,
+        "baselineGzipBytes": 102440
+      },
+      "it": {
+        "totalBytes": 364344,
+        "totalGzipBytes": 110828,
+        "baselineBytes": 341671,
+        "baselineGzipBytes": 103592
+      },
+      "de": {
+        "totalBytes": 364690,
+        "totalGzipBytes": 110884,
+        "baselineBytes": 342047,
+        "baselineGzipBytes": 103634
+      },
+      "fr": {
+        "totalBytes": 364977,
+        "totalGzipBytes": 111122,
+        "baselineBytes": 342291,
+        "baselineGzipBytes": 103850
+      },
+      "es": {
+        "totalBytes": 364319,
+        "totalGzipBytes": 110891,
+        "baselineBytes": 341678,
+        "baselineGzipBytes": 103654
+      }
+    },
+    "theme": {
+      "enabled": false,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 1820134,
+    "totalGzipBytes": 553244
+  },
+  "zorro-tailwind-themed": {
+    "baselineBytes": 9511616,
+    "baselineGzipBytes": 1674008,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 1924059,
+        "totalGzipBytes": 341365,
+        "baselineBytes": 1900275,
+        "baselineGzipBytes": 333794
+      },
+      "it": {
+        "totalBytes": 1926629,
+        "totalGzipBytes": 342700,
+        "baselineBytes": 1902585,
+        "baselineGzipBytes": 334964
+      },
+      "de": {
+        "totalBytes": 1926941,
+        "totalGzipBytes": 342768,
+        "baselineBytes": 1902954,
+        "baselineGzipBytes": 335002
+      },
+      "fr": {
+        "totalBytes": 1927276,
+        "totalGzipBytes": 343019,
+        "baselineBytes": 1903210,
+        "baselineGzipBytes": 335223
+      },
+      "es": {
+        "totalBytes": 1926610,
+        "totalGzipBytes": 342759,
+        "baselineBytes": 1902592,
+        "baselineGzipBytes": 335025
+      }
+    },
+    "theme": {
+      "enabled": true,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 9631515,
+    "totalGzipBytes": 1712611
+  },
+  "zorro-tailwind-unthemed": {
+    "baselineBytes": 9497032,
+    "baselineGzipBytes": 1668384,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 1919612,
+        "totalGzipBytes": 339861,
+        "baselineBytes": 1897369,
+        "baselineGzipBytes": 332676
+      },
+      "it": {
+        "totalBytes": 1922126,
+        "totalGzipBytes": 341162,
+        "baselineBytes": 1899665,
+        "baselineGzipBytes": 333837
+      },
+      "de": {
+        "totalBytes": 1922466,
+        "totalGzipBytes": 341221,
+        "baselineBytes": 1900041,
+        "baselineGzipBytes": 333880
+      },
+      "fr": {
+        "totalBytes": 1922753,
+        "totalGzipBytes": 341441,
+        "baselineBytes": 1900285,
+        "baselineGzipBytes": 334089
+      },
+      "es": {
+        "totalBytes": 1922107,
+        "totalGzipBytes": 341222,
+        "baselineBytes": 1899672,
+        "baselineGzipBytes": 333902
+      }
+    },
+    "theme": {
+      "enabled": false,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 9609064,
+    "totalGzipBytes": 1704907
+  },
+  "zorro-themed": {
+    "baselineBytes": 9511341,
+    "baselineGzipBytes": 1673843,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 1924004,
+        "totalGzipBytes": 341336,
+        "baselineBytes": 1900220,
+        "baselineGzipBytes": 333761
+      },
+      "it": {
+        "totalBytes": 1926574,
+        "totalGzipBytes": 342671,
+        "baselineBytes": 1902530,
+        "baselineGzipBytes": 334931
+      },
+      "de": {
+        "totalBytes": 1926886,
+        "totalGzipBytes": 342739,
+        "baselineBytes": 1902899,
+        "baselineGzipBytes": 334969
+      },
+      "fr": {
+        "totalBytes": 1927221,
+        "totalGzipBytes": 342991,
+        "baselineBytes": 1903155,
+        "baselineGzipBytes": 335190
+      },
+      "es": {
+        "totalBytes": 1926555,
+        "totalGzipBytes": 342732,
+        "baselineBytes": 1902537,
+        "baselineGzipBytes": 334992
+      }
+    },
+    "theme": {
+      "enabled": true,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 9631240,
+    "totalGzipBytes": 1712469
+  },
+  "zorro-unthemed": {
+    "baselineBytes": 9496757,
+    "baselineGzipBytes": 1668219,
+    "localeTotals": {
+      "en": {
+        "totalBytes": 1919557,
+        "totalGzipBytes": 339830,
+        "baselineBytes": 1897314,
+        "baselineGzipBytes": 332643
+      },
+      "it": {
+        "totalBytes": 1922071,
+        "totalGzipBytes": 341132,
+        "baselineBytes": 1899610,
+        "baselineGzipBytes": 333804
+      },
+      "de": {
+        "totalBytes": 1922411,
+        "totalGzipBytes": 341198,
+        "baselineBytes": 1899986,
+        "baselineGzipBytes": 333847
+      },
+      "fr": {
+        "totalBytes": 1922698,
+        "totalGzipBytes": 341411,
+        "baselineBytes": 1900230,
+        "baselineGzipBytes": 334056
+      },
+      "es": {
+        "totalBytes": 1922052,
+        "totalGzipBytes": 341193,
+        "baselineBytes": 1899617,
+        "baselineGzipBytes": 333869
+      }
+    },
+    "theme": {
+      "enabled": false,
+      "light": {
+        "rules": 5,
+        "bytes": 4514,
+        "gzipBytes": 474,
+        "sha256": "4e4293d833bf00d983609335bf3bd645b6c95f6a1965bdca7d882cebea50cc1b"
+      },
+      "dark": {
+        "rules": 5,
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "localeTotals": {
+        "en": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "it": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "de": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "fr": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        },
+        "es": {
+          "light": {
+            "rules": 1,
+            "bytes": 902,
+            "gzipBytes": 435,
+            "sha256": "010c937bf3b92efb2f1c2d20354192d825b58f29d82232f9b72f86980b2213ee"
+          },
+          "dark": {
+            "rules": 1,
+            "bytes": 443,
+            "gzipBytes": 245,
+            "sha256": "11f3d51d9f4a45a9a9861a09bd58f7c224b4d38e551b43e95d6a17e8d8dd6a9d"
+          }
+        }
+      }
+    },
+    "totalBytes": 9608789,
+    "totalGzipBytes": 1704764
+  }
+}

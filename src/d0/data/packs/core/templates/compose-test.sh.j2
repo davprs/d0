@@ -214,7 +214,8 @@ until curl --insecure --fail --silent --show-error "$base/healthz" >/dev/null 2>
   test "$attempts" -lt 60
   sleep 1
 done
-curl --insecure --fail --silent --show-error "$base/" | grep -q '<app-root'
+curl --insecure --fail --silent --show-error --dump-header "$work/unverified.headers" "$base/" | grep -q '<app-root'
+! grep -qi '^Strict-Transport-Security:' "$work/unverified.headers"
 docker compose -f compose.yaml exec -T frontend sh -c 'test "$(id -u)" = 1000 && test -r /run/d0-tls/tls.crt && test -r /run/d0-tls/tls.key'
 docker compose -f compose.yaml exec -T api python - "$port" <<'PY'
 import socket
@@ -274,7 +275,9 @@ PY
 make render
 docker compose -f compose.yaml up -d --force-recreate frontend
 sleep 2
-test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' "$base/")" = 403
+{% if "angular-ssr" in modules %}docker compose -f compose.yaml exec -T frontend sh /usr/local/bin/d0-frontend-healthcheck /healthz/ready
+{% else %}docker compose -f compose.yaml exec -T frontend sh /usr/local/bin/d0-frontend-healthcheck
+{% endif %}test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' "$base/")" = 403
 test "$(frontend_status 192.0.2.10)" = 403
 proxy_networks=$(docker compose -f compose.yaml config --format json | python -c 'import json,sys; print(" ".join(sorted(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith(("_backend", "_edge")))))')
 trusted_cidrs=$(docker network inspect $proxy_networks | python -c 'import json,sys; print(json.dumps([network["IPAM"]["Config"][0]["Subnet"] for network in json.load(sys.stdin)]))')

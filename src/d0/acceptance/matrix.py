@@ -81,6 +81,15 @@ class CheckDefinition:
         selected_modules = {*selection.features, *selection.variant_map.values()}
         return self.requires_feature is None or self.requires_feature in selected_modules
 
+    def required_for(self, *, applicable: bool, live: bool) -> bool:
+        if applicable and self.live:
+            return live
+        return self.required
+
+    @property
+    def requires_browser_evidence(self) -> bool:
+        return self.live and self.ref == "angular/production-browser"
+
 
 @dataclass(frozen=True)
 class Configuration:
@@ -244,6 +253,7 @@ def _validate_check_fields(pack: str, name: str, value: JsonObject) -> None:
     if set(value) != expected:
         raise ContractError(
             f"check fields for {pack}/{name} must be exactly {sorted(expected)} for {kind}"
+            + (" with optional live" if kind == "subprocess" else "")
         )
 
 

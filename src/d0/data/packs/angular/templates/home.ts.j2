@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { Component{% if "ui-spartan" in modules %}, ElementRef{% endif %}, ViewChild, signal } from '@angular/core';
+{% if "ui-zorro" in modules %}import { NzModalComponent, NzModalModule } from 'ng-zorro-antd/modal';
+{% endif %}{% if "ui-primeng" in modules %}import { DialogModule } from 'primeng/dialog';
+{% endif %}import { UiButton } from './ui-button';
+
+@Component({
+  imports: [UiButton{% if "ui-zorro" in modules %}, NzModalModule{% endif %}{% if "ui-primeng" in modules %}, DialogModule{% endif %}],
+  selector: 'app-home',
+  styleUrl: './home.css',
+  templateUrl: './home.html',
+})
+export class Home {
+  @ViewChild('openDialogButton') private openDialogButton?: UiButton;
+{% if "ui-spartan" in modules %}  @ViewChild('demoDialog') private dialog?: ElementRef<HTMLDialogElement>;
+{% endif %}{% if "ui-zorro" in modules %}  @ViewChild('demoDialog') private dialog?: NzModalComponent;
+{% endif %}  protected readonly title = '{{ project.name }}';
+  protected readonly status = signal($localize`:@@readiness.initial:Not checked`);
+  protected readonly checking = signal(false);
+  protected readonly checkingLabel = $localize`:@@readiness.checking:Checking readiness…`;
+  protected dialogVisible = false;
+
+  protected async checkReadiness(): Promise<void> {
+    this.checking.set(true);
+    this.status.set($localize`:@@readiness.checking:Checking readiness…`);
+    try {
+      const response = await fetch('/api/v1/ready', { headers: { Accept: 'application/json' } });
+      this.status.set(
+        response.ok
+          ? $localize`:@@readiness.ready:Application ready`
+          : $localize`:@@readiness.unready:A dependency is not ready`,
+      );
+    } catch {
+      this.status.set($localize`:@@readiness.unreachable:The API could not be reached`);
+    } finally {
+      this.checking.set(false);
+    }
+  }
+
+  protected openDialog(): void {
+{% if "ui-spartan" in modules %}    this.dialog?.nativeElement.showModal();
+{% else %}    this.dialogVisible = true;
+{% endif %}  }
+
+{% if "ui-spartan" in modules %}  protected trapDialogFocus(event: KeyboardEvent): void {
+    if (event.key !== 'Tab') return;
+    const dialog = this.dialog?.nativeElement;
+    if (!dialog) return;
+    const focusable = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    const first = focusable.at(0);
+    const last = focusable.at(-1);
+    if (!first || !last) {
+      event.preventDefault();
+      return;
+    }
+    const active = dialog.ownerDocument.activeElement;
+    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+{% endif %}{% if "ui-zorro" in modules %}  protected labelDialog(): void {
+    const dialog = this.dialog?.getElement();
+    dialog?.setAttribute('aria-label', $localize`:@@overlay.title:Accessible overlay`);
+  }
+
+{% endif %}  protected closeDialog(): void {
+{% if "ui-spartan" in modules %}    this.dialog?.nativeElement.close();
+{% else %}    this.dialogVisible = false;
+{% endif %}    this.openDialogButton?.focus();
+  }
+}

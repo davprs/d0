@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: angular-ssr
+variant_group: rendering
+dependencies: []
+artifacts: []
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        angular-ssr: {enabled: true, owner: angular-ssr}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        angular-ssr:
+          tests: {command: make smoke}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `angular-ssr`: Nginx edge and internal Node SSR with per-response style nonces and no shared user HTML
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Angular SSR Rendering Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        frontend:
+          module: angular-ssr
+          kind: stateless
+          port: 8080
+          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "${D0_TLS_ENABLED:-false}" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST $D0_SERVICE_FRONTEND_SSR_HOST $D0_CSP_UPGRADE $D0_TLS_LISTEN $D0_TLS_CERTIFICATE_DIRECTIVES $D0_HSTS $D0_ORIGIN_HOST_MAP $D0_REAL_IP_DIRECTIVES $D0_EXPOSURE_ALLOW_RULES'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
+          dependencies:
+            services: [api, frontend-ssr]
+          health:
+            startup:
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
+              start_period_seconds: 20
+            readiness:
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck, /healthz/ready]
+            liveness:
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
+          networks: [backend, edge]
+          exposure: public
+        frontend-ssr:
+          module: angular-ssr
+          kind: stateless
+          port: 8080
+          command: [node, dist/frontend/server/server.mjs]
+          health:
+            startup:
+              test: [CMD, node, /app/healthcheck.mjs]
+              start_period_seconds: 20
+            readiness:
+              test: [CMD, node, /app/healthcheck.mjs]
+            liveness:
+              test: [CMD, node, /app/healthcheck.mjs]
+          networks: [backend]
+          exposure: internal

@@ -97,6 +97,8 @@ def materialize(profile: ResolvedProfile, release: Release) -> dict[str, str]:
     for name in profile.modules:
         pack = release.packs[name]
         for artifact in pack.artifacts:
+            if not artifact.active(profile.modules):
+                continue
             if artifact.target in files:
                 raise GenerationError(
                     f"Output path '{artifact.target}' is declared by both "

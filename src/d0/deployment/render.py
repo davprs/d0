@@ -190,7 +190,7 @@ def _tls_secret_definitions(overlay: EnvironmentOverlay) -> dict[str, JsonObject
 def _compose_tls_mounts(overlay: EnvironmentOverlay, entry: Service) -> list[JsonObject]:
     if not overlay.tls.enabled:
         return []
-    ownership = {"uid": str(entry.user_id), "gid": str(entry.group_id), "mode": 0o440}
+    ownership = {"uid": str(entry.user_id), "gid": str(entry.group_id), "mode": 0o400}
     return [
         {
             "source": _TLS_CERTIFICATE_ALIAS,
@@ -254,6 +254,7 @@ def exposure_environment(
         "D0_EXPOSURE_ALLOW_RULES": " ".join(f"allow {cidr};" for cidr in allowlist),
         "D0_TLS_ENABLED": _string(overlay.tls.enabled),
         "D0_TLS_VERIFY": _string(overlay.tls.verify),
+        "D0_HSTS": "max-age=31536000" if overlay.tls.enabled and overlay.tls.verify else "",
         "D0_TLS_LISTEN": "ssl" if overlay.tls.enabled else "",
         "D0_TLS_CERTIFICATE_DIRECTIVES": (
             "ssl_certificate /run/d0-tls/tls.crt; ssl_certificate_key /run/d0-tls/tls.key;"
@@ -405,6 +406,7 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             "labels": {
                 **_labels("service", name, service.module),
                 "d0.dev/exposure": service.exposure.value,
+                "d0.dev/run": overlay.namespace,
                 **_rollout_metadata(service, overlay),
             },
             "environment": _compose_environment(
@@ -484,6 +486,7 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
                 "labels": {
                     **_labels("volume", name, volume.module),
                     "d0.dev/owner": volume.owner,
+                    "d0.dev/run": overlay.namespace,
                 },
             }
             for name, volume in view.retained_volumes.items()
@@ -492,7 +495,10 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             name: {
                 "name": f"{overlay.namespace}_{name}",
                 "internal": network.internal,
-                "labels": _labels("network", name, network.module),
+                "labels": {
+                    **_labels("network", name, network.module),
+                    "d0.dev/run": overlay.namespace,
+                },
             }
             for name, network in view.networks.items()
             if any(name in entry.networks for entry in network_entries)
@@ -519,6 +525,7 @@ def _compose_job(
         "restart": "no",
         "labels": {
             **_labels("operational-job" if operational else "job", name, job.module),
+            "d0.dev/run": overlay.namespace,
             **_rollout_metadata(job, overlay),
         },
         "environment": _compose_environment(

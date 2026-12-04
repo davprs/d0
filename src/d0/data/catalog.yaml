@@ -7,7 +7,24 @@ base_pack: core
 packs:
   - core
   - api
+  - angular
   - angular-static
+  - angular-ssr
+  - ui-spartan
+  - ui-zorro
+  - ui-primeng
+  - theme
+  - tailwind
+  - locale-it
+  - locale-de
+  - locale-fr
+  - locale-es
   - postgres
   - redis
-variant_groups: {}
+variant_groups:
+  rendering:
+    members: [angular-static, angular-ssr]
+    default: angular-static
+  ui:
+    members: [ui-spartan, ui-zorro, ui-primeng]
+    default: ui-spartan

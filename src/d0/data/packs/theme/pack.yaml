@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: theme
+requires: [angular]
+artifacts:
+  - {source: templates/theme-bootstrap.js.j2, target: frontend/public/theme-bootstrap.js}
+  - {source: templates/theme.ts.j2, target: frontend/src/app/theme.ts}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        theme: {enabled: true, owner: theme}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        theme:
+          tests: {command: make browser-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `theme`: persistent System/Light/Dark selection with an external early bootstrap
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Theme Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

@@ -21,7 +21,15 @@ def test_normalized_profile_is_canonical_and_release_locked(tmp_path: Path) -> N
         load_profile(write_profile(tmp_path / "two.yaml", list(reversed(selected))))
     )
 
-    assert first.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert first.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     assert first.to_yaml() == second.to_yaml()
     assert first.schema_version == PROFILE_SCHEMA_VERSION
     assert first.pack_format == PACK_FORMAT_VERSION
@@ -36,7 +44,15 @@ def test_empty_feature_selection_resolves_the_complete_minimal_application() -> 
     normalized = Release.bundled().normalize(
         parse_profile({"schema_version": 1, "project": {"name": "empty"}, "modules": []})
     )
-    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert normalized.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
     assert normalized.dependencies["flask"] == "3.1.3"
     assert normalized.dependencies["@angular/core"] == "22.3.2"
 
@@ -49,7 +65,15 @@ def test_every_optional_module_dependency_closes_over_the_complete_application(
         {"schema_version": 1, "project": {"name": "sample"}, "modules": [module]}
     )
     normalized = Release.bundled().normalize(profile)
-    assert normalized.modules == ["angular-static", "api", "core", "postgres", "redis"]
+    assert normalized.modules == [
+        "angular",
+        "angular-static",
+        "api",
+        "core",
+        "postgres",
+        "redis",
+        "ui-spartan",
+    ]
 
 
 def test_unknown_module_is_rejected() -> None:

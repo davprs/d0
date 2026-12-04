@@ -1,0 +1,10 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { RenderMode, ServerRoute } from '@angular/ssr';
+
+export const serverRoutes: ServerRoute[] = [
+  {
+    path: '**',
+    renderMode: RenderMode.{% if "angular-ssr" in modules %}Server{% else %}Prerender{% endif %},
+  },
+];

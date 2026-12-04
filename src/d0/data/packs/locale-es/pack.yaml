@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: locale-es
+requires: [angular]
+artifacts:
+  - {source: templates/messages.es.xlf, target: frontend/src/locale/messages.es.xlf}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-es: {enabled: true, owner: locale-es}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-es:
+          tests: {command: make browser-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `locale-es`: complete Spanish AOT application locale
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Spanish Locale Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

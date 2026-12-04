@@ -1,0 +1,86 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+{% if "ui-zorro" in modules %}import { By } from '@angular/platform-browser';
+import { NzModalComponent } from 'ng-zorro-antd/modal';
+{% endif %}import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { afterEach, vi } from 'vitest';
+import { App } from './app';
+import { routes } from './app.routes';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter(routes), provideNoopAnimations()],
+    }).compileComponents();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('renders the selected runtime and component system', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('{{ project.name }}');
+    expect(compiled.textContent).toContain('{% if "ui-spartan" in modules %}Spartan NG{% elif "ui-zorro" in modules %}NG-ZORRO{% else %}PrimeNG{% endif %}');
+    expect(compiled.querySelector('#disabled-action button, button#disabled-action')?.hasAttribute('disabled')).toBe(true);
+  });
+
+{% if "ui-spartan" in modules %}  it('keeps Tab and Shift+Tab inside the native dialog', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const dialog = compiled.querySelector('dialog') as HTMLDialogElement;
+    dialog.setAttribute('open', '');
+    const close = compiled.querySelector('#close-dialog button') as HTMLButtonElement;
+    close.focus();
+    for (const shiftKey of [false, true]) {
+      const event = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      close.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(close);
+    }
+  });
+
+{% endif %}{% if "ui-zorro" in modules %}  it('gives the NG-ZORRO dialog its localized accessible name', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    (compiled.querySelector('#open-dialog button, button#open-dialog') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      expect(document.querySelector('nz-modal-container[role="dialog"]')).not.toBeNull();
+    });
+    const modal = fixture.debugElement.query(By.directive(NzModalComponent))
+      .componentInstance as NzModalComponent;
+    modal.nzAfterOpen.emit();
+    const dialog = document.querySelector('nz-modal-container[role="dialog"]');
+    expect(dialog?.getAttribute('aria-label')).toBe('Accessible overlay');
+    dialog?.remove();
+  });
+
+{% endif %}  it('reports readiness from the selected runtime', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    (compiled.querySelector('#primary-action button, button#primary-action') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Application ready');
+  });
+});

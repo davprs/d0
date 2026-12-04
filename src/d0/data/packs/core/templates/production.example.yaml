@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
+{% set rendering = "angular-ssr" if "angular-ssr" in modules else "angular-static" %}
 # References only. Replace image digests and environment-specific external references.
 environment: production
-modules: [{% if "api" in modules %}api, {% endif %}{% if "angular-static" in modules %}angular-static, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
+modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
 namespace: replace-with-project-namespace
 release: replace-with-release-name
 images:
 {% if modules == ["core"] %}  {}
 {% endif %}{% if "api" in modules %}  api: "example.invalid/d0-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-{% endif %}{% if "angular-static" in modules %}  frontend: "example.invalid/d0-frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if rendering in modules %}  frontend: "example.invalid/d0-frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "angular-ssr" in modules %}  frontend-ssr: "example.invalid/d0-frontend-ssr@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 {% endif %}{% if "postgres" in modules %}  postgres: "example.invalid/postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   postgres-init: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   postgres-migrate: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -20,8 +22,11 @@ resources:
 {% endif %}{% if "api" in modules %}  api:
     requests: {cpu: 250m, memory: 256Mi}
     limits: {cpu: "1", memory: 512Mi}
-{% endif %}{% if "angular-static" in modules %}  frontend:
+{% endif %}{% if rendering in modules %}  frontend:
     requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "angular-ssr" in modules %}  frontend-ssr:
+    requests: {cpu: 250m, memory: 256Mi}
     limits: {cpu: "1", memory: 512Mi}
 {% endif %}{% if "postgres" in modules %}  postgres:
     requests: {cpu: 250m, memory: 512Mi}
@@ -58,8 +63,8 @@ tls:
   verify: true
   certificate_secret: production-frontend-tls
 exposures:
-{% if "angular-static" not in modules %}  {}
-{% endif %}{% if "angular-static" in modules %}  frontend:
+{% if rendering not in modules %}  {}
+{% endif %}{% if rendering in modules %}  frontend:
     enabled: true
     host: "::"
     port: 443

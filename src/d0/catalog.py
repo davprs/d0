@@ -28,10 +28,20 @@ PACK_FORMAT_VERSION = 1
 
 
 class Artifact(StrictModel):
-    """A strict Jinja template copied to one tracked-source path."""
+    """A strict Jinja template copied to one tracked-source path when selected."""
 
     source: str
     target: str
+    when: str | list[str] | None = None
+    unless: str | list[str] | None = None
+
+    def active(self, modules: list[str]) -> bool:
+        """Return whether this conditional contribution belongs to the selection."""
+        required = [self.when] if isinstance(self.when, str) else self.when or []
+        excluded = [self.unless] if isinstance(self.unless, str) else self.unless or []
+        return all(module in modules for module in required) and not any(
+            module in modules for module in excluded
+        )
 
     @field_validator("source", "target")
     @classmethod
@@ -67,9 +77,10 @@ class ModulePack(StrictModel):
 
 
 class VariantGroup(StrictModel):
-    """A finite set from which no more than one member may be selected."""
+    """A finite set with an optional release-owned default and one selection at most."""
 
     members: list[str]
+    default: str | None = None
 
 
 class CatalogData(StrictModel):
@@ -215,6 +226,8 @@ class Release:
                 )
             if any(member not in self.packs for member in group.members):
                 raise ReleaseError(f"Variant group '{group_name}' references a missing Module Pack")
+            if group.default is not None and group.default not in group.members:
+                raise ReleaseError(f"Variant group '{group_name}' default is not a member")
 
     def normalize(self, profile: ProjectProfile) -> ResolvedProfile:
         """Resolve dependencies, variants, conflicts, and exact release locks."""
@@ -243,10 +256,12 @@ class Release:
                     f"selected: {', '.join(choices)}"
                 )
             if not choices and group_name in required_groups:
-                raise ProfileError(
-                    f"Variant group '{group_name}' requires exactly one of: "
-                    f"{', '.join(sorted(group.members))}"
-                )
+                if group.default is None:
+                    raise ProfileError(
+                        f"Variant group '{group_name}' requires exactly one of: "
+                        f"{', '.join(sorted(group.members))}"
+                    )
+                selected.add(group.default)
 
         for name in sorted(selected):
             for conflict in self.packs[name].conflicts:

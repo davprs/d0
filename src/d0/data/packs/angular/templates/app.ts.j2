@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import { Location } from '@angular/common';
+import { Component, LOCALE_ID, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+{% if "theme" in modules %}import { Theme, ThemePreference } from './theme';
+{% endif %}
+@Component({
+  imports: [RouterOutlet],
+  selector: 'app-root',
+  styleUrl: './app.css',
+  templateUrl: './app.html',
+})
+export class App {
+  protected readonly title = '{{ project.name }}';
+  protected readonly currentLocale = inject(LOCALE_ID);
+  private readonly location = inject(Location);
+{% if "theme" in modules %}  protected readonly theme = inject(Theme);
+{% endif %}
+  protected readonly locales = [
+    { id: 'en', label: 'English' },
+{% if "locale-it" in modules %}    { id: 'it', label: 'Italiano' },
+{% endif %}{% if "locale-de" in modules %}    { id: 'de', label: 'Deutsch' },
+{% endif %}{% if "locale-fr" in modules %}    { id: 'fr', label: 'Français' },
+{% endif %}{% if "locale-es" in modules %}    { id: 'es', label: 'Español' },
+{% endif %}  ];
+
+  protected localeHref(locale: string): string {
+    const current = this.location.path() || '/';
+    const withoutLocale =
+      this.currentLocale === 'en'
+        ? current
+        : current.replace(new RegExp(`^/${this.currentLocale}(?=/|$)`), '') || '/';
+    const suffix = withoutLocale === '/' ? '' : withoutLocale.replace(/^\//, '');
+    return `/${locale === 'en' ? '' : `${locale}/`}${suffix}`;
+  }
+{% if "theme" in modules %}
+  protected selectTheme(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value as ThemePreference;
+    this.theme.select(value);
+  }
+{% endif %}}

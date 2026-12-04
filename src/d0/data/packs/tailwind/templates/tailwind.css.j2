@@ -1,0 +1,9 @@
+/* SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+@import "tailwindcss/utilities";
+{% if "ui-primeng" in modules %}@import "tailwindcss-primeui";
+{% endif %}/* Utilities extend the selected library; semantic tokens remain the theme contract. */
+:root {
+  /* Preserve Tailwind's spacing unit without importing its theme or preflight. */
+  --spacing: var(--d0-space-1);
+}

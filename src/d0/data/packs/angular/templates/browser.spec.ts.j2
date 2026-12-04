@@ -1,0 +1,382 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type APIResponse, type Page } from '@playwright/test';
+
+{% set locale_metadata = {
+  "it": {"label": "Italiano", "check": "Verifica disponibilità", "missing": "Questo percorso non esiste."},
+  "de": {"label": "Deutsch", "check": "Bereitschaft prüfen", "missing": "Diese Route existiert nicht."},
+  "fr": {"label": "Français", "check": "Vérifier la disponibilité", "missing": "Cette route n'existe pas."},
+  "es": {"label": "Español", "check": "Comprobar disponibilidad", "missing": "Esta ruta no existe."}
+} %}
+
+{% if "angular-ssr" in modules %}async function expectSsrDocument(response: APIResponse, status = 200) {
+  expect(response.status()).toBe(status);
+  expect(response.headers()['cache-control']).toBe('no-store');
+  const csp = response.headers()['content-security-policy'] || '';
+  const nonce = /style-src 'self' 'nonce-([^']+)'/.exec(csp)?.[1];
+  expect(nonce).toBeTruthy();
+  const html = await response.text();
+  expect(html).toContain('ng-server-context="ssr"');
+  expect(html).toContain(`data-csp-nonce="${nonce}"`);
+  for (const match of html.matchAll(/<style\b([^>]*)>/g)) expect(match[1]).toContain(`nonce="${nonce}"`);
+  return { html, nonce };
+}
+
+{% endif %}async function boot(page: Page, path = '/') {
+  await page.goto(path);
+  await expect(page.locator('[data-hydration-probe]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+}
+
+async function accessibility(page: Page) {
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((animation) => animation.finished)));
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  expect(result.violations).toEqual([]);
+}
+
+test('first paint is themed before Angular and hydration reuses the emitted DOM', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+{% if "theme" in modules %}  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('d0.{{ project.name }}.theme', 'dark'));
+{% endif %}  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let delayed = false;
+  await page.route(/\/main-[^/]+\.js$/, async (route) => {
+    delayed = true;
+    await gate;
+    await route.continue();
+  });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForSelector('[data-hydration-probe]');
+{% if "theme" in modules %}    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme-ready', 'true');
+    const background = await page.locator('body').evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(background).toBe('rgb(16, 24, 32)');
+{% endif %}    expect(delayed).toBe(true);
+    await page.evaluate(() => {
+      const probe = document.querySelector('[data-hydration-probe]') as HTMLElement & { retained?: string };
+      probe.retained = 'same-node';
+    });
+    if (testInfo.project.name === 'chromium') {
+      await page.screenshot({ path: testInfo.outputPath('first-paint.png'), fullPage: true });
+    }
+  } finally {
+    release();
+  }
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('heading', { name: '{{ project.name }}', exact: true })).toBeVisible();
+  const tokens = await page.locator('html').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { space: style.getPropertyValue('--d0-space-4').trim(), tailwind: style.getPropertyValue('--spacing').trim() };
+  });
+  expect(tokens.space).toBe('1rem');
+{% if "tailwind" in modules and "ui-spartan" not in modules %}  expect(tokens.tailwind).toBe('.25rem');
+{% endif %}  expect(await page.evaluate(() => {
+    const probe = document.querySelector('[data-hydration-probe]') as HTMLElement & { retained?: string };
+    return probe.retained;
+  })).toBe('same-node');
+  expect(errors).toEqual([]);
+});
+
+test('readiness, disabled state, keyboard focus, and mobile layout work after hydration', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await boot(page);
+  const primary = page.getByRole('button', { name: 'Check readiness' });
+  await primary.focus();
+  await expect(primary).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Disabled action' })).toBeDisabled();
+  await primary.press('Enter');
+  await expect(page.getByText('Application ready')).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect(primary).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('overlay wraps focus, switches theme without downloads, and restores focus on Escape', async ({ page }) => {
+  await boot(page);
+  const styles: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'stylesheet') styles.push(request.url());
+  });
+  const opener = page.getByRole('button', { name: 'Open overlay' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Accessible overlay' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Close overlay' })).toBeFocused();
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement)), key).toBe(true);
+  }
+  await expect(page.locator('#open-dialog')).not.toBeFocused();
+{% if "theme" in modules %}  await page.locator('#theme-select').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(dialog).toBeVisible();
+{% endif %}  await dialog.getByRole('button', { name: 'Close overlay' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(styles).toEqual([]);
+});
+
+test('accessibility baseline has no automatically detectable WCAG A/AA violations', async ({ page }) => {
+  await boot(page);
+  await accessibility(page);
+  await page.getByRole('button', { name: 'Open overlay' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await accessibility(page);
+});
+
+test('response CSP, external bootstrap, and executable-inline-script absence are enforced', async ({ request }) => {
+  const first = await request.get('/');
+  expect(first.status()).toBe(200);
+  expect(first.headers()['permissions-policy']).toBe('camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+  const csp = first.headers()['content-security-policy'] || '';
+  expect(csp).toContain("script-src 'self'");
+  expect(csp).not.toContain('unsafe-eval');
+  expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+{% if "angular-ssr" in modules %}  expect(csp).toContain("style-src-attr 'unsafe-inline'");
+  expect(first.headers()['cache-control']).toBe('no-store');
+  const second = await request.get('/');
+  const nonce = /style-src 'self' 'nonce-([^']+)'/.exec(csp)?.[1];
+  const secondNonce = /style-src 'self' 'nonce-([^']+)'/.exec(second.headers()['content-security-policy'] || '')?.[1];
+  expect(nonce).toBeTruthy();
+  expect(secondNonce).toBeTruthy();
+  expect(secondNonce).not.toBe(nonce);
+{% else %}  expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+  expect(csp).not.toContain('style-src-attr');
+  expect(first.headers().vary).toContain('Accept-Language');
+{% endif %}  const html = await first.text();
+  const mainScript = /src="(main-[^"]+\.js)"/.exec(html)?.[1];
+  expect(mainScript).toBeTruthy();
+  const asset = await request.get(`/${mainScript}`);
+  expect(asset.status()).toBe(200);
+  expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  expect(html).not.toContain('ng-event-dispatch-contract');
+{% if "angular-ssr" in modules %}  expect(html).toContain('ng-server-context="ssr"');
+  expect(html).toContain(`data-csp-nonce="${nonce}"`);
+  for (const match of html.matchAll(/<style\b([^>]*)>/g)) expect(match[1]).toContain(`nonce="${nonce}"`);
+{% else %}  expect(html).toContain('ng-server-context="ssg"');
+  expect(html).not.toContain('data-csp-nonce');
+{% endif %}  const executableInline = [...html.matchAll(/<script\b([^>]*)>/g)].filter((match) => {
+    const attributes = match[1];
+    return !attributes.includes('src=') && !/type=["']application\/json["']/.test(attributes);
+  });
+  expect(executableInline).toEqual([]);
+{% if "theme" in modules %}  expect(html).toMatch(/<script[^>]+src="theme-bootstrap\.js"/);
+{% else %}  expect(html).not.toContain('theme-bootstrap.js');
+{% endif %}});
+
+test('CSP rejects eval and Function in an allowed external script', async ({ page }) => {
+  await page.route('/__d0_csp_probe.js', async (route) => {
+    await route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        window.d0CspEval = 'executed';
+        window.d0CspFunction = 'executed';
+        try { eval('true'); }
+        catch (error) { window.d0CspEval = error instanceof Error ? error.name : 'unknown'; }
+        try { new Function('return true')(); }
+        catch (error) { window.d0CspFunction = error instanceof Error ? error.name : 'unknown'; }
+      `,
+    });
+  });
+  await boot(page);
+  await page.addScriptTag({ url: '/__d0_csp_probe.js' });
+  const result = await page.evaluate(() => {
+    type CspWindow = Window & { d0CspEval?: string; d0CspFunction?: string };
+    const target = window as CspWindow;
+    return { eval: target.d0CspEval, function: target.d0CspFunction };
+  });
+  expect(result).toEqual({ eval: 'EvalError', function: 'EvalError' });
+});
+
+test('only fingerprinted assets receive immutable caching', async ({ request }) => {
+  const documentResponse = await request.get('/');
+  const html = await documentResponse.text();
+  expect(documentResponse.headers()['cache-control']).toBe('{% if "angular-ssr" in modules %}no-store{% else %}no-cache{% endif %}');
+  const assetNames = [
+    /src="(main-[^"]+\.js)"/.exec(html)?.[1],
+    /href="(styles-[^"]+\.css)"/.exec(html)?.[1],
+  ];
+  for (const name of assetNames) {
+    expect(name).toBeTruthy();
+    const response = await request.get(`/${name}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  }
+{% if "theme" in modules %}  const bootstrap = await request.get('/theme-bootstrap.js');
+  expect(bootstrap.status()).toBe(200);
+  expect(bootstrap.headers()['cache-control']).toBe('no-cache');
+{% endif %}  const favicon = await request.get('/favicon.svg');
+  expect(favicon.status()).toBe(200);
+  expect(favicon.headers()['cache-control']).toBe('no-cache');
+{% if "angular-ssr" in modules %}  await expectSsrDocument(await request.get('/main-abcdefgh.js'), 404);
+{% endif %}{% if "angular-static" in modules %}  for (const name of [
+    'main.abcdefgh.js',
+    'main-abcdefghXjs',
+    'main-abc.js',
+    'main-abcdefghi.js',
+    'main-abcdefgh.js.backup',
+    'theme-bootstrap.js',
+  ]) {
+    const response = await request.get(`/${name}`);
+    expect(response.headers()['cache-control']).toBe('no-cache');
+  }
+{% endif %}});
+
+test('CSP prevents inline script injection and blocks eval and external script', async ({ page }) => {
+  await boot(page);
+  const result = await page.evaluate(async () => {
+    const target = window as Window & { d0Inline?: boolean; d0Eval?: boolean; d0External?: boolean };
+    const inline = document.createElement('script');
+    inline.textContent = 'window.d0Inline = true;';
+    document.body.appendChild(inline);
+    const evaluate = document.createElement('script');
+    evaluate.textContent = "window.d0Eval = eval('true');";
+    document.body.appendChild(evaluate);
+    const external = document.createElement('script');
+    external.src = 'https://example.invalid/payload.js';
+    document.body.appendChild(external);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return { inline: target.d0Inline === true, eval: target.d0Eval === true, external: target.d0External === true };
+  });
+  expect(result).toEqual({ inline: false, eval: false, external: false });
+});
+
+{% if "theme" in modules %}test('system, explicit, corrupt, blocked, and failed-bootstrap states retain usable output', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('d0.{{ project.name }}.theme') === null) localStorage.setItem('d0.{{ project.name }}.theme', 'invalid');
+  });
+  await boot(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme-preference', 'system');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.locator('#theme-select').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => localStorage.getItem('d0.{{ project.name }}.theme'))).toBe('dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => localStorage.getItem('d0.theme'))).toBeNull();
+
+  const synchronized = await page.context().newPage();
+  await boot(synchronized);
+  await synchronized.locator('#theme-select').selectOption('light');
+  await expect(synchronized.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await synchronized.close();
+
+  const blocked = await page.context().newPage();
+  await blocked.addInitScript(() => {
+    Storage.prototype.getItem = () => { throw new DOMException('Blocked', 'SecurityError'); };
+    Storage.prototype.setItem = () => { throw new DOMException('Blocked', 'SecurityError'); };
+  });
+  await boot(blocked);
+  await blocked.locator('#theme-select').selectOption('dark');
+  await expect(blocked.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await blocked.close();
+
+  const failed = await page.context().newPage();
+  await failed.emulateMedia({ colorScheme: 'dark' });
+  await failed.route('**/theme-bootstrap.js', (route) => route.abort());
+  await boot(failed);
+  await expect(failed.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(failed.locator('html')).toHaveAttribute('data-theme-ready', 'false');
+  await failed.locator('#theme-select').selectOption('dark');
+  await expect(failed.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await failed.close();
+});
+{% endif %}
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}test('{{ locale }} Accept-Language negotiation honors quality, order, wildcards, exclusions, and case', async ({ request }) => {
+  const cases = [
+    { header: '{{ locale }}', location: '/{{ locale }}/' },
+    { header: 'zz,{{ locale }};q=0.5', location: '/{{ locale }}/' },
+    { header: '{{ locale|upper }}-{{ locale|upper }};q=0.9', location: '/{{ locale }}/' },
+    { header: '{{ locale }};q=0.9,en;q=0.8', location: '/{{ locale }}/' },
+    { header: 'en;q=0.9,{{ locale }};q=0.8', location: null },
+    { header: '{{ locale }},en', location: '/{{ locale }}/' },
+    { header: 'en,{{ locale }}', location: null },
+    { header: '{{ locale }}-{{ locale }};q=0,{{ locale }};q=0.8', location: null },
+    { header: '{{ locale }};q=0,{{ locale }}-{{ locale }};q=0.8', location: '/{{ locale }}/' },
+    { header: '{{ locale }}-{{ locale }};q=0,{{ locale }};q=0', location: null },
+    { header: '{{ locale }};q=0', location: null },
+    { header: '{{ locale }};q=0,*;q=0.7', location: null },
+    { header: '*;q=0.7,{{ locale }};q=0.4', location: null },
+    { header: '*;q=0', location: null },
+  ];
+  for (const entry of cases) {
+    const response = await request.get('/', {
+      headers: { 'Accept-Language': entry.header },
+      maxRedirects: 0,
+    });
+    expect(response.headers().vary, entry.header).toContain('Accept-Language');
+    expect(response.headers()['cache-control'], entry.header).toBe('{% if "angular-ssr" in modules %}no-store{% else %}no-cache{% endif %}');
+    if (entry.location) {
+      expect([302, 307], entry.header).toContain(response.status());
+      expect(response.headers().location, entry.header).toBe(entry.location);
+    } else {
+      expect(response.status(), entry.header).toBe(200);
+      expect(await response.text(), entry.header).toContain('lang="en" dir="ltr"');
+    }
+  }
+  const explicit = await request.get('/{{ locale }}/', { headers: { 'Accept-Language': 'zz' }, maxRedirects: 0 });
+{% if "angular-ssr" in modules %}  const localized = await expectSsrDocument(explicit);
+  expect(localized.html).toContain('lang="{{ locale }}" dir="ltr"');
+  const repeated = await expectSsrDocument(await request.get('/{{ locale }}/'));
+  expect(repeated.nonce).not.toBe(localized.nonce);
+{% else %}  expect(explicit.status()).toBe(200);
+  expect(await explicit.text()).toContain('lang="{{ locale }}" dir="ltr"');
+{% endif %}});
+{% endfor %}test('English deep links and genuine not-found responses are routable', async ({ page, request }) => {
+  const deep = await request.get('/deep/link');
+  expect(deep.status()).toBe(200);
+{% if "angular-static" in modules %}  expect(await deep.text()).toContain('<app-root');
+{% endif %}  await page.goto('/deep/link');
+  await expect(page.getByRole('heading', { name: '{{ project.name }}', exact: true })).toBeVisible();
+  const missing = await request.get('/not-a-route');
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain('This route does not exist.');
+  await page.goto('/not-a-route');
+  await expect(page.getByText('This route does not exist.')).toBeVisible();
+  const unsupported = await request.get('/', { headers: { 'Accept-Language': 'zz' } });
+  expect(unsupported.status()).toBe(200);
+  expect(await unsupported.text()).toContain('lang="en" dir="ltr"');
+});
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}{% set details = locale_metadata[locale] %}test('{{ locale }} deep links, navigation, and genuine not-found responses are routable', async ({ page, request }) => {
+  const negotiated = await request.get('/', { headers: { 'Accept-Language': '{{ locale }}-{{ locale|upper }},{{ locale }};q=0.9' }, maxRedirects: 0 });
+  expect([302, 307]).toContain(negotiated.status());
+  expect(negotiated.headers().location).toBe('/{{ locale }}/');
+  const explicit = await request.get('/{{ locale }}/', { headers: { 'Accept-Language': 'zz' } });
+{% if "angular-ssr" in modules %}  expect((await expectSsrDocument(explicit)).html).toContain('lang="{{ locale }}" dir="ltr"');
+{% else %}  expect(explicit.status()).toBe(200);
+  expect(await explicit.text()).toContain('lang="{{ locale }}" dir="ltr"');
+{% endif %}  const localizedDeep = await request.get('/{{ locale }}/deep/link');
+{% if "angular-ssr" in modules %}  expect((await expectSsrDocument(localizedDeep)).html).toContain("{{ details.check }}");
+{% else %}  expect(localizedDeep.status()).toBe(200);
+  expect(await localizedDeep.text()).toContain("{{ details.check }}");
+{% endif %}
+  await page.goto('/{{ locale }}/deep/link');
+  await expect(page.locator('html')).toHaveAttribute('lang', '{{ locale }}');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('button', { name: "{{ details.check }}" })).toBeVisible();
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/\/deep\/link\/?$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.getByRole('link', { name: '{{ details.label }}', exact: true }).click();
+  await expect(page).toHaveURL(/\/{{ locale }}\/deep\/link\/?$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', '{{ locale }}');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  const localizedMissing = await request.get('/{{ locale }}/not-a-route');
+  expect(localizedMissing.status()).toBe(404);
+  expect(await localizedMissing.text()).toContain("{{ details.missing }}");
+  await page.goto('/{{ locale }}/not-a-route');
+  await expect(page.getByText("{{ details.missing }}")).toBeVisible();
+});
+{% endfor %}

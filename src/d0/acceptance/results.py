@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import cast
@@ -49,6 +51,85 @@ class Artifact:
 
     def as_json(self) -> JsonObject:
         return {"path": self.path, "sha256": self.sha256}
+
+
+def _valid_theme_measurement(value: object) -> bool:
+    if not isinstance(value, dict):
+        return False
+    if any(type(value.get(key)) is not int for key in ("rules", "bytes", "gzipBytes")):
+        return False
+    digest = value.get("sha256")
+    return (
+        value["rules"] >= 1
+        and value["bytes"] >= 0
+        and value["gzipBytes"] >= 0
+        and isinstance(digest, str)
+        and re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+    )
+
+
+def _valid_locale_totals(value: object) -> bool:
+    return isinstance(value, dict) and all(
+        type(value.get(key)) is int and value[key] >= 0
+        for key in ("totalBytes", "totalGzipBytes", "baselineBytes", "baselineGzipBytes")
+    )
+
+
+def assert_frontend_evidence(name: str, path: Path) -> None:
+    """Require clean, attributable production-browser JSON at execution and aggregation."""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise AssertionError(f"invalid live browser evidence {name}: {error}") from error
+    if name.startswith("browser-"):
+        stats = document.get("stats") if isinstance(document, dict) else None
+        if not isinstance(stats, dict) or any(
+            type(stats.get(key)) is not int
+            for key in ("expected", "unexpected", "flaky", "skipped")
+        ):
+            raise AssertionError(f"Playwright stats are missing from {name}")
+        if (
+            stats["expected"] < 1
+            or stats["unexpected"] != 0
+            or stats["flaky"] != 0
+            or stats["skipped"] != 0
+        ):
+            raise AssertionError(f"Playwright did not record a clean PASS in {name}")
+        return
+
+    details = document if isinstance(document, dict) else {}
+    theme = details.get("theme")
+    locales = details.get("locales")
+    totals = details.get("localeTotals")
+    theme_totals = theme.get("localeTotals") if isinstance(theme, dict) else None
+    keys = ("totalBytes", "totalGzipBytes", "baselineBytes", "baselineGzipBytes")
+    if (
+        any(type(details.get(key)) is not int or details[key] < 1 for key in keys)
+        or not isinstance(locales, list)
+        or not locales
+        or any(not isinstance(locale, str) or not locale for locale in locales)
+        or len(set(locales)) != len(locales)
+        or not isinstance(theme, dict)
+        or not isinstance(theme.get("enabled"), bool)
+        or not _valid_theme_measurement(theme.get("light"))
+        or not _valid_theme_measurement(theme.get("dark"))
+        or not isinstance(totals, dict)
+        or set(totals) != set(locales)
+        or not isinstance(theme_totals, dict)
+        or set(theme_totals) != set(locales)
+    ):
+        raise AssertionError("frontend-build.json lacks complete size and theme evidence")
+    for locale in locales:
+        locale_theme = theme_totals[locale]
+        if (
+            not _valid_locale_totals(totals[locale])
+            or not isinstance(locale_theme, dict)
+            or not _valid_theme_measurement(locale_theme.get("light"))
+            or not _valid_theme_measurement(locale_theme.get("dark"))
+        ):
+            raise AssertionError(f"frontend-build.json lacks complete {locale} evidence")
+    if any(details[key] != sum(totals[locale][key] for locale in locales) for key in keys):
+        raise AssertionError("frontend-build.json global and per-locale totals differ")
 
 
 @dataclass(frozen=True)
@@ -177,6 +258,7 @@ def aggregate_results(
     result_paths: list[Path],
     source_revision: str,
     artifact_root: Path | None = None,
+    live: bool = False,
 ) -> JsonObject:
     """Accept exactly one complete, current, successful result per configuration."""
     errors: list[str] = []
@@ -234,20 +316,21 @@ def aggregate_results(
             if evidence is None:
                 continue
             check_prefix = f"{prefix}: {ref}"
-            if evidence.required != definition.required:
+            applicable = definition.applicable(configuration.selection)
+            expected_required = definition.required_for(applicable=applicable, live=live)
+            if evidence.required != expected_required:
                 errors.append(f"required flag mismatch for {check_prefix}")
             if evidence.quarantined:
                 errors.append(f"quarantined evidence is forbidden for {check_prefix}")
             if evidence.status == "FAIL":
                 errors.append(f"FAIL evidence for {check_prefix}; inspect redacted artifacts")
-            if definition.required and evidence.status == "NOT_RUN":
+            if expected_required and evidence.status == "NOT_RUN":
                 errors.append(f"required NOT_RUN evidence for {check_prefix}")
             if evidence.status == "PASS" and evidence.reason is not None:
                 errors.append(f"PASS evidence must not have a reason for {check_prefix}")
             if evidence.status != "PASS" and not evidence.reason:
                 errors.append(f"non-PASS evidence needs a reason for {check_prefix}")
 
-            applicable = definition.applicable(configuration.selection)
             if not applicable and evidence.status != "INAPPLICABLE":
                 errors.append(
                     f"pruned check must be INAPPLICABLE for {check_prefix}, got {evidence.status}"
@@ -273,7 +356,14 @@ def aggregate_results(
                 errors.append(
                     f"assertion retry or retried-into-success evidence for {check_prefix}"
                 )
-            _validate_artifacts(evidence, definition, check_prefix, artifact_root, errors)
+            _validate_artifacts(
+                evidence,
+                definition,
+                check_prefix,
+                configuration.id,
+                artifact_root,
+                errors,
+            )
         summaries.append(
             {
                 "id": configuration.id,
@@ -309,6 +399,7 @@ def _validate_artifacts(
     evidence: CheckEvidence,
     definition: CheckDefinition,
     prefix: str,
+    configuration_id: str,
     artifact_root: Path | None,
     errors: list[str],
 ) -> None:
@@ -318,6 +409,19 @@ def _validate_artifacts(
         and not evidence.artifacts
     ):
         errors.append(f"subprocess evidence has no captured log for {prefix}")
+    browser_artifacts: dict[str, str] = {}
+    if definition.requires_browser_evidence and evidence.status == "PASS":
+        artifact_paths = {artifact.path for artifact in evidence.artifacts}
+        for name in (
+            "browser-chromium.json",
+            "browser-firefox.json",
+            "browser-webkit.json",
+            "frontend-build.json",
+        ):
+            expected_path = f"artifacts/{configuration_id}/{name}"
+            browser_artifacts[expected_path] = name
+            if expected_path not in artifact_paths:
+                errors.append(f"live browser evidence is missing {name} for {prefix}")
     seen: set[str] = set()
     for artifact in evidence.artifacts:
         try:
@@ -325,6 +429,10 @@ def _validate_artifacts(
         except ValueError:
             errors.append(f"unsafe artifact path for {prefix}: {artifact.path}")
             continue
+        if browser_artifacts and not artifact.path.startswith(f"artifacts/{configuration_id}/"):
+            errors.append(
+                f"browser evidence escapes owning configuration for {prefix}: {artifact.path}"
+            )
         if artifact.path in seen:
             errors.append(f"duplicate artifact path for {prefix}: {artifact.path}")
             continue
@@ -332,14 +440,17 @@ def _validate_artifacts(
         if artifact_root is None:
             continue
         path = PurePosixPath(artifact.path)
-        local_path = artifact_root.joinpath(*path.parts)
         try:
-            contained = local_path.resolve().is_relative_to(artifact_root.resolve())
+            local_path = artifact_root.resolve().joinpath(*path.parts)
+            resolved_path = local_path.resolve()
+            contained = resolved_path.is_relative_to(artifact_root.resolve())
         except OSError as error:
             errors.append(f"cannot resolve artifact for {prefix}: {artifact.path}: {error}")
             continue
         if not contained:
             errors.append(f"artifact escapes evidence root for {prefix}: {artifact.path}")
+        elif browser_artifacts and resolved_path != local_path:
+            errors.append(f"browser evidence contains a symlink for {prefix}: {artifact.path}")
         elif not local_path.is_file():
             errors.append(f"missing artifact for {prefix}: {artifact.path}")
         else:
@@ -350,3 +461,8 @@ def _validate_artifacts(
             else:
                 if not matches:
                     errors.append(f"artifact hash mismatch for {prefix}: {artifact.path}")
+                elif artifact.path in browser_artifacts:
+                    try:
+                        assert_frontend_evidence(browser_artifacts[artifact.path], local_path)
+                    except AssertionError as error:
+                        errors.append(f"invalid aggregated browser evidence for {prefix}: {error}")

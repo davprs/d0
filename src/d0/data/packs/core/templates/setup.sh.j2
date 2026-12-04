@@ -32,7 +32,7 @@ write_secret restic-repository
 {% endif %}if [ ! -f .env.local ]; then
   {
     echo "# Generated once by make setup; local non-secret settings only."
-{% if "angular-static" in modules %}    echo "HTTP_PORT=8080"
+{% if "angular-static" in modules or "angular-ssr" in modules %}    echo "HTTP_PORT=8080"
 {% endif %}  } > .env.local
 fi
 chmod 600 .env.local

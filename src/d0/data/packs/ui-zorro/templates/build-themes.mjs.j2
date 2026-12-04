@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+// Independently compile stable Less entries, then scope dark selectors at build time.
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import less from 'less';
+import postcss from 'postcss';
+import prefixSelector from 'postcss-prefix-selector';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const packageRoot = join(root, 'node_modules', 'ng-zorro-antd');
+const output = join(root, 'src', 'generated', 'themes.css');
+const prefix = "html[data-theme='dark']";
+
+async function compile(entry) {
+  const filename = join(packageRoot, entry);
+  const source = await readFile(filename, 'utf8');
+  const result = await less.render(source, {
+    filename,
+    paths: [packageRoot],
+    javascriptEnabled: true,
+  });
+  return result.css;
+}
+
+const [light, dark] = await Promise.all([
+  compile('ng-zorro-antd.less'),
+  compile('ng-zorro-antd.dark.less'),
+]);
+const scopedDark = await postcss([
+  prefixSelector({
+    prefix,
+    transform: (_prefix, selector, prefixed) => {
+      const body = selector.replace(/^(html\s+body|:root\s+body|body)\b/, `${prefix} body`);
+      if (body !== selector) return body;
+      const rooted = selector.replace(/^(html|:root)\b/, prefix);
+      return rooted === selector ? prefixed : rooted;
+    },
+  }),
+]).process(dark, { from: undefined });
+
+const banner = '/* Generated locally from stable NG-ZORRO Less entries; do not edit. */\n';
+await mkdir(dirname(output), { recursive: true });
+await writeFile(output, `${banner}${light}\n${scopedDark.css}\n`);

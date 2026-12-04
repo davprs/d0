@@ -69,17 +69,17 @@ acceptance-shard: acceptance-matrix
 	uv run --frozen d0-acceptance shard --manifest "$(ACCEPTANCE_MANIFEST)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
 
 acceptance-run: acceptance-matrix
-	uv run --frozen d0-acceptance run-generator --manifest "$(ACCEPTANCE_MANIFEST)" --output-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
+	uv run --frozen d0-acceptance run-generator --manifest "$(ACCEPTANCE_MANIFEST)" --output-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)" $(if $(filter 1,$(LIVE)),--live,)
 
 acceptance-aggregate: acceptance-run
-	uv run --frozen d0-acceptance aggregate --manifest "$(ACCEPTANCE_MANIFEST)" --results-dir "$(ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(ACCEPTANCE_OUTPUT)/summary.json"
+	uv run --frozen d0-acceptance aggregate --manifest "$(ACCEPTANCE_MANIFEST)" --results-dir "$(ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(ACCEPTANCE_OUTPUT)/summary.json" $(if $(filter 1,$(LIVE)),--live,)
 
 acceptance-generator-run:
 	uv run --frozen d0-acceptance validate --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)"
-	uv run --frozen d0-acceptance run-generator --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)" --output-root "$(GENERATOR_ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
+	uv run --frozen d0-acceptance run-generator --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)" --output-root "$(GENERATOR_ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)" $(if $(filter 1,$(LIVE)),--live,)
 
 acceptance-generator-aggregate: acceptance-generator-run
-	uv run --frozen d0-acceptance aggregate --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)" --results-dir "$(GENERATOR_ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(GENERATOR_ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(GENERATOR_ACCEPTANCE_OUTPUT)/summary.json"
+	uv run --frozen d0-acceptance aggregate --manifest "$(GENERATOR_ACCEPTANCE_MANIFEST)" --results-dir "$(GENERATOR_ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(GENERATOR_ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(GENERATOR_ACCEPTANCE_OUTPUT)/summary.json" $(if $(filter 1,$(LIVE)),--live,)
 
 acceptance-check: acceptance-aggregate acceptance-generator-aggregate
 

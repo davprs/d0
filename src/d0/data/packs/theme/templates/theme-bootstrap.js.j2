@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+// Parser-blocking, same-origin theme initialization. No inline script or style.
+(() => {
+  const root = document.documentElement;
+  const valid = new Set(['system', 'light', 'dark']);
+  let preference = 'system';
+  let systemDark = false;
+
+  try {
+    const stored = window.localStorage.getItem('d0.{{ project.name }}.theme');
+    if (stored !== null && valid.has(stored)) preference = stored;
+  } catch {
+    // Missing, corrupt, and blocked storage retain the system fallback.
+  }
+  try {
+    systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    // A missing or blocked media API retains stable light output.
+  }
+
+  root.setAttribute(
+    'data-theme',
+    preference === 'system' ? (systemDark ? 'dark' : 'light') : preference,
+  );
+  root.setAttribute('data-theme-preference', preference);
+  root.setAttribute('data-theme-ready', 'true');
+})();

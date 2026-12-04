@@ -34,7 +34,12 @@ def source_revision() -> str:
         relative = raw_path.decode("utf-8", errors="surrogateescape")
         path = Path(relative)
         digest.update(raw_path + b"\0")
-        digest.update(oct(path.lstat().st_mode & 0o777).encode("ascii") + b"\0")
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            digest.update(b"deleted\0")
+            continue
+        digest.update(oct(mode & 0o777).encode("ascii") + b"\0")
         if path.is_symlink():
             digest.update(b"symlink\0" + os.readlink(path).encode() + b"\0")
         else:

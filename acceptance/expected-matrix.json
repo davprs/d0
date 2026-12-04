@@ -154,6 +154,10 @@
               "present": true
             },
             {
+              "path": "docker/frontend-healthcheck.sh",
+              "present": true
+            },
+            {
               "path": "docker/frontend.Dockerfile",
               "present": true
             },
@@ -163,6 +167,10 @@
             },
             {
               "path": "docker/nginx.conf",
+              "present": true
+            },
+            {
+              "path": "docker/nginx.js",
               "present": true
             },
             {
@@ -202,6 +210,38 @@
               "present": true
             },
             {
+              "path": "frontend/public/theme-bootstrap.js",
+              "present": false
+            },
+            {
+              "path": "frontend/scripts/artifact-baseline.json",
+              "present": true
+            },
+            {
+              "path": "frontend/scripts/build-themes.mjs",
+              "present": false
+            },
+            {
+              "path": "frontend/scripts/check-artifacts.mjs",
+              "present": true
+            },
+            {
+              "path": "frontend/scripts/check-artifacts.test.mjs",
+              "present": true
+            },
+            {
+              "path": "frontend/scripts/healthcheck.mjs",
+              "present": false
+            },
+            {
+              "path": "frontend/scripts/inspect-build.mjs",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.config.server.ts",
+              "present": true
+            },
+            {
               "path": "frontend/src/app/app.config.ts",
               "present": true
             },
@@ -211,6 +251,10 @@
             },
             {
               "path": "frontend/src/app/app.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/app.routes.server.ts",
               "present": true
             },
             {
@@ -226,7 +270,59 @@
               "present": true
             },
             {
+              "path": "frontend/src/app/home.css",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/home.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/home.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/not-found.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/not-found.ts",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/theme.ts",
+              "present": false
+            },
+            {
+              "path": "frontend/src/app/ui-adapter.css",
+              "present": true
+            },
+            {
+              "path": "frontend/src/app/ui-button.ts",
+              "present": true
+            },
+            {
               "path": "frontend/src/index.html",
+              "present": true
+            },
+            {
+              "path": "frontend/src/locale/messages.de.xlf",
+              "present": false
+            },
+            {
+              "path": "frontend/src/locale/messages.es.xlf",
+              "present": false
+            },
+            {
+              "path": "frontend/src/locale/messages.fr.xlf",
+              "present": false
+            },
+            {
+              "path": "frontend/src/locale/messages.it.xlf",
+              "present": false
+            },
+            {
+              "path": "frontend/src/main.server.ts",
               "present": true
             },
             {
@@ -234,8 +330,16 @@
               "present": true
             },
             {
+              "path": "frontend/src/server.ts",
+              "present": true
+            },
+            {
               "path": "frontend/src/styles.css",
               "present": true
+            },
+            {
+              "path": "frontend/src/tailwind.css",
+              "present": false
             },
             {
               "path": "frontend/tests/browser.spec.ts",
@@ -254,6 +358,10 @@
               "present": true
             },
             {
+              "path": "helm/application/Chart.yaml",
+              "present": false
+            },
+            {
               "path": "pyproject.toml",
               "present": true
             },
@@ -262,7 +370,23 @@
               "present": true
             },
             {
+              "path": "scripts/acceptance-exposure.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/acceptance-frontend.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/browser-test.sh",
+              "present": true
+            },
+            {
               "path": "scripts/compose-test.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/exposure-test.sh",
               "present": true
             },
             {
@@ -336,10 +460,6 @@
             {
               "path": "tests/test_postgres_operations.py",
               "present": true
-            },
-            {
-              "path": "helm/application/Chart.yaml",
-              "present": false
             }
           ],
           "kind": "pruning",

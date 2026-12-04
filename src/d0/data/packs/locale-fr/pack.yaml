@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: locale-fr
+requires: [angular]
+artifacts:
+  - {source: templates/messages.fr.xlf, target: frontend/src/locale/messages.fr.xlf}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-fr: {enabled: true, owner: locale-fr}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        locale-fr:
+          tests: {command: make browser-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `locale-fr`: complete French AOT application locale
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 French Locale Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.

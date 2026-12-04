@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+  <file source-language="en" target-language="fr" datatype="plaintext" original="ng2.template">
+    <body>
+      <trans-unit id="theme.label" datatype="html"><source>Theme</source><target>Thème</target></trans-unit>
+      <trans-unit id="theme.system" datatype="html"><source>System</source><target>Système</target></trans-unit>
+      <trans-unit id="theme.light" datatype="html"><source>Light</source><target>Clair</target></trans-unit>
+      <trans-unit id="theme.dark" datatype="html"><source>Dark</source><target>Sombre</target></trans-unit>
+      <trans-unit id="theme.effective" datatype="html"><source>Theme selection applies immediately.</source><target>La sélection du thème s'applique immédiatement.</target></trans-unit>
+      <trans-unit id="locale.selector" datatype="html"><source>Language</source><target>Langue</target></trans-unit>
+      <trans-unit id="home.eyebrow" datatype="html"><source>A clean starting point</source><target>Un point de départ épuré</target></trans-unit>
+      <trans-unit id="home.lede" datatype="html"><source>Your application is running from a production build. Verify its live readiness, then make this screen your own.</source><target>Votre application s'exécute à partir d'une compilation de production. Vérifiez sa disponibilité en direct, puis personnalisez cet écran.</target></trans-unit>
+      <trans-unit id="home.check" datatype="html"><source>Check readiness</source><target>Vérifier la disponibilité</target></trans-unit>
+      <trans-unit id="home.overlay" datatype="html"><source>Open overlay</source><target>Ouvrir la fenêtre</target></trans-unit>
+      <trans-unit id="home.disabled" datatype="html"><source>Disabled action</source><target>Action désactivée</target></trans-unit>
+      <trans-unit id="home.input" datatype="html"><source>Example input</source><target>Champ d'exemple</target></trans-unit>
+      <trans-unit id="home.inputValue" datatype="html"><source>Keyboard focus</source><target>Focus clavier</target></trans-unit>
+      <trans-unit id="home.status" datatype="html"><source>Ready for keyboard and touch input.</source><target>Prêt pour la saisie au clavier et tactile.</target></trans-unit>
+      <trans-unit id="home.live" datatype="html"><source>Live application</source><target>Application active</target></trans-unit>
+      <trans-unit id="home.statusTitle" datatype="html"><source>One check. No guesswork.</source><target>Une vérification. Aucune approximation.</target></trans-unit>
+      <trans-unit id="home.frontend" datatype="html"><source>Frontend</source><target>Frontend</target></trans-unit>
+      <trans-unit id="home.components" datatype="html"><source>Component system</source><target>Système de composants</target></trans-unit>
+      <trans-unit id="home.readiness" datatype="html"><source>Readiness</source><target>Disponibilité</target></trans-unit>
+      <trans-unit id="readiness.initial" datatype="html"><source>Not checked</source><target>Non vérifié</target></trans-unit>
+      <trans-unit id="readiness.checking" datatype="html"><source>Checking readiness…</source><target>Vérification de la disponibilité…</target></trans-unit>
+      <trans-unit id="readiness.ready" datatype="html"><source>Application ready</source><target>Application prête</target></trans-unit>
+      <trans-unit id="readiness.unready" datatype="html"><source>A dependency is not ready</source><target>Une dépendance n'est pas prête</target></trans-unit>
+      <trans-unit id="readiness.unreachable" datatype="html"><source>The API could not be reached</source><target>L'API est injoignable</target></trans-unit>
+      <trans-unit id="overlay.title" datatype="html"><source>Accessible overlay</source><target>Fenêtre accessible</target></trans-unit>
+      <trans-unit id="overlay.body" datatype="html"><source>Focus stays in this dialog until you close it.</source><target>Le focus reste dans cette fenêtre jusqu'à sa fermeture.</target></trans-unit>
+      <trans-unit id="overlay.close" datatype="html"><source>Close overlay</source><target>Fermer la fenêtre</target></trans-unit>
+      <trans-unit id="notfound.eyebrow" datatype="html"><source>Page not found</source><target>Page introuvable</target></trans-unit>
+      <trans-unit id="notfound.title" datatype="html"><source>This route does not exist.</source><target>Cette route n'existe pas.</target></trans-unit>
+      <trans-unit id="notfound.body" datatype="html"><source>Check the address or return to the application home.</source><target>Vérifiez l'adresse ou revenez à l'accueil de l'application.</target></trans-unit>
+      <trans-unit id="notfound.home" datatype="html"><source>Return home</source><target>Retour à l'accueil</target></trans-unit>
+    </body>
+  </file>
+</xliff>

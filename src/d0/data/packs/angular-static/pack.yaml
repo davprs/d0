@@ -2,31 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 pack_format: 1
 name: angular-static
-requires: [api]
-dependencies: ["@angular/cli", "@angular/core", "@playwright/test", "@spartan-ng/brain", "@spartan-ng/cli", nginx-image, node-image, playwright-image, tailwindcss]
-artifacts:
-  - {source: templates/package.json, target: frontend/package.json}
-  - {source: templates/package-lock.json, target: frontend/package-lock.json}
-  - {source: templates/angular.json, target: frontend/angular.json}
-  - {source: templates/tsconfig.json, target: frontend/tsconfig.json}
-  - {source: templates/tsconfig.app.json, target: frontend/tsconfig.app.json}
-  - {source: templates/tsconfig.spec.json, target: frontend/tsconfig.spec.json}
-  - {source: templates/editorconfig, target: frontend/.editorconfig}
-  - {source: templates/prettierrc, target: frontend/.prettierrc}
-  - {source: templates/main.ts, target: frontend/src/main.ts}
-  - {source: templates/index.html.j2, target: frontend/src/index.html}
-  - {source: templates/styles.css, target: frontend/src/styles.css}
-  - {source: templates/favicon.svg, target: frontend/public/favicon.svg}
-  - {source: templates/app.ts.j2, target: frontend/src/app/app.ts}
-  - {source: templates/app.html.j2, target: frontend/src/app/app.html}
-  - {source: templates/app.css, target: frontend/src/app/app.css}
-  - {source: templates/app.config.ts, target: frontend/src/app/app.config.ts}
-  - {source: templates/app.routes.ts, target: frontend/src/app/app.routes.ts}
-  - {source: templates/app.spec.ts.j2, target: frontend/src/app/app.spec.ts}
-  - {source: templates/playwright.config.ts, target: frontend/playwright.config.ts}
-  - {source: templates/browser.spec.ts.j2, target: frontend/tests/browser.spec.ts}
-  - {source: templates/frontend.Dockerfile.j2, target: docker/frontend.Dockerfile}
-  - {source: templates/nginx.conf.j2, target: docker/nginx.conf}
+variant_group: rendering
+dependencies: []
+artifacts: []
 merges:
   - target: config/modules.yaml
     kind: yaml
@@ -38,15 +16,15 @@ merges:
     value:
       modules:
         angular-static:
-          tests: {command: make test}
+          tests: {command: make smoke}
   - target: docs/modules.md
     kind: text
     value: |
-      - `angular-static`: Angular, Spartan NG and enforced-CSP Nginx static delivery
+      - `angular-static`: prerendered localized output served unchanged by Nginx
   - target: NOTICE
     kind: text
     value: |
-      d0 Angular Static Module Pack
+      d0 Angular Static Rendering Pack
       Copyright 2026 Davide Crisante and d0 contributors
       Licensed under Apache-2.0.
   - target: deploy/catalog.yaml
@@ -57,16 +35,16 @@ merges:
           module: angular-static
           kind: stateless
           port: 8080
-          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "$D0_TLS_ENABLED" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST $D0_CSP_UPGRADE $D0_TLS_LISTEN $D0_TLS_CERTIFICATE_DIRECTIVES $D0_ORIGIN_HOST_MAP $D0_REAL_IP_DIRECTIVES $D0_EXPOSURE_ALLOW_RULES'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
+          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "${D0_TLS_ENABLED:-false}" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST $D0_CSP_UPGRADE $D0_TLS_LISTEN $D0_TLS_CERTIFICATE_DIRECTIVES $D0_HSTS $D0_ORIGIN_HOST_MAP $D0_REAL_IP_DIRECTIVES $D0_EXPOSURE_ALLOW_RULES'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
           dependencies:
             services: [api]
           health:
             startup:
-              test: [CMD-SHELL, 'if [ "$D0_TLS_ENABLED" = "true" ]; then wget --no-check-certificate --header="Host: $D0_HEALTH_HOST" -q -O /dev/null https://127.0.0.1:8080/healthz; else wget --header="Host: $D0_HEALTH_HOST" -q -O /dev/null http://127.0.0.1:8080/healthz; fi']
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
               start_period_seconds: 20
             readiness:
-              test: [CMD-SHELL, 'if [ "$D0_TLS_ENABLED" = "true" ]; then wget --no-check-certificate --header="Host: $D0_HEALTH_HOST" -q -O /dev/null https://127.0.0.1:8080/healthz; else wget --header="Host: $D0_HEALTH_HOST" -q -O /dev/null http://127.0.0.1:8080/healthz; fi']
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
             liveness:
-              test: [CMD-SHELL, 'if [ "$D0_TLS_ENABLED" = "true" ]; then wget --no-check-certificate --header="Host: $D0_HEALTH_HOST" -q -O /dev/null https://127.0.0.1:8080/healthz; else wget --header="Host: $D0_HEALTH_HOST" -q -O /dev/null http://127.0.0.1:8080/healthz; fi']
+              test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
           networks: [backend, edge]
           exposure: public
