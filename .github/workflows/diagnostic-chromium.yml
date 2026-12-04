@@ -30,9 +30,8 @@ jobs:
           mkdir -p diagnostic &&
           printf '%s\n' 'schema_version: 1' 'project: {name: acceptance-fixture}' 'modules: [angular-static, ui-spartan]' > diagnostic/profile.yaml &&
           uv run d0 generate diagnostic/profile.yaml diagnostic/generated &&
-          cp .github/diagnostic/browser-network.spec.ts diagnostic/generated/frontend/tests/browser-network.spec.ts &&
-          cp .github/diagnostic/browser-cold-start.spec.ts diagnostic/generated/frontend/tests/browser-cold-start.spec.ts &&
-          sed -i 's/npx playwright test --output=/npx playwright test tests\/browser-network.spec.ts tests\/browser-cold-start.spec.ts --project=chromium --output=/' diagnostic/generated/scripts/kubernetes-test.sh
+          cp .github/diagnostic/browser-exact-first-paint.spec.ts diagnostic/generated/frontend/tests/browser-exact-first-paint.spec.ts &&
+          sed -i 's/npx playwright test --output=/DEBUG=pw:browser* npx playwright test tests\/browser-exact-first-paint.spec.ts --project=chromium --output=/' diagnostic/generated/scripts/kubernetes-test.sh
       - name: Run the Chromium navigation matrix once
         run: >-
           export PATH="$GITHUB_WORKSPACE/.venv/bin:$PATH" &&
@@ -44,4 +43,5 @@ jobs:
         with:
           name: chromium-navigation-diagnostic-${{ github.sha }}
           path: artifacts
+          include-hidden-files: true
           if-no-files-found: error
