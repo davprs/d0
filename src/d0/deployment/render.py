@@ -405,6 +405,7 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             "labels": {
                 **_labels("service", name, service.module),
                 "d0.dev/exposure": service.exposure.value,
+                "d0.dev/run": overlay.namespace,
                 **_rollout_metadata(service, overlay),
             },
             "environment": _compose_environment(
@@ -484,6 +485,7 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
                 "labels": {
                     **_labels("volume", name, volume.module),
                     "d0.dev/owner": volume.owner,
+                    "d0.dev/run": overlay.namespace,
                 },
             }
             for name, volume in view.retained_volumes.items()
@@ -492,7 +494,10 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
             name: {
                 "name": f"{overlay.namespace}_{name}",
                 "internal": network.internal,
-                "labels": _labels("network", name, network.module),
+                "labels": {
+                    **_labels("network", name, network.module),
+                    "d0.dev/run": overlay.namespace,
+                },
             }
             for name, network in view.networks.items()
             if any(name in entry.networks for entry in network_entries)
@@ -519,6 +524,7 @@ def _compose_job(
         "restart": "no",
         "labels": {
             **_labels("operational-job" if operational else "job", name, job.module),
+            "d0.dev/run": overlay.namespace,
             **_rollout_metadata(job, overlay),
         },
         "environment": _compose_environment(

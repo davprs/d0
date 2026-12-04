@@ -11,6 +11,7 @@ for engine in chromium firefox webkit; do
   rm -f "$evidence/browser-$engine.json" "$evidence/browser-$engine.log"
 done
 docker run --rm --network host \
+  --env BASE_URL \
   --volume "$PWD/frontend:/work" \
   --volume "$evidence:/evidence" \
   --workdir /work \

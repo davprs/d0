@@ -3,7 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 set -eu
 work=$(mktemp -d "${TMPDIR:-/tmp}/d0-exposure.XXXXXX")
-project=${COMPOSE_PROJECT_NAME:-$(python -c 'import yaml; print(yaml.safe_load(open("compose.yaml"))["name"])')}
+: "${D0_RUNTIME_NAMESPACE:?acceptance-exposure requires the per-run runtime namespace}"
+: "${D0_RUNTIME_OVERLAY:?acceptance-exposure requires the per-run runtime overlay}"
+project="$D0_RUNTIME_NAMESPACE"
 restore() {
   docker compose -f compose.yaml up --detach --no-deps --force-recreate frontend >/dev/null 2>&1 || true
   rm -rf "$work"
@@ -23,7 +25,7 @@ openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out tls.crt -days 1 -copy_extensions copy
 chmod 0444 tls.crt tls.key'
 
-python - "$work" "$project" "$https_port" <<'PY'
+python - "$work" "$project" <<'PY'
 from pathlib import Path
 import json
 import subprocess
@@ -32,7 +34,6 @@ import yaml
 
 work = Path(sys.argv[1])
 project = sys.argv[2]
-port = int(sys.argv[3])
 compose = yaml.safe_load(Path('compose.yaml').read_text())
 network_name = compose['networks']['edge'].get('name', f'{project}_edge')
 (work / 'edge-network').write_text(network_name)
@@ -45,39 +46,22 @@ for config in network['IPAM']['Config']:
     if gateway:
         # Published-port requests arrive from the gateway; other containers do not.
         allowlist.append(f'{gateway}/{128 if ":" in gateway else 32}')
-overlay = yaml.safe_load(Path('deploy/overlays/local.yaml').read_text())
-overlay['public_origins'] = [f'https://d0.test:{port}']
-overlay['tls'] = {
-    'enabled': True,
-    'verify': True,
-    'certificate_secret': 'local-acceptance-frontend-tls',
-}
-overlay['exposures']['frontend'].update({
-    'host': '127.0.0.1',
-    'port': port,
-    'allowlist': allowlist,
-})
-overlay['rollout_revision'] = 'acceptance-https-1'
-(work / 'overlay.yaml').write_text(yaml.safe_dump(overlay, sort_keys=False))
+(work / 'allowlist').write_text('\n'.join(allowlist) + '\n')
 PY
+set --
+while IFS= read -r cidr; do
+  set -- "$@" "$cidr"
+done < "$work/allowlist"
+python -m d0.acceptance.runtime exposure \
+  --overlay "$D0_RUNTIME_OVERLAY" \
+  --root "$PWD" \
+  --https-port "$https_port" \
+  --allowlist "$@" \
+  --certificate "$work/tls.crt" \
+  --private-key "$work/tls.key" \
+  --output "$work/overlay.yaml"
 python -m d0.deployment setup \
   --catalog deploy/catalog.yaml --overlay "$work/overlay.yaml" --output "$work/rendered"
-python - "$work" "$PWD" <<'PY'
-from pathlib import Path
-import sys
-import yaml
-
-work = Path(sys.argv[1])
-root = Path(sys.argv[2])
-path = work / 'rendered/compose.yaml'
-document = yaml.safe_load(path.read_text())
-for secret in document.get('secrets', {}).values():
-    if 'file' in secret:
-        secret['file'] = str(root / secret['file'])
-document['secrets']['_d0_tls_certificate'] = {'file': str(work / 'tls.crt')}
-document['secrets']['_d0_tls_private_key'] = {'file': str(work / 'tls.key')}
-path.write_text(yaml.safe_dump(document, sort_keys=False))
-PY
 
 docker compose --project-name "$project" --file "$work/rendered/compose.yaml" \
   up --detach --no-deps --force-recreate frontend

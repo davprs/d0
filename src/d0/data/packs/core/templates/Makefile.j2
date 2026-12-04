@@ -5,6 +5,9 @@ D0 = python -m d0.deployment
 CATALOG = deploy/catalog.yaml
 LOCAL = deploy/overlays/local.yaml
 PRODUCTION = deploy/overlays/production.yaml
+RUNTIME_OVERLAY = $(if $(D0_RUNTIME_OVERLAY),$(D0_RUNTIME_OVERLAY),$(LOCAL))
+RUNTIME_NAMESPACE = $(if $(D0_RUNTIME_NAMESPACE),$(D0_RUNTIME_NAMESPACE),{{ project.name }})
+RUNTIME_IMAGE_TAG = $(if $(D0_RUNTIME_NAMESPACE),$(D0_RUNTIME_NAMESPACE),local)
 COMPOSE = docker compose -f compose.yaml
 BACKEND_NETWORK = $(shell $(COMPOSE) config --format json | python -c 'import json,sys; print(next(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith("_backend")))')
 
@@ -14,28 +17,28 @@ help: ## Show applicable commands
 
 setup: ## Create local secrets once and render both targets through d0.deployment
 	@sh scripts/setup.sh
-	$(D0) setup --catalog $(CATALOG) --overlay $(LOCAL) --output .
+	$(D0) setup --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 
 render: setup ## Re-render Compose and Helm from the declarative catalog
 
 build: setup ## Build all local application and operations images
-	docker build --target runtime -t {{ project.name }}-api:local -f docker/api.Dockerfile .
-	docker build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
-	docker build --target runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
+	docker build --target runtime -t $(RUNTIME_NAMESPACE)-api:$(RUNTIME_IMAGE_TAG) -f docker/api.Dockerfile .
+	docker build -t $(RUNTIME_NAMESPACE)-postgres-operations:$(RUNTIME_IMAGE_TAG) -f docker/postgres-operations.Dockerfile .
+	docker build --target runtime -t $(RUNTIME_NAMESPACE)-frontend:$(RUNTIME_IMAGE_TAG) -f docker/frontend.Dockerfile .
 
 up: build ## Build and start the dependency-closed application through the shared engine
-	$(D0) compose-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
+	$(D0) compose-up --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 	$(COMPOSE) ps
 
 down: ## Stop workloads while preserving named volumes
-	$(D0) compose-down --catalog $(CATALOG) --overlay $(LOCAL) --output .
+	$(D0) compose-down --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 
 clean: ## Destroy only this Compose project's local data after confirmation
 	@echo "This destroys local volumes for this project only. Press Ctrl-C to abort."; sleep 5
 	$(COMPOSE) down --volumes --remove-orphans
 
 test: up ## Run real API tests against migrated PostgreSQL and authenticated Redis
-	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
+	docker build --target test -t $(RUNTIME_NAMESPACE)-api-test -f docker/api.Dockerfile .
 	docker run --rm --network $(BACKEND_NETWORK) \
 	  -e D0_SERVICE_POSTGRES_HOST=postgres -e D0_SERVICE_REDIS_HOST=redis \
 	  -e D0_SECRET_POSTGRES_ADMIN_FILE=/run/secrets/postgres-admin \
@@ -46,7 +49,7 @@ test: up ## Run real API tests against migrated PostgreSQL and authenticated Red
 	  -v "$(CURDIR)/.runtime/secrets/app-migration:/run/secrets/app-migration:ro" \
 	  -v "$(CURDIR)/.runtime/secrets/app-runtime:/run/secrets/app-runtime:ro" \
 	  -v "$(CURDIR)/.runtime/secrets/redis-credentials:/run/secrets/redis-credentials:ro" \
-	  {{ project.name }}-api-test
+	  $(RUNTIME_NAMESPACE)-api-test
 
 smoke: ## Exercise live HTTP, CRUD, static integrity, and security checks
 	@sh scripts/smoke.sh
@@ -69,19 +72,19 @@ kube-test: setup ## Run the owned Kubernetes/Gunicorn/Chromium acceptance lifecy
 	@sh scripts/kubernetes-test.sh
 
 kube-secrets: setup ## Provision local-cluster external Secrets from ignored local files
-	kubectl create namespace {{ project.name }} --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n {{ project.name }} create secret generic local-postgres-admin --from-file=credentials=.runtime/secrets/postgres-admin --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n {{ project.name }} create secret generic local-app-migration --from-file=credentials=.runtime/secrets/app-migration --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n {{ project.name }} create secret generic local-app-runtime --from-file=credentials=.runtime/secrets/app-runtime --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n {{ project.name }} create secret generic local-restic-repository --from-file=credentials=.runtime/secrets/restic-repository --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n {{ project.name }} create secret generic local-redis-credentials --from-file=credentials=.runtime/secrets/redis-credentials --dry-run=client -o yaml | kubectl apply -f -
+	kubectl create namespace $(RUNTIME_NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-postgres-admin --from-file=credentials=.runtime/secrets/postgres-admin --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-app-migration --from-file=credentials=.runtime/secrets/app-migration --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-app-runtime --from-file=credentials=.runtime/secrets/app-runtime --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-restic-repository --from-file=credentials=.runtime/secrets/restic-repository --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-redis-credentials --from-file=credentials=.runtime/secrets/redis-credentials --dry-run=client -o yaml | kubectl apply -f -
 
 helm-up: build kube-secrets ## Install/upgrade the generated chart through the shared engine
-	$(D0) helm-up --catalog $(CATALOG) --overlay $(LOCAL) --output .
+	$(D0) helm-up --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 
 helm-lint: setup ## Validate the engine-rendered module-conditional Helm chart
 	helm lint chart
-	helm template {{ project.name }} chart --namespace {{ project.name }} >/dev/null
+	helm template $(RUNTIME_NAMESPACE) chart --namespace $(RUNTIME_NAMESPACE) >/dev/null
 
 check-prod: ## Audit a real production overlay; examples never count as certification
 	@test -f $(PRODUCTION) || (echo 'Copy production.example.yaml to production.yaml and replace every example reference first.' >&2; exit 2)

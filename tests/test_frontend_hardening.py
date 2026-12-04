@@ -3,10 +3,12 @@
 
 """Generated frontend security, artifact-budget, and evidence regressions."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
 
+import yaml
 from conftest import write_profile
 
 from d0.generator import generate_project
@@ -30,6 +32,53 @@ def test_artifact_budget_rejects_locale_total_theme_and_identity_regressions() -
     assert "locale-only" in completed.stdout
 
 
+def test_acceptance_frontend_propagates_a_unique_typed_runtime_overlay(tmp_path: Path) -> None:
+    result = generate_project(
+        write_profile(
+            tmp_path / "profile.yaml",
+            ["angular-static", "ui-primeng"],
+            name="acceptance-fixture",
+        ),
+        tmp_path / "project",
+    )
+    root = result.destination
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    log = tmp_path / "make-environment"
+    (commands / "make").write_text(
+        """#!/bin/sh
+{
+  printf 'project=%s\\n' \"$COMPOSE_PROJECT_NAME\"
+  printf 'overlay=%s\\n' \"${D0_RUNTIME_OVERLAY:-}\"
+} > \"$D0_TEST_MAKE_ENVIRONMENT\"
+exit 23
+"""
+    )
+    (commands / "make").chmod(0o755)
+    environment = os.environ.copy()
+    environment["PATH"] = f"{commands}:{environment['PATH']}"
+    environment["D0_TEST_MAKE_ENVIRONMENT"] = str(log)
+    completed = subprocess.run(
+        ["/bin/sh", "scripts/acceptance-frontend.sh"],
+        cwd=root,
+        env=environment,
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert completed.returncode == 23, completed.stdout + completed.stderr
+    values = dict(line.split("=", 1) for line in log.read_text().splitlines())
+    namespace = values["project"]
+    assert namespace.startswith("acceptance-fixture-")
+    overlay_path = Path(values["overlay"])
+    overlay = yaml.safe_load(overlay_path.read_text())
+    assert overlay["namespace"] == namespace
+    assert overlay["release"] == namespace
+    assert overlay["images"]["api"] == f"{namespace}-api:{namespace}"
+    assert overlay["images"]["frontend"] == f"{namespace}-frontend:{namespace}"
+
+
 def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path: Path) -> None:
     for rendering in ("angular-static", "angular-ssr"):
         result = generate_project(
@@ -49,15 +98,19 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
         acceptance = (root / "scripts/acceptance-frontend.sh").read_text()
         assert "COMPOSE_PROJECT_NAME" in acceptance
         assert "up --detach --wait --wait-timeout 120" in acceptance
-        assert "down --remove-orphans --volumes" in acceptance
+        assert "down --remove-orphans --volumes" not in acceptance
+        assert "d0.acceptance.runtime preflight" in acceptance
+        assert "d0.acceptance.runtime verify" in acceptance
+        assert "d0.acceptance.runtime cleanup" in acceptance
         exposure = (root / "scripts/acceptance-exposure.sh").read_text()
         assert "compose['networks']['edge'].get('name', f'{project}_edge')" in exposure
         assert 'probe.bind(("127.0.0.1", 0))' in exposure
-        assert "overlay['public_origins'] = [f'https://d0.test:{port}']" in exposure
+        assert '--overlay "$D0_RUNTIME_OVERLAY"' in exposure
+        assert "deploy/overlays/local.yaml" not in exposure
         assert "8443" not in exposure
         assert "chmod 0444 tls.crt tls.key" in exposure
         assert "network['IPAM']['Config']" in exposure
-        assert "'allowlist': allowlist" in exposure
+        assert "(work / 'allowlist').write_text" in exposure
         exposure_test = (root / "scripts/exposure-test.sh").read_text()
         assert '--network "$D0_TEST_EDGE_NETWORK"' in exposure_test
         browser = (root / "frontend/tests/browser.spec.ts").read_text()
