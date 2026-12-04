@@ -182,7 +182,9 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
             step for step in steps if step.get("name") == "Start Calico-enabled Kubernetes"
         )
         live = next(step for step in steps if "required live evidence" in step.get("name", ""))
-        assert cluster["run"] == "minikube start --driver=docker --cni=calico --wait=all"
+        assert cluster["run"] == (
+            "minikube start --driver=docker --container-runtime=docker --cni=calico --wait=all"
+        )
         assert steps.index(cluster) < steps.index(live)
     downloads = [
         step["with"]
