@@ -243,14 +243,14 @@ def test_commands_execution_security_and_job_mounts_pass_both_artifact_audits(
             "target": "/run/d0-tls/tls.crt",
             "uid": "1000",
             "gid": "1000",
-            "mode": 0o440,
+            "mode": 0o400,
         },
         {
             "source": "_d0_tls_private_key",
             "target": "/run/d0-tls/tls.key",
             "uid": "1000",
             "gid": "1000",
-            "mode": 0o440,
+            "mode": 0o400,
         },
     ]
     assert compose["services"]["api"]["environment"]["D0_SERVICE_API_HOST"] == "api"

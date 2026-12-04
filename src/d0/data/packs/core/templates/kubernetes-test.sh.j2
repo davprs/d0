@@ -247,31 +247,34 @@ test "$(grep -ci '^Content-Security-Policy:' "$work/headers")" = 1
 grep -q '<app-root' "$work/index"
 status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
   -H 'Host: attacker.test' "$base/")
-test "$status" = 421
+test "$status" = {{ "403" if "angular-ssr" in modules else "421" }}
 curl_tls --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
-curl_tls --silent --dump-header "$work/redirect.headers" --output /dev/null \
+{% if "angular-static" in modules %}curl_tls --silent --dump-header "$work/redirect.headers" --output /dev/null \
   -H "Host: second.test:$port" "$redirect_base/redirect-check"
 grep -q ' 308 ' "$work/redirect.headers"
 grep -q "Location: https://second.test:$port/redirect-check" "$work/redirect.headers"
 status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
   -H 'Host: attacker.test' "$redirect_base/redirect-check")
 test "$status" = 421
+{% endif %}
 status=$(D0_TEST_CLIENT=192.0.2.11 curl_tls --silent --output /dev/null \
   --write-out '%{http_code}' "$base/")
 test "$status" = 403
 status=$(D0_TEST_CLIENT=192.0.2.10 curl_tls --silent --output /dev/null \
   --write-out '%{http_code}' "$base/")
 test "$status" = 200
+{% if "angular-static" in modules %}static_root=/usr/share/nginx/html
+{% else %}static_root=/app/dist/frontend/browser
+{% endif %}kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+  sh -c "cd $static_root && sha256sum -c /static.sha256"
 kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
-  sh -c 'cd /usr/share/nginx/html && sha256sum -c /static.sha256'
-kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
-  sh -c 'cd /usr/share/nginx/html && find . -type f -print | sed "s#^./##"' >"$work/static-files"
+  sh -c "cd $static_root && find . -type f -print | sed 's#^./##'" >"$work/static-files"
 mkdir -p "$work/static"
 while IFS= read -r relative; do
   mkdir -p "$(dirname "$work/static/$relative")"
   curl_tls --fail --silent --show-error "$base/$relative" --output "$work/static/$relative"
   expected=$(kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
-    sha256sum "/usr/share/nginx/html/$relative" | cut -d ' ' -f 1)
+    sha256sum "$static_root/$relative" | cut -d ' ' -f 1)
   actual=$(sha256sum "$work/static/$relative" | cut -d ' ' -f 1)
   test "$actual" = "$expected"
 done <"$work/static-files"

@@ -26,22 +26,28 @@ const allowedOrigins = new Set(
     return `${parsed.protocol}//${parsed.host}`.toLowerCase();
   }),
 );
-const clientNetworks = new BlockList();
-for (const cidr of JSON.parse(process.env['D0_EXPOSURE_ALLOWLIST'] || '[]') as string[]) {
-  const [network, prefixText, extra] = cidr.split('/');
-  const family = isIP(network);
-  const prefix = Number(prefixText);
-  if (
-    extra !== undefined ||
-    !family ||
-    !Number.isInteger(prefix) ||
-    prefix < 0 ||
-    prefix > (family === 4 ? 32 : 128)
-  ) {
-    throw new Error(`Invalid exposure allowlist CIDR: ${cidr}`);
+function loadNetworks(variable: string): BlockList {
+  const networks = new BlockList();
+  for (const cidr of JSON.parse(process.env[variable] || '[]') as string[]) {
+    const [network, prefixText, extra] = cidr.split('/');
+    const family = isIP(network);
+    const prefix = Number(prefixText);
+    if (
+      extra !== undefined ||
+      !family ||
+      !Number.isInteger(prefix) ||
+      prefix < 0 ||
+      prefix > (family === 4 ? 32 : 128)
+    ) {
+      throw new Error(`Invalid ${variable} CIDR: ${cidr}`);
+    }
+    networks.addSubnet(network, prefix, family === 4 ? 'ipv4' : 'ipv6');
   }
-  clientNetworks.addSubnet(network, prefix, family === 4 ? 'ipv4' : 'ipv6');
+  return networks;
 }
+
+const clientNetworks = loadNetworks('D0_EXPOSURE_ALLOWLIST');
+const trustedProxyNetworks = loadNetworks('D0_TRUSTED_PROXIES');
 const app = express();
 const angularApp = new AngularNodeAppEngine({ allowedHosts: [...allowedHosts] });
 const locales = [
@@ -108,6 +114,22 @@ function normalizedAddress(address: string | undefined): string {
   return /^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(value) ? value.slice(7) : value;
 }
 
+function clientAddress(remoteAddress: string | undefined, forwardedFor: string | string[] | undefined): string {
+  const remote = normalizedAddress(remoteAddress);
+  if (!isIP(remote) || !trustedProxyNetworks.check(remote)) return remote;
+  const header = Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor || '';
+  const values = header.split(',').map((value) => normalizedAddress(value.trim()));
+  if (values.some((value) => !isIP(value))) return remote;
+  let address = remote;
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    const candidate = values[index];
+    if (candidate === undefined) continue;
+    address = candidate;
+    if (!trustedProxyNetworks.check(address)) break;
+  }
+  return address;
+}
+
 function requestOrigin(host: string | undefined): string | null {
   if (!host) return null;
   try {
@@ -125,7 +147,8 @@ app.use((req, res, next) => {
     return;
   }
   const origin = requestOrigin(req.headers.host);
-  const address = normalizedAddress(req.socket.remoteAddress);
+  const remote = normalizedAddress(req.socket.remoteAddress);
+  const address = clientAddress(remote, req.headers['x-forwarded-for']);
   const loopbackHealth = req.path === '/healthz' && ['127.0.0.1', '::1'].includes(address);
   if (
     origin === null ||

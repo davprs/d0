@@ -166,7 +166,7 @@ rows=$(printf '%s\n' "SELECT count(*) FROM app.notes WHERE content = :'sentinel'
 test "$rows" = 1
 make smoke
 make browser-test
-test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = 421
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = {{ "403" if "angular-ssr" in modules else "421" }}
 curl --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
 make backup
 make operations-test
@@ -216,7 +216,7 @@ until curl --insecure --fail --silent --show-error "$base/healthz" >/dev/null 2>
 done
 curl --insecure --fail --silent --show-error "$base/" | grep -q '<app-root'
 docker compose -f compose.yaml exec -T frontend sh -c 'test "$(id -u)" = 1000 && test -r /run/d0-tls/tls.crt && test -r /run/d0-tls/tls.key'
-docker compose -f compose.yaml exec -T api python - "$port" <<'PY'
+{% if "angular-static" in modules %}docker compose -f compose.yaml exec -T api python - "$port" <<'PY'
 import socket
 import sys
 
@@ -239,7 +239,7 @@ head = request("attacker.test")
 assert " 421 " in head.split("\r\n", 1)[0]
 assert "\r\nLocation:" not in head
 PY
-test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = 421
+{% endif %}test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = {{ "403" if "angular-ssr" in modules else "421" }}
 curl --insecure --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
 frontend_status() {
   docker compose -f compose.yaml exec -T api python - "$port" "$public_host" "$@" <<'PY'
@@ -298,4 +298,4 @@ sleep 2
 test "$(frontend_status 192.0.2.10)" = 200
 test "$(frontend_status 192.0.2.11)" = 403
 test "$(frontend_status)" = 403
-printf 'Owned Compose API/Chromium/backup-restore, non-root TLS, fixed-origin redirects, Host rejection, and trusted-proxy CIDR checks passed.\n'
+printf 'Owned Compose API/Chromium/backup-restore, non-root TLS,{% if "angular-static" in modules %} fixed-origin redirects,{% endif %} Host rejection, and trusted-proxy CIDR checks passed.\n'

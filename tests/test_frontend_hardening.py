@@ -113,6 +113,25 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
         assert "(work / 'allowlist').write_text" in exposure
         exposure_test = (root / "scripts/exposure-test.sh").read_text()
         assert '--network "$D0_TEST_EDGE_NETWORK"' in exposure_test
+        host_rejection = 403 if rendering == "angular-ssr" else 421
+        assert f'test "$status" = {host_rejection}\n' in exposure_test
+        assert exposure_test.count('test "$status" = 403\n') == (
+            2 if rendering == "angular-ssr" else 1
+        )
+        compose_test = (root / "scripts/compose-test.sh").read_text()
+        assert compose_test.count(f'Host: attacker.test\' "$base/")" = {host_rejection}\n') == 2
+        kubernetes_test = (root / "scripts/kubernetes-test.sh").read_text()
+        assert f'-H \'Host: attacker.test\' "$base/")\ntest "$status" = {host_rejection}\n' in (
+            kubernetes_test
+        )
+        if rendering == "angular-static":
+            assert 'assert " 421 "' in compose_test
+            assert '"$redirect_base/redirect-check"' in kubernetes_test
+            assert "static_root=/usr/share/nginx/html" in kubernetes_test
+        else:
+            assert '("frontend", 8081)' not in compose_test
+            assert '"$redirect_base/redirect-check"' not in kubernetes_test
+            assert "static_root=/app/dist/frontend/browser" in kubernetes_test
         browser = (root / "frontend/tests/browser.spec.ts").read_text()
         assert "Shift+Tab" in browser
         assert "de;q=0,it;q=0,*;q=0" in browser
@@ -134,7 +153,8 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
             assert "js_set $d0_access_denied d0.denied" in nginx
             assert "if ($d0_access_denied) { return 403; }" in nginx
             assert "js_access" not in nginx
-            assert "listen 8080 $D0_NGINX_LISTEN_OPTIONS" in nginx
+            assert "listen 8080 $D0_TLS_LISTEN" in nginx
+            assert "$D0_TLS_CERTIFICATE_DIRECTIVES" in nginx
             assert '"~*-[a-z0-9]{8}\\.(?:js|css' in nginx
             assert (root / "docker/nginx.js").is_file()
         else:
@@ -142,6 +162,9 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
             assert "createHttpsServer" in server
             assert "clientNetworks.check(address)" in server
             assert "allowedOrigins.has(origin)" in server
+            assert "loadNetworks('D0_TRUSTED_PROXIES')" in server
+            assert "trustedProxyNetworks.check(remote)" in server
+            assert "for (let index = values.length - 1; index >= 0; index -= 1)" in server
             assert "res.setHeader('Vary', 'Accept-Language')" in server
             assert "fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache'" in server
             assert (root / "frontend/scripts/healthcheck.mjs").is_file()

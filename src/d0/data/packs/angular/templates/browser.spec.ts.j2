@@ -202,7 +202,7 @@ test('only fingerprinted assets receive immutable caching', async ({ request }) 
   }
 {% endif %}});
 
-test('CSP blocks injected inline script, eval, and external script', async ({ page }) => {
+test('CSP prevents inline script injection and blocks eval and external script', async ({ page }) => {
   await boot(page);
   const result = await page.evaluate(async () => {
     const target = window as Window & { d0Inline?: boolean; d0Eval?: boolean; d0External?: boolean };

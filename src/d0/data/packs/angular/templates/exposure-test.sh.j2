@@ -15,7 +15,7 @@ curl --fail --silent --show-error --cacert "$ca_cert" \
 status=$(curl --silent --show-error --cacert "$ca_cert" \
   --connect-to "$connect" -H 'Host: attacker.example.test' \
   "$D0_TEST_ORIGIN/" --output /dev/null --write-out '%{http_code}')
-test "$status" = 403
+test "$status" = {{ "403" if "angular-ssr" in modules else "421" }}
 if curl --fail --silent --show-error --max-time 5 \
   --connect-to "$connect" "http://$D0_TEST_HOST:$D0_TEST_PORT/" --output /dev/null; then
   echo 'Plaintext HTTP unexpectedly succeeded on the HTTPS endpoint' >&2
