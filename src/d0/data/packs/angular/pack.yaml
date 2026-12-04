@@ -4,7 +4,7 @@ pack_format: 1
 name: angular
 requires: [api]
 requires_variants: [rendering, ui]
-dependencies: ["@angular/cli", "@angular/core", "@angular/localize", "@angular/ssr", "@axe-core/playwright", "@playwright/test", express, node-image, playwright-image]
+dependencies: ["@angular/cli", "@angular/core", "@angular/localize", "@angular/ssr", "@axe-core/playwright", "@playwright/test", express, nginx-image, nginx-njs, node-image, playwright-image]
 artifacts:
   - {source: templates/package.json.j2, target: frontend/package.json}
   - {source: templates/angular.json.j2, target: frontend/angular.json}
@@ -44,6 +44,9 @@ artifacts:
   - {source: templates/check-artifacts.test.mjs, target: frontend/scripts/check-artifacts.test.mjs}
   - {source: templates/artifact-baseline.json, target: frontend/scripts/artifact-baseline.json}
   - {source: templates/frontend.Dockerfile.j2, target: docker/frontend.Dockerfile}
+  - {source: templates/nginx.conf.j2, target: docker/nginx.conf}
+  - {source: templates/nginx.js.j2, target: docker/nginx.js}
+  - {source: templates/frontend-healthcheck.sh, target: docker/frontend-healthcheck.sh}
 merges:
   - target: config/modules.yaml
     kind: yaml

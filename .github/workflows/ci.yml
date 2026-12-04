@@ -39,10 +39,10 @@ jobs:
       - name: Run repository checks
         run: make check
 
-  acceptance:
+  acceptance-canonical:
     name: canonical production services and all browser engines
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,16 +52,94 @@ jobs:
           version: 0.12.12
       - name: Install locked development tools
         run: uv sync --frozen
-      - name: Run exact acceptance matrices with required live evidence
-        run: make acceptance-check LIVE=1
-      - name: Retain matrix, per-engine JSON, screenshots, and traces
+      - name: Run the canonical matrix with required live evidence
+        run: make acceptance-run LIVE=1 ACCEPTANCE_SOURCE_REVISION="${{ github.sha }}"
+      - name: Retain canonical per-engine JSON, screenshots, and traces
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: acceptance-${{ github.sha }}
+          name: canonical-acceptance-${{ github.sha }}
+          path: artifacts/acceptance
+          if-no-files-found: error
+
+  acceptance-generator:
+    name: generator live shard ${{ matrix.shard }}/32
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.12
+      - name: Install locked development tools
+        run: uv sync --frozen
+      - name: Run ten exhaustive configurations with required live evidence
+        run: >-
+          make acceptance-generator-run LIVE=1
+          ACCEPTANCE_SOURCE_REVISION="${{ github.sha }}"
+          ACCEPTANCE_SHARD_INDEX="${{ matrix.shard }}"
+          ACCEPTANCE_SHARD_COUNT=32
+      - name: Retain shard results, per-engine JSON, screenshots, and traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: generator-acceptance-${{ matrix.shard }}-${{ github.sha }}
+          path: artifacts/generator-acceptance
+          if-no-files-found: error
+
+  acceptance:
+    name: aggregate every canonical and generator result
+    needs: [acceptance-canonical, acceptance-generator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.12
+      - name: Install locked development tools
+        run: uv sync --frozen
+      - name: Download canonical evidence
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: canonical-acceptance-${{ github.sha }}
+          path: artifacts/acceptance
+      - name: Download and merge all 32 generator shards
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: generator-acceptance-*
+          path: artifacts/generator-acceptance
+          merge-multiple: true
+      - name: Aggregate complete matrices without executing another check
+        run: |
+          uv run --frozen d0-acceptance aggregate \
+            --manifest acceptance/expected-matrix.json \
+            --results-dir artifacts/acceptance/results \
+            --artifacts-root artifacts/acceptance \
+            --source-revision "${GITHUB_SHA}" \
+            --output artifacts/acceptance/summary.json --live
+          uv run --frozen d0-acceptance aggregate \
+            --manifest acceptance/generator-matrix.json \
+            --results-dir artifacts/generator-acceptance/results \
+            --artifacts-root artifacts/generator-acceptance \
+            --source-revision "${GITHUB_SHA}" \
+            --output artifacts/generator-acceptance/summary.json --live
+      - name: Retain complete successful summaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-summaries-${{ github.sha }}
           path: |
-            artifacts/acceptance
-            artifacts/generator-acceptance
+            artifacts/acceptance/summary.json
+            artifacts/generator-acceptance/summary.json
           if-no-files-found: error
 
   dco:

@@ -14,18 +14,28 @@ function enforceBudget(actual, expected, label) {
   }
 }
 
-function checkTheme(actual, expected) {
+function checkThemeMeasurement(measurement, baseline, label) {
+  if (!measurement || !baseline || measurement.rules < 1 || !/^[a-f0-9]{64}$/.test(measurement.sha256)) {
+    throw new Error(`Output is missing its stable ${label} rule-set measurement`);
+  }
+  enforceBudget(measurement.bytes, baseline.bytes, `${label} theme bytes`);
+  enforceBudget(measurement.gzipBytes, baseline.gzipBytes, `${label} theme gzip bytes`);
+}
+
+function checkTheme(actual, expected, locales) {
   if (!actual || actual.enabled !== expected.enabled) {
     throw new Error('Theme identity differs from the reviewed themed/unthemed baseline');
   }
   for (const mode of ['light', 'dark']) {
-    const measurement = actual[mode];
-    const baseline = expected[mode];
-    if (!measurement || !baseline || measurement.rules < 1 || !/^[a-f0-9]{64}$/.test(measurement.sha256)) {
-      throw new Error(`Output is missing its stable ${mode} rule-set measurement`);
+    checkThemeMeasurement(actual[mode], expected[mode], mode);
+  }
+  for (const locale of locales) {
+    const actualLocale = actual.localeTotals?.[locale];
+    const expectedLocale = expected.localeTotals?.[locale];
+    if (!actualLocale || !expectedLocale) throw new Error(`No reviewed ${locale} theme baseline`);
+    for (const mode of ['light', 'dark']) {
+      checkThemeMeasurement(actualLocale[mode], expectedLocale[mode], `${locale} ${mode}`);
     }
-    enforceBudget(measurement.bytes, baseline.bytes, `${mode} theme bytes`);
-    enforceBudget(measurement.gzipBytes, baseline.gzipBytes, `${mode} theme gzip bytes`);
   }
 }
 
@@ -33,16 +43,22 @@ export function checkArtifacts(report, baseline) {
   const identity = `${report.ui}${report.tailwind ? '-tailwind' : ''}-${report.theme?.enabled ? 'themed' : 'unthemed'}`;
   const expected = baseline[identity];
   if (!expected) throw new Error(`No reviewed artifact baseline for identity ${identity}`);
-  checkTheme(report.theme, expected.theme);
-  for (const key of ['totalBytes', 'totalGzipBytes', 'baselineBytes', 'baselineGzipBytes']) {
-    enforceBudget(report[key], expected[key], key);
+  checkTheme(report.theme, expected.theme, report.locales);
+  const keys = ['totalBytes', 'totalGzipBytes', 'baselineBytes', 'baselineGzipBytes'];
+  const expectedLocales = Object.fromEntries(report.locales.map((locale) => {
+    const expectedLocale = expected.localeTotals?.[locale];
+    if (!expectedLocale) throw new Error(`No reviewed per-locale baseline for ${locale}`);
+    return [locale, expectedLocale];
+  }));
+  for (const key of keys) {
+    const expectedTotal = report.locales.reduce((sum, locale) => sum + expectedLocales[locale][key], 0);
+    enforceBudget(report[key], expectedTotal, key);
   }
   for (const locale of report.locales) {
     const actual = report.localeTotals?.[locale];
-    const expectedLocale = expected.localeTotals?.[locale];
-    if (!actual || !expectedLocale) throw new Error(`No reviewed per-locale baseline for ${locale}`);
-    for (const key of ['totalBytes', 'totalGzipBytes', 'baselineBytes', 'baselineGzipBytes']) {
-      enforceBudget(actual[key], expectedLocale[key], `${locale} ${key}`);
+    if (!actual) throw new Error(`No measured per-locale totals for ${locale}`);
+    for (const key of keys) {
+      enforceBudget(actual[key], expectedLocales[locale][key], `${locale} ${key}`);
     }
   }
   return identity;

@@ -127,19 +127,20 @@ def test_every_expected_configuration_passes_generation_and_pruning(
         )
     if selected & {"angular-static", "angular-ssr"}:
         frontend = compose["services"]["frontend"]
-        assert set(frontend.get("depends_on", {})) == {"api"}
+        assert set(frontend.get("depends_on", {})) == (
+            {"api", "frontend-ssr"} if "angular-ssr" in selected else {"api"}
+        )
         assert local["images"]["frontend"] == "sample-frontend:local"
+        if "angular-ssr" in selected:
+            assert local["images"]["frontend-ssr"] == "sample-frontend-ssr:local"
+            assert "frontend-ssr" not in local["exposures"]
         assert local["exposures"]["frontend"] == {
             "enabled": True,
             "host": "127.0.0.1",
             "port": 8080,
         }
         smoke = (first.destination / "scripts/smoke.sh").read_text()
-        expected_root = (
-            "/usr/share/nginx/html"
-            if "angular-static" in selected
-            else "/app/dist/frontend/browser"
-        )
+        expected_root = "/usr/share/nginx/html"
         assert f"static_root={expected_root}" in smoke
         if "angular-static" in selected:
             nginx = (first.destination / "docker/nginx.conf").read_text()

@@ -9,13 +9,16 @@ set -eu
 : "${D0_TEST_EDGE_NETWORK:?Set the actual rendered Compose edge network}"
 ca_cert=$(readlink -f "$D0_TEST_CA_CERT")
 connect="$D0_TEST_HOST:$D0_TEST_PORT:127.0.0.1:$D0_TEST_PORT"
+headers=$(mktemp)
+trap 'rm -f "$headers"' EXIT HUP INT TERM
 curl --fail --silent --show-error --cacert "$ca_cert" \
   --retry 30 --retry-connrefused --retry-delay 1 --retry-all-errors \
-  --connect-to "$connect" "$D0_TEST_ORIGIN/" --output /dev/null
+  --connect-to "$connect" --dump-header "$headers" "$D0_TEST_ORIGIN/" --output /dev/null
+grep -qi '^Strict-Transport-Security: max-age=31536000' "$headers"
 status=$(curl --silent --show-error --cacert "$ca_cert" \
   --connect-to "$connect" -H 'Host: attacker.example.test' \
   "$D0_TEST_ORIGIN/" --output /dev/null --write-out '%{http_code}')
-test "$status" = {{ "403" if "angular-ssr" in modules else "421" }}
+test "$status" = 421
 if curl --fail --silent --show-error --max-time 5 \
   --connect-to "$connect" "http://$D0_TEST_HOST:$D0_TEST_PORT/" --output /dev/null; then
   echo 'Plaintext HTTP unexpectedly succeeded on the HTTPS endpoint' >&2

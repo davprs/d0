@@ -12,4 +12,5 @@ if [ -n "${D0_PUBLIC_ORIGINS:-}" ]; then
     host=${host%%/*}
   fi
 fi
-exec wget --no-check-certificate --header="Host: $host" -q -O /dev/null "$scheme://127.0.0.1:8080/healthz"
+path=${1:-/healthz}
+exec wget --no-check-certificate --header="Host: $host" -q -O /dev/null "$scheme://127.0.0.1:8080$path"

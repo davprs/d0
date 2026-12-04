@@ -1,9 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 // SPDX-License-Identifier: Apache-2.0
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIResponse, type Page } from '@playwright/test';
 
-async function boot(page: Page, path = '/') {
+{% set locale_metadata = {
+  "it": {"label": "Italiano", "check": "Verifica disponibilità", "missing": "Questo percorso non esiste."},
+  "de": {"label": "Deutsch", "check": "Bereitschaft prüfen", "missing": "Diese Route existiert nicht."},
+  "fr": {"label": "Français", "check": "Vérifier la disponibilité", "missing": "Cette route n'existe pas."},
+  "es": {"label": "Español", "check": "Comprobar disponibilidad", "missing": "Esta ruta no existe."}
+} %}
+
+{% if "angular-ssr" in modules %}async function expectSsrDocument(response: APIResponse, status = 200) {
+  expect(response.status()).toBe(status);
+  expect(response.headers()['cache-control']).toBe('no-store');
+  const csp = response.headers()['content-security-policy'] || '';
+  const nonce = /style-src 'self' 'nonce-([^']+)'/.exec(csp)?.[1];
+  expect(nonce).toBeTruthy();
+  const html = await response.text();
+  expect(html).toContain('ng-server-context="ssr"');
+  expect(html).toContain(`data-csp-nonce="${nonce}"`);
+  for (const match of html.matchAll(/<style\b([^>]*)>/g)) expect(match[1]).toContain(`nonce="${nonce}"`);
+  return { html, nonce };
+}
+
+{% endif %}async function boot(page: Page, path = '/') {
   await page.goto(path);
   await expect(page.locator('[data-hydration-probe]')).toBeVisible();
   await page.waitForLoadState('networkidle');
@@ -48,7 +68,13 @@ test('first paint is themed before Angular and hydration reuses the emitted DOM'
   }
   await page.waitForLoadState('networkidle');
   await expect(page.getByRole('heading', { name: '{{ project.name }}', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => {
+  const tokens = await page.locator('html').evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { space: style.getPropertyValue('--d0-space-4').trim(), tailwind: style.getPropertyValue('--spacing').trim() };
+  });
+  expect(tokens.space).toBe('1rem');
+{% if "tailwind" in modules and "ui-spartan" not in modules %}  expect(tokens.tailwind).toBe('.25rem');
+{% endif %}  expect(await page.evaluate(() => {
     const probe = document.querySelector('[data-hydration-probe]') as HTMLElement & { retained?: string };
     return probe.retained;
   })).toBe('same-node');
@@ -189,7 +215,8 @@ test('only fingerprinted assets receive immutable caching', async ({ request }) 
 {% endif %}  const favicon = await request.get('/favicon.svg');
   expect(favicon.status()).toBe(200);
   expect(favicon.headers()['cache-control']).toBe('no-cache');
-{% if "angular-static" in modules %}  for (const name of [
+{% if "angular-ssr" in modules %}  await expectSsrDocument(await request.get('/main-abcdefgh.js'), 404);
+{% endif %}{% if "angular-static" in modules %}  for (const name of [
     'main.abcdefgh.js',
     'main-abcdefghXjs',
     'main-abc.js',
@@ -266,21 +293,22 @@ test('CSP prevents inline script injection and blocks eval and external script',
   await failed.close();
 });
 {% endif %}
-{% if "locale-it" in modules and "locale-de" in modules %}test('Accept-Language negotiation honors quality, order, wildcards, exclusions, and case', async ({ request }) => {
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}test('{{ locale }} Accept-Language negotiation honors quality, order, wildcards, exclusions, and case', async ({ request }) => {
   const cases = [
-    { header: 'de,it', location: '/de/' },
-    { header: 'it,de', location: '/it/' },
-    { header: 'de;q=0.4,it;q=0.8', location: '/it/' },
-    { header: 'it;q=0.4,de;q=0.8', location: '/de/' },
-    { header: 'it;q=0,de;q=0.5', location: '/de/' },
-    { header: 'IT-IT;q=0.9,de;q=0.8', location: '/it/' },
-    { header: 'it;q=0,it-IT;q=0.8', location: '/it/' },
-    { header: 'it-IT;q=0,it;q=0.8', location: null },
-    { header: 'zz,it;q=0.5', location: '/it/' },
-    { header: 'it;q=0', location: null },
-    { header: '*;q=0.7,de;q=0.4', location: null },
-    { header: 'de;q=0,*;q=0.5', location: null },
-    { header: 'de;q=0,it;q=0,*;q=0', location: null },
+    { header: '{{ locale }}', location: '/{{ locale }}/' },
+    { header: 'zz,{{ locale }};q=0.5', location: '/{{ locale }}/' },
+    { header: '{{ locale|upper }}-{{ locale|upper }};q=0.9', location: '/{{ locale }}/' },
+    { header: '{{ locale }};q=0.9,en;q=0.8', location: '/{{ locale }}/' },
+    { header: 'en;q=0.9,{{ locale }};q=0.8', location: null },
+    { header: '{{ locale }},en', location: '/{{ locale }}/' },
+    { header: 'en,{{ locale }}', location: null },
+    { header: '{{ locale }}-{{ locale }};q=0,{{ locale }};q=0.8', location: null },
+    { header: '{{ locale }};q=0,{{ locale }}-{{ locale }};q=0.8', location: '/{{ locale }}/' },
+    { header: '{{ locale }}-{{ locale }};q=0,{{ locale }};q=0', location: null },
+    { header: '{{ locale }};q=0', location: null },
+    { header: '{{ locale }};q=0,*;q=0.7', location: null },
+    { header: '*;q=0.7,{{ locale }};q=0.4', location: null },
+    { header: '*;q=0', location: null },
   ];
   for (const entry of cases) {
     const response = await request.get('/', {
@@ -294,14 +322,18 @@ test('CSP prevents inline script injection and blocks eval and external script',
       expect(response.headers().location, entry.header).toBe(entry.location);
     } else {
       expect(response.status(), entry.header).toBe(200);
-      expect(await response.text(), entry.header).toContain('lang="en"');
+      expect(await response.text(), entry.header).toContain('lang="en" dir="ltr"');
     }
   }
-  const explicit = await request.get('/it/', { headers: { 'Accept-Language': 'de' }, maxRedirects: 0 });
-  expect(explicit.status()).toBe(200);
-  expect(await explicit.text()).toContain('lang="it"');
-});
-{% endif %}test('deep links and genuine localized not-found responses are routable', async ({ page, request }) => {
+  const explicit = await request.get('/{{ locale }}/', { headers: { 'Accept-Language': 'zz' }, maxRedirects: 0 });
+{% if "angular-ssr" in modules %}  const localized = await expectSsrDocument(explicit);
+  expect(localized.html).toContain('lang="{{ locale }}" dir="ltr"');
+  const repeated = await expectSsrDocument(await request.get('/{{ locale }}/'));
+  expect(repeated.nonce).not.toBe(localized.nonce);
+{% else %}  expect(explicit.status()).toBe(200);
+  expect(await explicit.text()).toContain('lang="{{ locale }}" dir="ltr"');
+{% endif %}});
+{% endfor %}test('English deep links and genuine not-found responses are routable', async ({ page, request }) => {
   const deep = await request.get('/deep/link');
   expect(deep.status()).toBe(200);
 {% if "angular-static" in modules %}  expect(await deep.text()).toContain('<app-root');
@@ -312,30 +344,39 @@ test('CSP prevents inline script injection and blocks eval and external script',
   expect(await missing.text()).toContain('This route does not exist.');
   await page.goto('/not-a-route');
   await expect(page.getByText('This route does not exist.')).toBeVisible();
-{% if "locale-it" in modules %}  const negotiated = await request.get('/', { headers: { 'Accept-Language': 'it-IT,it;q=0.9' }, maxRedirects: 0 });
+  const unsupported = await request.get('/', { headers: { 'Accept-Language': 'zz' } });
+  expect(unsupported.status()).toBe(200);
+  expect(await unsupported.text()).toContain('lang="en" dir="ltr"');
+});
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}{% set details = locale_metadata[locale] %}test('{{ locale }} deep links, navigation, and genuine not-found responses are routable', async ({ page, request }) => {
+  const negotiated = await request.get('/', { headers: { 'Accept-Language': '{{ locale }}-{{ locale|upper }},{{ locale }};q=0.9' }, maxRedirects: 0 });
   expect([302, 307]).toContain(negotiated.status());
-  expect(negotiated.headers().location).toBe('/it/');
-  const explicit = await request.get('/it/', { headers: { 'Accept-Language': 'de' } });
-  expect(explicit.status()).toBe(200);
-  expect(await explicit.text()).toContain('lang="it"');
-  const italianDeep = await request.get('/it/deep/link');
-  expect(italianDeep.status()).toBe(200);
-  expect(await italianDeep.text()).toContain('Verifica disponibilità');
-  await page.goto('/it/deep/link');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
-  await expect(page.getByRole('button', { name: 'Verifica disponibilità' })).toBeVisible();
+  expect(negotiated.headers().location).toBe('/{{ locale }}/');
+  const explicit = await request.get('/{{ locale }}/', { headers: { 'Accept-Language': 'zz' } });
+{% if "angular-ssr" in modules %}  expect((await expectSsrDocument(explicit)).html).toContain('lang="{{ locale }}" dir="ltr"');
+{% else %}  expect(explicit.status()).toBe(200);
+  expect(await explicit.text()).toContain('lang="{{ locale }}" dir="ltr"');
+{% endif %}  const localizedDeep = await request.get('/{{ locale }}/deep/link');
+{% if "angular-ssr" in modules %}  expect((await expectSsrDocument(localizedDeep)).html).toContain("{{ details.check }}");
+{% else %}  expect(localizedDeep.status()).toBe(200);
+  expect(await localizedDeep.text()).toContain("{{ details.check }}");
+{% endif %}
+  await page.goto('/{{ locale }}/deep/link');
+  await expect(page.locator('html')).toHaveAttribute('lang', '{{ locale }}');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('button', { name: "{{ details.check }}" })).toBeVisible();
   await page.getByRole('link', { name: 'English', exact: true }).click();
   await expect(page).toHaveURL(/\/deep\/link\/?$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('link', { name: 'Italiano', exact: true }).click();
-  await expect(page).toHaveURL(/\/it\/deep\/link\/?$/);
-  await expect(page.locator('html')).toHaveAttribute('lang', 'it');
-  const italianMissing = await request.get('/it/not-a-route');
-  expect(italianMissing.status()).toBe(404);
-  expect(await italianMissing.text()).toContain('Questo percorso non esiste.');
-  await page.goto('/it/not-a-route');
-  await expect(page.getByText('Questo percorso non esiste.')).toBeVisible();
-{% else %}  const unsupported = await request.get('/', { headers: { 'Accept-Language': 'zz' } });
-  expect(unsupported.status()).toBe(200);
-  expect(await unsupported.text()).toContain('lang="en"');
-{% endif %}});
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.getByRole('link', { name: '{{ details.label }}', exact: true }).click();
+  await expect(page).toHaveURL(/\/{{ locale }}\/deep\/link\/?$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', '{{ locale }}');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  const localizedMissing = await request.get('/{{ locale }}/not-a-route');
+  expect(localizedMissing.status()).toBe(404);
+  expect(await localizedMissing.text()).toContain("{{ details.missing }}");
+  await page.goto('/{{ locale }}/not-a-route');
+  await expect(page.getByText("{{ details.missing }}")).toBeVisible();
+});
+{% endfor %}

@@ -10,6 +10,7 @@ images:
 {% if modules == ["core"] %}  {}
 {% endif %}{% if "api" in modules %}  api: "example.invalid/d0-api@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 {% endif %}{% if rendering in modules %}  frontend: "example.invalid/d0-frontend@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "angular-ssr" in modules %}  frontend-ssr: "example.invalid/d0-frontend-ssr@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 {% endif %}{% if "postgres" in modules %}  postgres: "example.invalid/postgres@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   postgres-init: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   postgres-migrate: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -23,6 +24,9 @@ resources:
     limits: {cpu: "1", memory: 512Mi}
 {% endif %}{% if rendering in modules %}  frontend:
     requests: {cpu: 100m, memory: 128Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "angular-ssr" in modules %}  frontend-ssr:
+    requests: {cpu: 250m, memory: 256Mi}
     limits: {cpu: "1", memory: 512Mi}
 {% endif %}{% if "postgres" in modules %}  postgres:
     requests: {cpu: 250m, memory: 512Mi}

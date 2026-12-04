@@ -24,6 +24,7 @@ from d0.acceptance.results import (
     Artifact,
     CheckEvidence,
     ConfigurationResult,
+    assert_frontend_evidence,
     result_for,
     write_result,
 )
@@ -108,11 +109,12 @@ class ConfigurationRunner:
                         )
                     )
                     continue
+                required = definition.required_for(applicable=True, live=self._live)
                 if definition.live and not self._live:
                     evidence.append(
                         CheckEvidence.single(
                             ref,
-                            False,
+                            required,
                             "NOT_RUN",
                             "live production services and browsers require LIVE=1; "
                             "offline execution attempted no live check",
@@ -123,7 +125,7 @@ class ConfigurationRunner:
                     evidence.append(
                         CheckEvidence.single(
                             ref,
-                            definition.required,
+                            required,
                             "NOT_RUN",
                             "generation failed; no assertion was attempted",
                         )
@@ -139,7 +141,7 @@ class ConfigurationRunner:
                     else:
                         artifacts = self._execute(definition, generated, generation, artifact_dir)
                     evidence.append(
-                        CheckEvidence.single(ref, definition.required, "PASS", artifacts=artifacts)
+                        CheckEvidence.single(ref, required, "PASS", artifacts=artifacts)
                     )
                 except SubprocessAssertionError as error:
                     retained = self._retained_live_artifacts(
@@ -148,7 +150,7 @@ class ConfigurationRunner:
                     evidence.append(
                         CheckEvidence.single(
                             ref,
-                            definition.required,
+                            required,
                             "FAIL",
                             self._redactor.text(str(error)),
                             artifacts=(error.artifact, *retained),
@@ -172,7 +174,7 @@ class ConfigurationRunner:
                     evidence.append(
                         CheckEvidence.single(
                             ref,
-                            definition.required,
+                            required,
                             "FAIL",
                             self._redactor.text(str(error) or type(error).__name__),
                             artifacts=retained,
@@ -248,7 +250,7 @@ class ConfigurationRunner:
     def _retained_live_artifacts(
         self, definition: CheckDefinition, artifact_dir: Path, *, validate: bool
     ) -> tuple[Artifact, ...]:
-        if not definition.live or definition.phase != "browser":
+        if not definition.requires_browser_evidence:
             return ()
         names = (
             "browser-chromium.json",
@@ -264,40 +266,7 @@ class ConfigurationRunner:
                     raise AssertionError(f"live browser evidence is missing {name}")
                 continue
             if validate:
-                try:
-                    document = json.loads(result.read_text(encoding="utf-8"))
-                except (OSError, ValueError) as error:
-                    raise AssertionError(
-                        f"invalid live browser evidence {name}: {error}"
-                    ) from error
-                if name.startswith("browser-"):
-                    stats = document.get("stats") if isinstance(document, dict) else None
-                    if not isinstance(stats, dict) or any(
-                        not isinstance(stats.get(key), int)
-                        for key in ("expected", "unexpected", "flaky", "skipped")
-                    ):
-                        raise AssertionError(f"Playwright stats are missing from {name}")
-                    if (
-                        stats["expected"] < 1
-                        or stats["unexpected"] != 0
-                        or stats["flaky"] != 0
-                        or stats["skipped"] != 0
-                    ):
-                        raise AssertionError(f"Playwright did not record a clean PASS in {name}")
-                else:
-                    details = document if isinstance(document, dict) else {}
-                    theme = details.get("theme")
-                    if (
-                        not isinstance(details.get("totalBytes"), int)
-                        or details["totalBytes"] < 1
-                        or not isinstance(theme, dict)
-                        or not isinstance(theme.get("enabled"), bool)
-                        or not isinstance(theme.get("light"), dict)
-                        or not isinstance(theme.get("dark"), dict)
-                    ):
-                        raise AssertionError(
-                            "frontend-build.json lacks size and theme identity evidence"
-                        )
+                assert_frontend_evidence(name, result)
             retained.append(
                 Artifact(
                     path=f"artifacts/{self._configuration.id}/{name}",

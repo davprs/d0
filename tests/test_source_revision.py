@@ -52,5 +52,11 @@ def test_uncommitted_content_has_a_content_bound_identity(tmp_path: Path) -> Non
     (tmp_path / "ignored.txt").write_text("still excluded\n", encoding="utf-8")
     assert revision() == first
 
+    source.unlink()
+    deleted = revision()
+    assert len(deleted) == 64
+    assert deleted not in {head, first}
+    assert revision() == deleted
+
     source.write_text("modified again\n", encoding="utf-8")
-    assert revision() != first
+    assert revision() not in {first, deleted}

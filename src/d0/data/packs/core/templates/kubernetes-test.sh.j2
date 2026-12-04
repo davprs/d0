@@ -140,7 +140,8 @@ if [ "${D0_KUBE_SKIP_IMAGE_LOAD:-0}" != 1 ]; then
   minikube_local image build --build-opt target=runtime -t {{ project.name }}-api:local -f docker/api.Dockerfile .
   minikube_local image build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
   minikube_local image build --build-opt target=runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
-  minikube_local image build --build-opt target=browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
+{% if "angular-ssr" in modules %}  minikube_local image build --build-opt target=frontend-ssr-runtime -t {{ project.name }}-frontend-ssr:local -f docker/frontend.Dockerfile .
+{% endif %}  minikube_local image build --build-opt target=browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
 fi
 nodes=$(kubectl get nodes -o json)
 calico_pools=$(kubectl get ippools.crd.projectcalico.org -o json 2>/dev/null || printf '%s' '{"items":[]}')
@@ -243,35 +244,35 @@ done
 curl_tls --fail --silent --show-error --dump-header "$work/headers" "$base/" --output "$work/index"
 grep -qi '^Content-Security-Policy:.*script-src '\''self'\''' "$work/headers"
 test "$(grep -ci '^Content-Security-Policy:' "$work/headers")" = 1
+grep -qi '^Strict-Transport-Security: max-age=31536000' "$work/headers"
 ! grep -qi 'unsafe-eval' "$work/headers"
 grep -q '<app-root' "$work/index"
 status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
   -H 'Host: attacker.test' "$base/")
-test "$status" = {{ "403" if "angular-ssr" in modules else "421" }}
+test "$status" = 421
 curl_tls --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
-{% if "angular-static" in modules %}curl_tls --silent --dump-header "$work/redirect.headers" --output /dev/null \
+curl_tls --silent --dump-header "$work/redirect.headers" --output /dev/null \
   -H "Host: second.test:$port" "$redirect_base/redirect-check"
 grep -q ' 308 ' "$work/redirect.headers"
 grep -q "Location: https://second.test:$port/redirect-check" "$work/redirect.headers"
 status=$(curl_tls --silent --output /dev/null --write-out '%{http_code}' \
   -H 'Host: attacker.test' "$redirect_base/redirect-check")
 test "$status" = 421
-{% endif %}
 status=$(D0_TEST_CLIENT=192.0.2.11 curl_tls --silent --output /dev/null \
   --write-out '%{http_code}' "$base/")
 test "$status" = 403
 status=$(D0_TEST_CLIENT=192.0.2.10 curl_tls --silent --output /dev/null \
   --write-out '%{http_code}' "$base/")
 test "$status" = 200
-{% if "angular-static" in modules %}static_root=/usr/share/nginx/html
-{% else %}static_root=/app/dist/frontend/browser
-{% endif %}kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+static_root=/usr/share/nginx/html
+kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
   sh -c "cd $static_root && sha256sum -c /static.sha256"
 kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
   sh -c "cd $static_root && find . -type f -print | sed 's#^./##'" >"$work/static-files"
 mkdir -p "$work/static"
 while IFS= read -r relative; do
-  mkdir -p "$(dirname "$work/static/$relative")"
+{% if "angular-ssr" in modules %}  case "$relative" in *.html) continue ;; esac
+{% endif %}  mkdir -p "$(dirname "$work/static/$relative")"
   curl_tls --fail --silent --show-error "$base/$relative" --output "$work/static/$relative"
   expected=$(kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
     sha256sum "$static_root/$relative" | cut -d ' ' -f 1)

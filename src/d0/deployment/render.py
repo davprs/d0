@@ -254,6 +254,7 @@ def exposure_environment(
         "D0_EXPOSURE_ALLOW_RULES": " ".join(f"allow {cidr};" for cidr in allowlist),
         "D0_TLS_ENABLED": _string(overlay.tls.enabled),
         "D0_TLS_VERIFY": _string(overlay.tls.verify),
+        "D0_HSTS": "max-age=31536000" if overlay.tls.enabled and overlay.tls.verify else "",
         "D0_TLS_LISTEN": "ssl" if overlay.tls.enabled else "",
         "D0_TLS_CERTIFICATE_DIRECTIVES": (
             "ssl_certificate /run/d0-tls/tls.crt; ssl_certificate_key /run/d0-tls/tls.key;"

@@ -160,7 +160,7 @@ function permitted(r) {
   if (!remote) return false;
   const loopback = (remote.bits === 32 && remote.bytes[0] === 127) ||
     (remote.bits === 128 && remote.bytes.slice(0, 15).every((value) => value === 0) && remote.bytes[15] === 1);
-  if (r.uri === '/healthz' && loopback) return true;
+  if ((r.uri === '/healthz' || r.uri === '/healthz/ready') && loopback) return true;
   return allowlist.some((cidr) => inNetwork(remote, cidr));
 }
 

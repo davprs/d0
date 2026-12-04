@@ -87,24 +87,105 @@ def test_browser_dependencies_stay_off_the_host_and_evidence_is_owned(
         tmp_path / "project",
     )
     script = (result.destination / "scripts/browser-test.sh").read_text()
-    assert '--volume "$PWD/frontend:/source:ro"' in script
+    assert "docker create --name" in script
+    assert '--volume "$PWD/frontend:/source:ro"' not in script
+    assert '--volume "$evidence:/evidence"' not in script
     assert "--volume /work" in script
     assert "--volume /work/node_modules" in script
+    assert "--volume /evidence" in script
     assert '--env D0_HOST_UID="$(id -u)"' in script
     assert '--env D0_HOST_GID="$(id -g)"' in script
     assert "trap finish EXIT" in script
     assert 'chown -R "$D0_HOST_UID:$D0_HOST_GID" /evidence' in script
+    assert 'docker cp "$PWD/frontend/." "$container:/source"' in script
+    assert 'docker cp "$container:/evidence/." "$evidence/"' in script
+    assert "docker start --attach" in script
+    assert 'docker rm -fv "$container"' in script
     assert "cp -a /source/. /work/" in script
     assert "result=$?" in script
     assert 'exit "$result"' in script
     assert "Could not restore browser evidence ownership" in script
+    assert "Could not recover browser evidence" in script
 
 
-def test_exhaustive_python_checks_have_a_measured_ci_timeout() -> None:
+def test_native_variant_tailwind_tokens_and_locale_direction(tmp_path: Path) -> None:
+    for ui in ("ui-zorro", "ui-primeng"):
+        result = generate_project(
+            write_profile(tmp_path / f"{ui}.yaml", ["angular-static", "tailwind", ui]),
+            tmp_path / ui,
+        )
+        root = result.destination
+        tailwind = (root / "frontend/src/tailwind.css").read_text()
+        assert '@import "tailwindcss/utilities";' in tailwind
+        assert '@import "tailwindcss";' not in tailwind
+        assert '@import "tailwindcss/preflight";' not in tailwind
+        assert '@import "tailwindcss/theme";' not in tailwind
+        assert "--spacing: var(--d0-space-1);" in tailwind
+        assert "@theme" not in tailwind
+        styles = (root / "frontend/src/styles.css").read_text()
+        for index in range(1, 7):
+            assert f"--d0-space-{index}:" in styles
+        home = (root / "frontend/src/app/home.css").read_text()
+        assert "var(--d0-space-4)" in home
+        index_html = (root / "frontend/src/index.html").read_text()
+        assert '<html lang="en" dir="ltr"' in index_html
+        browser = (root / "frontend/tests/browser.spec.ts").read_text()
+        assert "expect(tokens.space).toBe('1rem')" in browser
+        assert "expect(tokens.tailwind).toBe('.25rem')" in browser
+
+
+def test_browser_acceptance_covers_each_selected_locale(tmp_path: Path) -> None:
+    metadata = {
+        "it": ("Verifica disponibilità", "Questo percorso non esiste."),
+        "de": ("Bereitschaft prüfen", "Diese Route existiert nicht."),
+        "fr": ("Vérifier la disponibilité", "Cette route n'existe pas."),
+        "es": ("Comprobar disponibilidad", "Esta ruta no existe."),
+    }
+    for selected, (check, missing) in metadata.items():
+        result = generate_project(
+            write_profile(
+                tmp_path / f"{selected}.yaml",
+                ["angular-ssr", f"locale-{selected}", "ui-primeng"],
+                name=f"locale-{selected}",
+            ),
+            tmp_path / selected,
+        )
+        browser = (result.destination / "frontend/tests/browser.spec.ts").read_text()
+        assert f"{selected} Accept-Language negotiation" in browser
+        assert f"{selected} deep links, navigation" in browser
+        assert check in browser
+        assert missing in browser
+        assert "expect(repeated.nonce).not.toBe(localized.nonce)" in browser
+        for other in metadata.keys() - {selected}:
+            assert f"{other} Accept-Language negotiation" not in browser
+            assert (
+                f"location = /{other}/"
+                not in (result.destination / "docker/nginx.conf").read_text()
+            )
+
+
+def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -> None:
     workflow = yaml.safe_load(
         (Path(__file__).parent.parent / ".github/workflows/ci.yml").read_text()
     )
-    assert workflow["jobs"]["check"]["timeout-minutes"] == 45
+    jobs = workflow["jobs"]
+    assert jobs["check"]["timeout-minutes"] == 45
+    assert jobs["acceptance-canonical"]["timeout-minutes"] == 120
+    generator = jobs["acceptance-generator"]
+    assert generator["timeout-minutes"] == 360
+    assert generator["strategy"]["fail-fast"] is False
+    assert generator["strategy"]["matrix"]["shard"] == list(range(32))
+    assert jobs["acceptance"]["needs"] == ["acceptance-canonical", "acceptance-generator"]
+    downloads = [
+        step["with"]
+        for step in jobs["acceptance"]["steps"]
+        if step.get("uses", "").startswith("actions/download-artifact@")
+    ]
+    assert downloads[1]["pattern"] == "generator-acceptance-*"
+    assert downloads[1]["merge-multiple"] is True
+    aggregate = jobs["acceptance"]["steps"][-2]["run"]
+    assert aggregate.count("d0-acceptance aggregate") == 2
+    assert "acceptance-generator-run" not in aggregate
 
 
 def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path: Path) -> None:
@@ -141,29 +222,32 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
         assert "(work / 'allowlist').write_text" in exposure
         exposure_test = (root / "scripts/exposure-test.sh").read_text()
         assert '--network "$D0_TEST_EDGE_NETWORK"' in exposure_test
-        host_rejection = 403 if rendering == "angular-ssr" else 421
-        assert f'test "$status" = {host_rejection}\n' in exposure_test
-        assert exposure_test.count('test "$status" = 403\n') == (
-            2 if rendering == "angular-ssr" else 1
-        )
+        assert 'test "$status" = 421\n' in exposure_test
+        assert exposure_test.count('test "$status" = 403\n') == 1
+        assert "Strict-Transport-Security: max-age=31536000" in exposure_test
         compose_test = (root / "scripts/compose-test.sh").read_text()
-        assert compose_test.count(f'Host: attacker.test\' "$base/")" = {host_rejection}\n') == 2
-        kubernetes_test = (root / "scripts/kubernetes-test.sh").read_text()
-        assert f'-H \'Host: attacker.test\' "$base/")\ntest "$status" = {host_rejection}\n' in (
-            kubernetes_test
+        health_path = " /healthz/ready" if rendering == "angular-ssr" else ""
+        assert (
+            f"exec -T frontend sh /usr/local/bin/d0-frontend-healthcheck{health_path}\n"
+        ) in compose_test
+        assert compose_test.count('Host: attacker.test\' "$base/")" = 421\n') == 2
+        assert (
+            "! grep -qi '^Strict-Transport-Security:' \"$work/unverified.headers\"" in compose_test
         )
-        if rendering == "angular-static":
-            assert 'assert " 421 "' in compose_test
-            assert '"$redirect_base/redirect-check"' in kubernetes_test
-            assert "static_root=/usr/share/nginx/html" in kubernetes_test
-        else:
-            assert '("frontend", 8081)' not in compose_test
-            assert '"$redirect_base/redirect-check"' not in kubernetes_test
-            assert "static_root=/app/dist/frontend/browser" in kubernetes_test
+        smoke = (root / "scripts/smoke.sh").read_text()
+        assert "case \"$base\" in http://*) ! grep -qi '^Strict-Transport-Security:'" in smoke
+        kubernetes_test = (root / "scripts/kubernetes-test.sh").read_text()
+        assert '-H \'Host: attacker.test\' "$base/")\ntest "$status" = 421\n' in (kubernetes_test)
+        assert 'assert " 421 "' in compose_test
+        assert '"$redirect_base/redirect-check"' in kubernetes_test
+        assert "static_root=/usr/share/nginx/html" in kubernetes_test
+        assert "Strict-Transport-Security: max-age=31536000" in kubernetes_test
         browser = (root / "frontend/tests/browser.spec.ts").read_text()
         assert "Shift+Tab" in browser
-        assert "de;q=0,it;q=0,*;q=0" in browser
+        assert "it Accept-Language negotiation" in browser
+        assert "de Accept-Language negotiation" in browser
         assert "await expect(opener).toBeFocused()" in browser
+        assert "toHaveAttribute('dir', 'ltr')" in browser
         if rendering == "angular-static":
             assert "main-abcdefghXjs" in browser
         home = (root / "frontend/src/app/home.ts").read_text()
@@ -173,26 +257,62 @@ def test_generated_frontends_expose_hardened_runtime_and_live_evidence(tmp_path:
         assert "this.button?.nativeElement.focus()" in button
         dockerfile = (root / "docker/frontend.Dockerfile").read_text()
         assert "npm run test:artifacts" in dockerfile
-        catalog = (root / "deploy/catalog.yaml").read_text()
-        assert "http://127.0.0.1:8080/healthz" not in catalog
+        assert "nginx-module-njs=" in dockerfile
+        catalog_text = (root / "deploy/catalog.yaml").read_text()
+        assert "http://127.0.0.1:8080/healthz" not in catalog_text
+        nginx = (root / "docker/nginx.conf").read_text()
+        assert "js_set $d0_access_denied d0.denied" in nginx
+        assert "if ($d0_access_denied) { return 403; }" in nginx
+        assert "js_access" not in nginx
+        assert "listen 8080 $D0_TLS_LISTEN" in nginx
+        assert "$D0_TLS_CERTIFICATE_DIRECTIVES" in nginx
+        assert 'add_header Strict-Transport-Security "$D0_HSTS" always;' in nginx
+        assert '"~*-[a-z0-9]{8}\\.(?:js|css' in nginx
+        nginx_js = (root / "docker/nginx.js").read_text()
+        assert "(r.uri === '/healthz' || r.uri === '/healthz/ready') && loopback" in nginx_js
+        health_access = (
+            "      allow 127.0.0.1;\n"
+            "      allow ::1;\n"
+            "      $D0_EXPOSURE_ALLOW_RULES\n"
+            "      deny all;\n"
+        )
+        assert nginx.count(health_access) == (2 if rendering == "angular-ssr" else 1)
         if rendering == "angular-static":
-            assert "nginx-module-njs=" in dockerfile
-            nginx = (root / "docker/nginx.conf").read_text()
-            assert "js_set $d0_access_denied d0.denied" in nginx
-            assert "if ($d0_access_denied) { return 403; }" in nginx
-            assert "js_access" not in nginx
-            assert "listen 8080 $D0_TLS_LISTEN" in nginx
-            assert "$D0_TLS_CERTIFICATE_DIRECTIVES" in nginx
-            assert '"~*-[a-z0-9]{8}\\.(?:js|css' in nginx
-            assert (root / "docker/nginx.js").is_file()
+            assert "add_header Content-Security-Policy" in nginx
+            assert "D0_SERVICE_FRONTEND_SSR_HOST" not in nginx
         else:
+            assert "add_header Content-Security-Policy" not in nginx
+            assert "D0_SERVICE_FRONTEND_SSR_HOST" in nginx
+            for document_route in ("/", "/it/", "/de/"):
+                assert f"location = {document_route} {{" in nginx
+            assert "Only non-HTML files are static" in nginx
+            assert "location = /healthz/ready" in nginx
+            assert nginx.count("add_header Cache-Control $cache_control always;") == 1
+            assert "Cache headers belong only to files actually served" in nginx
+            assert "expectSsrDocument(await request.get('/main-abcdefgh.js'), 404)" in browser
+            assert "expect(repeated.nonce).not.toBe(localized.nonce)" in browser
             server = (root / "frontend/src/server.ts").read_text()
-            assert "createHttpsServer" in server
-            assert "clientNetworks.check(address)" in server
-            assert "allowedOrigins.has(origin)" in server
-            assert "loadNetworks('D0_TRUSTED_PROXIES')" in server
-            assert "trustedProxyNetworks.check(remote)" in server
-            assert "for (let index = values.length - 1; index >= 0; index -= 1)" in server
+            assert "createHttpsServer" not in server
+            assert "express.static" not in server
+            assert "app.use('/api'" not in server
+            assert (
+                "new AngularNodeAppEngine({ allowedHosts: ['127.0.0.1', 'localhost'] })" in server
+            )
+            assert "D0_PUBLIC_ORIGINS" not in server
+            assert nginx.count("proxy_set_header Host 127.0.0.1;") == 6
+            assert nginx.count("proxy_set_header X-Forwarded-Host $host;") == 5
             assert "res.setHeader('Vary', 'Accept-Language')" in server
-            assert "fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache'" in server
+            assert "res.setHeader('Cache-Control', 'no-store')" in server
             assert (root / "frontend/scripts/healthcheck.mjs").is_file()
+            assert "AS frontend-ssr-runtime" in dockerfile
+            catalog = yaml.safe_load(catalog_text)
+            assert catalog["services"]["frontend"]["dependencies"]["services"] == [
+                "api",
+                "frontend-ssr",
+            ]
+            assert catalog["services"]["frontend-ssr"]["exposure"] == "internal"
+            assert catalog["services"]["frontend-ssr"]["networks"] == ["backend"]
+            assert catalog["services"]["frontend"]["health"]["readiness"]["test"][-1] == (
+                "/healthz/ready"
+            )
+            assert len(catalog["services"]["frontend"]["health"]["liveness"]["test"]) == 3

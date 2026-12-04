@@ -11,6 +11,7 @@ if [ -f .env.local ]; then
 fi
 base="${BASE_URL:-http://127.0.0.1:${HTTP_PORT:-8080}}"
 curl --fail --silent --show-error --dump-header "$work/headers" "$base/" --output "$work/index"
+case "$base" in http://*) ! grep -qi '^Strict-Transport-Security:' "$work/headers" ;; esac
 grep -qi '^Content-Security-Policy:.*script-src '\''self'\''' "$work/headers"
 ! grep -qi 'unsafe-eval' "$work/headers"
 if grep -Eio '<script[^>]*>' "$work/index" | grep -Eiv "src=|type=['\"]application/json['\"]" | grep -q .; then
@@ -18,14 +19,14 @@ if grep -Eio '<script[^>]*>' "$work/index" | grep -Eiv "src=|type=['\"]applicati
   exit 1
 fi
 grep -q '<app-root' "$work/index"
-{% if "angular-static" in modules %}static_root=/usr/share/nginx/html
-{% else %}static_root=/app/dist/frontend/browser
-{% endif %}docker compose -f compose.yaml exec -T frontend sh -c "cd $static_root && sha256sum -c /static.sha256"
+static_root=/usr/share/nginx/html
+docker compose -f compose.yaml exec -T frontend sh -c "cd $static_root && sha256sum -c /static.sha256"
 mkdir -p "$work/static" "$work/http"
 docker compose -f compose.yaml cp "frontend:$static_root/." "$work/static"
 find "$work/static" -type f -print | while IFS= read -r source; do
   relative=${source#"$work/static/"}
-  mkdir -p "$(dirname "$work/http/$relative")"
+{% if "angular-ssr" in modules %}  case "$relative" in *.html) continue ;; esac
+{% endif %}  mkdir -p "$(dirname "$work/http/$relative")"
   curl --fail --silent --show-error "$base/$relative" --output "$work/http/$relative"
   cmp "$source" "$work/http/$relative"
 done

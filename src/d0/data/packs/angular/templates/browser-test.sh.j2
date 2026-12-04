@@ -10,17 +10,38 @@ for engine in chromium firefox webkit; do
   rm -rf "$evidence/playwright-$engine"
   rm -f "$evidence/browser-$engine.json" "$evidence/browser-$engine.log"
 done
-docker run --rm --network host \
-  --env BASE_URL \
-  --env D0_HOST_UID="$(id -u)" \
-  --env D0_HOST_GID="$(id -g)" \
-  --volume "$PWD/frontend:/source:ro" \
-  --volume /work \
-  --volume /work/node_modules \
-  --volume "$evidence:/evidence" \
-  --workdir /work \
-  mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} \
-  sh -c 'finish() {
+(
+  container="d0-browser-$(cat /proc/sys/kernel/random/uuid | cut -c 1-12)"
+  created=0
+  finish() {
+    result=$?
+    trap - EXIT HUP INT TERM
+    if [ "$created" = 1 ]; then
+      if ! docker cp "$container:/evidence/." "$evidence/" >/dev/null; then
+        echo "Could not recover browser evidence from $container" >&2
+        result=1
+      fi
+      if ! docker rm -fv "$container" >/dev/null; then
+        echo "Could not remove owned browser container $container" >&2
+        result=1
+      fi
+    fi
+    exit "$result"
+  }
+  trap finish EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  docker create --name "$container" --network host \
+    --env BASE_URL \
+    --env D0_HOST_UID="$(id -u)" \
+    --env D0_HOST_GID="$(id -g)" \
+    --volume /work \
+    --volume /work/node_modules \
+    --volume /evidence \
+    --workdir /work \
+    mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} \
+    sh -c 'finish() {
   result=$?
   trap - EXIT
   if ! chown -R "$D0_HOST_UID:$D0_HOST_GID" /evidence; then
@@ -43,7 +64,11 @@ for engine in chromium firefox webkit; do
   fi
   if [ "$result" -ne 0 ]; then status=$result; fi
 done
-exit "$status"' || status=$?
+exit "$status"'
+  created=1
+  docker cp "$PWD/frontend/." "$container:/source"
+  docker start --attach "$container"
+) || status=$?
 for engine in chromium firefox webkit; do
   if [ ! -s "$evidence/browser-$engine.json" ]; then
     echo "Missing Playwright JSON evidence for $engine" >&2

@@ -25,7 +25,8 @@ build: setup ## Build all local application and operations images
 	docker build --target runtime -t $(RUNTIME_NAMESPACE)-api:$(RUNTIME_IMAGE_TAG) -f docker/api.Dockerfile .
 	docker build -t $(RUNTIME_NAMESPACE)-postgres-operations:$(RUNTIME_IMAGE_TAG) -f docker/postgres-operations.Dockerfile .
 	docker build --target runtime -t $(RUNTIME_NAMESPACE)-frontend:$(RUNTIME_IMAGE_TAG) -f docker/frontend.Dockerfile .
-
+{% if "angular-ssr" in modules %}	docker build --target frontend-ssr-runtime -t $(RUNTIME_NAMESPACE)-frontend-ssr:$(RUNTIME_IMAGE_TAG) -f docker/frontend.Dockerfile .
+{% endif %}
 up: build ## Build and start the dependency-closed application through the shared engine
 	$(D0) compose-up --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 	$(COMPOSE) ps

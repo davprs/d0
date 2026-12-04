@@ -9,6 +9,7 @@ images:
 {% if modules == ["core"] %}  {}
 {% endif %}{% if "api" in modules %}  api: "{{ project.name }}-api:local"
 {% endif %}{% if rendering in modules %}  frontend: "{{ project.name }}-frontend:local"
+{% endif %}{% if "angular-ssr" in modules %}  frontend-ssr: "{{ project.name }}-frontend-ssr:local"
 {% endif %}{% if "postgres" in modules %}  postgres: "postgres:{{ dependencies["postgres-image"] }}"
   postgres-init: "{{ project.name }}-postgres-operations:local"
   postgres-migrate: "{{ project.name }}-postgres-operations:local"

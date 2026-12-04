@@ -220,24 +220,29 @@ def test_runner_connects_declarative_api_checks_to_subprocess_interface(
         aggregate_results(subprocess_matrix, paths, REVISION, tmp_path)
 
 
-def test_live_checks_are_explicitly_optional_offline_and_required_pass_when_live(
+def test_core_live_checks_are_optional_offline_and_required_without_frontend_json(
     matrix: ExpectedMatrix, tmp_path: Path
 ) -> None:
     raw = copy.deepcopy(matrix.raw)
     packs = cast(dict[str, JsonObject], raw["packs"])
-    api_pack = cast(JsonObject, packs["fixture-api"])
-    check = cast(dict[str, JsonObject], api_pack["checks"])["api-smoke"]
-    check.update(
-        {
-            "kind": "subprocess",
-            "command": [sys.executable, "-c", "print('real live assertion passed')"],
-            "phase": "api",
-            "live": True,
-            "timeout_seconds": 17,
-        }
-    )
+    check: JsonObject = {
+        "kind": "subprocess",
+        "command": [sys.executable, "-c", "print('real core live assertion passed')"],
+        "phase": "browser",
+        "live": True,
+        "required": False,
+        "requires_feature": "fixture-api",
+        "timeout_seconds": 17,
+    }
+    packs["core"] = {"checks": {"live-compose": check, "live-kubernetes": copy.deepcopy(check)}}
+    live_refs = ("core/live-compose", "core/live-kubernetes")
+    for value in cast(list[JsonObject], raw["configurations"]):
+        checks = cast(list[str], value["checks"])
+        checks.remove("fixture-api/api-smoke")
+        checks.extend(live_refs)
+        value["expected_check_count"] = len(checks)
     live_matrix = ExpectedMatrix.from_json(raw)
-    assert live_matrix.checks["fixture-api/api-smoke"].timeout_seconds == 17
+    assert live_matrix.checks["core/live-compose"].timeout_seconds == 17
 
     offline_paths = []
     for configuration in live_matrix.configurations:
@@ -246,12 +251,11 @@ def test_live_checks_are_explicitly_optional_offline_and_required_pass_when_live
         ).run()
         offline_paths.append(outcome.result_path)
         if "fixture-api" in configuration.selection.features:
-            evidence = next(
-                item for item in outcome.result.checks if item.id == "fixture-api/api-smoke"
-            )
-            assert evidence.status == "NOT_RUN"
-            assert not evidence.required
-            assert evidence.reason is not None and "LIVE=1" in evidence.reason
+            for ref in live_refs:
+                evidence = next(item for item in outcome.result.checks if item.id == ref)
+                assert evidence.status == "NOT_RUN"
+                assert not evidence.required
+                assert evidence.reason is not None and "LIVE=1" in evidence.reason
     aggregate_results(live_matrix, offline_paths, REVISION, tmp_path / "offline")
 
     live_paths = []
@@ -266,37 +270,59 @@ def test_live_checks_are_explicitly_optional_offline_and_required_pass_when_live
         ).run()
         live_paths.append(outcome.result_path)
         if "fixture-api" in configuration.selection.features:
-            evidence = next(
-                item for item in outcome.result.checks if item.id == "fixture-api/api-smoke"
-            )
-            assert evidence.status == "PASS"
-            assert evidence.required
+            for ref in live_refs:
+                evidence = next(item for item in outcome.result.checks if item.id == ref)
+                assert evidence.status == "PASS"
+                assert evidence.required
+                assert [artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts] == [
+                    f"{ref.replace('/', '-')}.log"
+                ]
     aggregate_results(live_matrix, live_paths, REVISION, tmp_path / "live", live=True)
-    with pytest.raises(AggregationError, match="required flag mismatch"):
+    with pytest.raises(AggregationError) as error:
         aggregate_results(live_matrix, offline_paths, REVISION, tmp_path / "offline", live=True)
+    assert "required flag mismatch" in str(error.value)
+    assert "required NOT_RUN evidence" in str(error.value)
 
 
-def test_live_browser_requires_and_retains_clean_per_engine_json(
+def test_production_browser_requires_and_retains_clean_per_engine_json(
     matrix: ExpectedMatrix, tmp_path: Path
 ) -> None:
     raw = copy.deepcopy(matrix.raw)
     packs = cast(dict[str, JsonObject], raw["packs"])
-    api_pack = cast(JsonObject, packs["fixture-api"])
-    check = cast(dict[str, JsonObject], api_pack["checks"])["api-smoke"]
-    check.update({"kind": "subprocess", "phase": "browser", "live": True})
-    configuration = next(
-        item for item in matrix.configurations if "fixture-api" in item.selection.features
+    check: JsonObject = {
+        "kind": "subprocess",
+        "phase": "browser",
+        "live": True,
+        "required": True,
+        "requires_feature": "fixture-api",
+    }
+    packs["angular"] = {"checks": {"production-browser": check}}
+    configurations = cast(list[JsonObject], raw["configurations"])
+    selected = next(
+        value
+        for value in configurations
+        if set(cast(list[str], value["features"])) == {"fixture-api", "fixture-browser"}
     )
+    cast(list[str], selected["checks"]).append("angular/production-browser")
+    selected["expected_check_count"] = cast(int, selected["expected_check_count"]) + 1
+    raw["configurations"] = [selected]
+    raw["expected_configuration_count"] = 1
     create_evidence = (
         "import json,os,pathlib; p=pathlib.Path(os.environ['D0_ARTIFACT_DIR']); "
         "stats={'expected':1,'unexpected':0,'flaky':0,'skipped':0}; "
         "[(p/f'browser-{e}.json').write_text(json.dumps({'stats':stats})) "
         "for e in ('chromium','firefox','webkit')]; "
-        "theme={'enabled':False,'light':{},'dark':{}}; "
-        "(p/'frontend-build.json').write_text(json.dumps({'totalBytes':1,'theme':theme}))"
+        "measurement={'rules':1,'bytes':0,'gzipBytes':0,'sha256':'0'*64}; "
+        "theme={'enabled':False,'light':measurement,'dark':measurement,"
+        "'localeTotals':{'en':{'light':measurement,'dark':measurement}}}; "
+        "totals={'totalBytes':1,'totalGzipBytes':1,'baselineBytes':1,"
+        "'baselineGzipBytes':1}; "
+        "(p/'frontend-build.json').write_text(json.dumps({**totals,'theme':theme,"
+        "'locales':['en'],'localeTotals':{'en':totals}}))"
     )
     check["command"] = [sys.executable, "-c", create_evidence]
     live_matrix = ExpectedMatrix.from_json(raw)
+    configuration = live_matrix.configurations[0]
     outcome = ConfigurationRunner(
         live_matrix,
         configuration,
@@ -305,15 +331,111 @@ def test_live_browser_requires_and_retains_clean_per_engine_json(
         tmp_path / "complete",
         live=True,
     ).run()
-    evidence = next(item for item in outcome.result.checks if item.id == "fixture-api/api-smoke")
+    evidence = next(
+        item for item in outcome.result.checks if item.id == "angular/production-browser"
+    )
     assert evidence.status == "PASS"
     assert {artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts} == {
-        "fixture-api-api-smoke.log",
+        "angular-production-browser.log",
         "browser-chromium.json",
         "browser-firefox.json",
         "browser-webkit.json",
         "frontend-build.json",
     }
+    aggregate_results(
+        live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+    )
+    document = read_json(outcome.result_path)
+    production = next(
+        value
+        for value in cast(list[JsonObject], document["checks"])
+        if value["id"] == "angular/production-browser"
+    )
+    artifacts = cast(list[JsonObject], production["artifacts"])
+    chromium = next(
+        artifact
+        for artifact in artifacts
+        if cast(str, artifact["path"]).endswith("browser-chromium.json")
+    )
+    chromium_path = tmp_path / "complete" / cast(str, chromium["path"])
+    original_chromium = chromium_path.read_bytes()
+    original_sha256 = chromium["sha256"]
+    foreign_path = tmp_path / "complete/artifacts/cfg-foreign/browser-chromium.json"
+    foreign_path.parent.mkdir(parents=True)
+    foreign_path.write_bytes(original_chromium)
+    chromium["path"] = "artifacts/cfg-foreign/browser-chromium.json"
+    write_json(outcome.result_path, document)
+    with pytest.raises(AggregationError, match="browser evidence escapes owning configuration"):
+        aggregate_results(
+            live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+        )
+
+    chromium["path"] = f"artifacts/{configuration.id}/browser-chromium.json"
+    chromium_path.unlink()
+    chromium_path.symlink_to(foreign_path)
+    write_json(outcome.result_path, document)
+    with pytest.raises(AggregationError, match="browser evidence contains a symlink"):
+        aggregate_results(
+            live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+        )
+
+    chromium_path.unlink()
+    chromium_path.write_bytes(original_chromium)
+    write_json(
+        chromium_path,
+        {"stats": {"expected": 1, "unexpected": 1, "flaky": 0, "skipped": 0}},
+    )
+    chromium["sha256"] = sha256_file(chromium_path)
+    write_json(outcome.result_path, document)
+    with pytest.raises(AggregationError, match="invalid aggregated browser evidence"):
+        aggregate_results(
+            live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+        )
+
+    chromium_path.write_bytes(original_chromium)
+    chromium["sha256"] = original_sha256
+    build = next(
+        artifact
+        for artifact in artifacts
+        if cast(str, artifact["path"]).endswith("frontend-build.json")
+    )
+    build_path = tmp_path / "complete" / cast(str, build["path"])
+    original_build = read_json(build_path)
+    for mutation, message in (
+        ("totals", "complete size and theme evidence"),
+        ("theme", "complete en evidence"),
+        ("sum", "global and per-locale totals differ"),
+    ):
+        invalid_build = copy.deepcopy(original_build)
+        if mutation == "totals":
+            invalid_build.pop("localeTotals")
+        elif mutation == "theme":
+            locale_theme = cast(
+                JsonObject,
+                cast(JsonObject, cast(JsonObject, invalid_build["theme"])["localeTotals"])["en"],
+            )
+            locale_theme.pop("dark")
+        else:
+            invalid_build["totalBytes"] = 2
+        write_json(build_path, invalid_build)
+        build["sha256"] = sha256_file(build_path)
+        write_json(outcome.result_path, document)
+        with pytest.raises(AggregationError, match=message):
+            aggregate_results(
+                live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+            )
+    write_json(build_path, original_build)
+    build["sha256"] = sha256_file(build_path)
+    production["artifacts"] = [
+        artifact
+        for artifact in cast(list[JsonObject], production["artifacts"])
+        if cast(str, artifact["path"]).endswith("angular-production-browser.log")
+    ]
+    write_json(outcome.result_path, document)
+    with pytest.raises(AggregationError, match="live browser evidence is missing"):
+        aggregate_results(
+            live_matrix, [outcome.result_path], REVISION, tmp_path / "complete", live=True
+        )
 
     check["command"] = [sys.executable, "-c", "print('no engine evidence')"]
     incomplete_matrix = ExpectedMatrix.from_json(raw)
@@ -325,11 +447,13 @@ def test_live_browser_requires_and_retains_clean_per_engine_json(
         tmp_path / "incomplete",
         live=True,
     ).run()
-    evidence = next(item for item in incomplete.result.checks if item.id == "fixture-api/api-smoke")
+    evidence = next(
+        item for item in incomplete.result.checks if item.id == "angular/production-browser"
+    )
     assert evidence.status == "FAIL"
     assert evidence.reason is not None and "browser-chromium.json" in evidence.reason
     assert [artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts] == [
-        "fixture-api-api-smoke.log"
+        "angular-production-browser.log"
     ]
 
     check["command"] = [
@@ -346,11 +470,13 @@ def test_live_browser_requires_and_retains_clean_per_engine_json(
         tmp_path / "invalid",
         live=True,
     ).run()
-    evidence = next(item for item in invalid.result.checks if item.id == "fixture-api/api-smoke")
+    evidence = next(
+        item for item in invalid.result.checks if item.id == "angular/production-browser"
+    )
     assert evidence.status == "FAIL"
     assert evidence.reason is not None and "invalid live browser evidence" in evidence.reason
     assert {artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts} == {
-        "fixture-api-api-smoke.log",
+        "angular-production-browser.log",
         "browser-chromium.json",
         "browser-firefox.json",
         "browser-webkit.json",
@@ -371,7 +497,9 @@ def test_live_browser_requires_and_retains_clean_per_engine_json(
         tmp_path / "unclean",
         live=True,
     ).run()
-    evidence = next(item for item in unclean.result.checks if item.id == "fixture-api/api-smoke")
+    evidence = next(
+        item for item in unclean.result.checks if item.id == "angular/production-browser"
+    )
     assert evidence.status == "FAIL"
     assert evidence.reason is not None and "clean PASS" in evidence.reason
 

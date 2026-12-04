@@ -73,6 +73,14 @@ def test_compose_tls_allowlist_and_secret_keys_have_explicit_mount_semantics(
         "2001:db8::10/128",
     ]
     assert environment["D0_TLS_VERIFY"] == "true"
+    assert environment["D0_HSTS"] == "max-age=31536000"
+    unverified = production_overlay.model_copy(
+        update={"tls": production_overlay.tls.model_copy(update={"verify": False})}
+    )
+    unverified_environment = yaml.safe_load(render_compose(catalog, unverified))["services"][
+        "edge"
+    ]["environment"]
+    assert unverified_environment["D0_HSTS"] == ""
     assert environment["D0_TLS_CERTIFICATE_FILE"] == "/run/d0-tls/tls.crt"
     assert environment["D0_TLS_PRIVATE_KEY_FILE"] == "/run/d0-tls/tls.key"
     assert environment["D0_ORIGIN_HOST_MAP"] == (

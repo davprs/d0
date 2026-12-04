@@ -1,0 +1,153 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+load_module modules/ngx_http_js_module.so;
+worker_processes auto;
+env D0_PUBLIC_ORIGINS;
+env D0_EXPOSURE_ALLOWLIST;
+env D0_TLS_ENABLED;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+  js_import d0 from /etc/nginx/d0.js;
+  include /etc/nginx/mime.types;
+  default_type application/octet-stream;
+  access_log /dev/stdout;
+  sendfile on;
+  map_hash_bucket_size 256;
+  client_body_temp_path /tmp/client_temp;
+  proxy_temp_path /tmp/proxy_temp;
+  fastcgi_temp_path /tmp/fastcgi_temp;
+  uwsgi_temp_path /tmp/uwsgi_temp;
+  scgi_temp_path /tmp/scgi_temp;
+  map $uri $cache_control {
+    default "no-cache";
+    "~*-[a-z0-9]{8}\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$" "public, max-age=31536000, immutable";
+  }
+  map $http_host $d0_public_origin {
+    default "";
+    $D0_ORIGIN_HOST_MAP
+  }
+  # Quality, client order, wildcard matching, exclusions, and case are handled
+  # against the finite generated locale allowlist, never an arbitrary regex target.
+  js_set $d0_negotiated_locale d0.locale;
+  js_set $d0_access_denied d0.denied;
+  server {
+    listen 8081;
+    server_name _;
+    if ($d0_public_origin = "") { return 421; }
+    return 308 $d0_public_origin$request_uri;
+  }
+  server {
+    listen 8080 $D0_TLS_LISTEN;
+    server_name _;
+    $D0_TLS_CERTIFICATE_DIRECTIVES
+    if ($d0_public_origin = "") { return 421; }
+    absolute_redirect off;
+    if ($d0_access_denied) { return 403; }
+    root /usr/share/nginx/html;
+    $D0_REAL_IP_DIRECTIVES
+    $D0_EXPOSURE_ALLOW_RULES
+    deny all;
+{% if "angular-static" in modules %}    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; $D0_CSP_UPGRADE" always;
+{% endif %}    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    add_header Strict-Transport-Security "$D0_HSTS" always;
+{% if "angular-static" in modules %}    add_header Vary "Accept-Language" always;
+    add_header Cache-Control $cache_control always;
+{% endif %}    location = /healthz {
+      allow 127.0.0.1;
+      allow ::1;
+      $D0_EXPOSURE_ALLOW_RULES
+      deny all;
+      default_type text/plain;
+      return 200 "ok\n";
+    }
+{% if "angular-ssr" in modules %}    location = /healthz/ready {
+      allow 127.0.0.1;
+      allow ::1;
+      $D0_EXPOSURE_ALLOW_RULES
+      deny all;
+      proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080/healthz;
+      proxy_http_version 1.1;
+      proxy_set_header Host 127.0.0.1;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 5s;
+    }
+{% endif %}
+{% if "angular-static" in modules %}    location = / {
+      if ($d0_negotiated_locale) { return 307 $d0_negotiated_locale/; }
+      try_files $uri $uri/ =404;
+    }
+    error_page 404 =404 /404/index.html;
+    location / { try_files $uri $uri/ =404; }
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}    location ^~ /{{ locale }}/ {
+      error_page 404 =404 /{{ locale }}/404/index.html;
+      try_files $uri $uri/ =404;
+    }
+{% endfor %}{% else %}    # Document URLs always reach Node, even when a same-named prerendered
+    # directory exists in the browser output. Only non-HTML files are static.
+    location = / {
+      proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host 127.0.0.1;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+{% for locale in ["it", "de", "fr", "es"] if "locale-" + locale in modules %}    location = /{{ locale }}/ {
+      proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host 127.0.0.1;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+{% endfor %}    location / {
+      # Cache headers belong only to files actually served from this location.
+      # Repeat edge headers because a location-level add_header stops inheritance.
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header Referrer-Policy "no-referrer" always;
+      add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+      add_header Cross-Origin-Opener-Policy "same-origin" always;
+      add_header Strict-Transport-Security "$D0_HSTS" always;
+      add_header Cache-Control $cache_control always;
+      try_files $uri @angular_ssr;
+    }
+    location ~* \.html$ {
+      proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host 127.0.0.1;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+    location @angular_ssr {
+      proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host 127.0.0.1;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+{% endif %}{% if "api" in modules %}    location ^~ /api/ {
+      proxy_pass http://${D0_SERVICE_API_HOST}:8000;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Correlation-ID $http_x_correlation_id;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+{% endif %}  }
+}

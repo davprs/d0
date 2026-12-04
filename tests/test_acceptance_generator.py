@@ -13,6 +13,7 @@ from d0.acceptance.generator import GeneratorAdapter
 from d0.acceptance.matrix import ExpectedMatrix
 from d0.acceptance.runner import ConfigurationRunner
 from d0.catalog import Release
+from d0.profile import ProjectProfile
 
 CANONICAL_MANIFEST = Path(__file__).parent.parent / "acceptance" / "expected-matrix.json"
 MANIFEST = Path(__file__).parent.parent / "acceptance" / "generator-matrix.json"
@@ -48,6 +49,10 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
         "live-kubernetes",
     }
     assert matrix.configurations
+    release = Release.bundled()
+    pack_artifact_targets = {
+        artifact.target for pack in release.packs.values() for artifact in pack.artifacts
+    }
     actual: set[tuple[str, ...]] = set()
     for configuration in matrix.configurations:
         modules = {
@@ -58,44 +63,42 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
         for name in modules:
             assert f"{name}/generated-tests" in configuration.checks
         pruning = matrix.checks[f"{configuration.id}/pruning"]
+        resolved = release.normalize(
+            ProjectProfile(schema_version=1, project={"name": "matrix"}, modules=sorted(modules))
+        )
+        resolved_modules = set(resolved.modules)
         selected_targets = {
             artifact.target
-            for name in modules
-            for artifact in Release.bundled().packs[name].artifacts
-            if artifact.active(sorted(modules))
+            for name in resolved_modules
+            for artifact in release.packs[name].artifacts
+            if artifact.active(sorted(resolved_modules))
         }
         assertions = {assertion.path: assertion.present for assertion in pruning.assertions}
         assert assertions.keys() >= REQUIRED_LIFECYCLE_ARTIFACTS
         for path in REQUIRED_LIFECYCLE_ARTIFACTS:
             assert assertions[path] is True
-            # Removing pack ownership must fail the positive assertion, not prune silently.
-            assert assertions[path] == (path in selected_targets)
-        for assertion in pruning.assertions:
-            if (
-                assertion.path.endswith(".py")
-                or assertion.path == "pyproject.toml"
-                or assertion.path in REQUIRED_LIFECYCLE_ARTIFACTS
-            ):
-                assert assertion.present == (assertion.path in selected_targets)
+        for path, present in assertions.items():
+            if path in pack_artifact_targets:
+                # Shared-pack artifacts must follow the selected union, not one pack's ownership.
+                assert present == (path in selected_targets), (configuration.id, path)
     expected_selections = {tuple(entry["modules"]) for entry in expected["configurations"]}
     assert actual == (
         {CANONICAL_SELECTION} if manifest == CANONICAL_MANIFEST else expected_selections
     )
     live_renderings = []
     for configuration in matrix.configurations:
-        if any(matrix.checks[ref].live for ref in configuration.checks):
-            renderings = {"angular-static", "angular-ssr"}
-            live_renderings.append(next(iter(renderings & set(configuration.selection.features))))
-            expected_live = {"core/live-compose", "core/live-kubernetes"}
-            if manifest == MANIFEST:
-                expected_live.add("angular/production-browser")
-            assert expected_live <= set(configuration.checks)
-    expected_renderings = (
-        ["angular-static"] if manifest == CANONICAL_MANIFEST else ["angular-ssr", "angular-static"]
+        expected_live = {"core/live-compose", "core/live-kubernetes"}
+        if manifest == MANIFEST:
+            expected_live.add("angular/production-browser")
+        assert expected_live <= set(configuration.checks)
+        renderings = {"angular-static", "angular-ssr"}
+        live_renderings.append(next(iter(renderings & set(configuration.selection.features))))
+    assert len(live_renderings) == expected_configurations
+    assert set(live_renderings) == (
+        {"angular-static"} if manifest == CANONICAL_MANIFEST else {"angular-ssr", "angular-static"}
     )
-    assert sorted(live_renderings) == expected_renderings
     assert sum(len(configuration.checks) for configuration in matrix.configurations) == (
-        11 if manifest == CANONICAL_MANIFEST else 4454
+        11 if manifest == CANONICAL_MANIFEST else 5408
     )
 
 
