@@ -143,7 +143,6 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
     @app.after_request
     def response_headers(response):
         response.headers["X-Correlation-ID"] = g.correlation_id
-        response.headers["X-Content-Type-Options"] = "nosniff"
         if request.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response

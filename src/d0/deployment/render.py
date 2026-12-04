@@ -120,14 +120,17 @@ def _secret_path(alias: str, key: str) -> str:
 
 
 def _compose_secret_mounts(
-    aliases: tuple[str, ...], overlay: EnvironmentOverlay
+    aliases: tuple[str, ...],
+    overlay: EnvironmentOverlay,
+    entry: Service | InitializationJob | OperationalJob,
 ) -> list[JsonObject]:
     return [
         {
             "source": alias,
             "target": _secret_path(alias, overlay.secrets[alias].key),
-            # File-backed local secrets inherit their source permissions; their parent is 0700.
-            "mode": 0o444 if overlay.secrets[alias].file is not None else 0o400,
+            "uid": str(entry.user_id),
+            "gid": str(entry.group_id),
+            "mode": 0o440,
         }
         for alias in aliases
     ]
@@ -167,25 +170,37 @@ def _tls_secret_definitions(overlay: EnvironmentOverlay) -> dict[str, JsonObject
     certificate = overlay.tls.certificate_secret
     if certificate is None:
         raise ValueError("enabled TLS requires a certificate secret")
+    if overlay.tls.certificate_file is not None and overlay.tls.private_key_file is not None:
+        return {
+            _TLS_CERTIFICATE_ALIAS: {
+                "name": certificate,
+                "file": overlay.tls.certificate_file,
+            },
+            _TLS_PRIVATE_KEY_ALIAS: {
+                "name": f"{certificate}-tls-key",
+                "file": overlay.tls.private_key_file,
+            },
+        }
     return {
         _TLS_CERTIFICATE_ALIAS: {"name": certificate, "external": True},
         _TLS_PRIVATE_KEY_ALIAS: {"name": f"{certificate}-tls-key", "external": True},
     }
 
 
-def _compose_tls_mounts(overlay: EnvironmentOverlay) -> list[JsonObject]:
+def _compose_tls_mounts(overlay: EnvironmentOverlay, entry: Service) -> list[JsonObject]:
     if not overlay.tls.enabled:
         return []
+    ownership = {"uid": str(entry.user_id), "gid": str(entry.group_id), "mode": 0o440}
     return [
         {
             "source": _TLS_CERTIFICATE_ALIAS,
             "target": "/run/d0-tls/tls.crt",
-            "mode": 0o400,
+            **ownership,
         },
         {
             "source": _TLS_PRIVATE_KEY_ALIAS,
             "target": "/run/d0-tls/tls.key",
-            "mode": 0o400,
+            **ownership,
         },
     ]
 
@@ -208,19 +223,58 @@ def _proxy_policy_environment(
     return environment
 
 
-def _exposure_environment(
+def service_uses_tls(name: str, service: Service, overlay: EnvironmentOverlay) -> bool:
+    exposure = overlay.exposures.get(name)
+    return bool(
+        service.exposure is Exposure.PUBLIC
+        and exposure is not None
+        and exposure.enabled
+        and overlay.tls.enabled
+    )
+
+
+def _origin_host_map(overlay: EnvironmentOverlay) -> str:
+    """Map exact Host headers to fixed canonical origins; never derive redirect targets."""
+
+    return "\n".join(
+        f'"{urlsplit(origin).netloc}" "{origin}";' for origin in overlay.public_origins
+    )
+
+
+def exposure_environment(
     name: str, service: Service, overlay: EnvironmentOverlay
 ) -> dict[str, str]:
     exposure = overlay.exposures.get(name)
     if exposure is None or not exposure.enabled or service.exposure is not Exposure.PUBLIC:
         return {}
+    allowlist = exposure.allowlist or ("0.0.0.0/0", "::/0")
     environment = {
         "D0_PUBLIC_ORIGINS": json.dumps(list(overlay.public_origins), separators=(",", ":")),
-        "D0_EXPOSURE_ALLOWLIST": json.dumps(
-            list(exposure.allowlist or ("0.0.0.0/0", "::/0")), separators=(",", ":")
-        ),
+        "D0_EXPOSURE_ALLOWLIST": json.dumps(list(allowlist), separators=(",", ":")),
+        "D0_EXPOSURE_ALLOW_RULES": " ".join(f"allow {cidr};" for cidr in allowlist),
         "D0_TLS_ENABLED": _string(overlay.tls.enabled),
         "D0_TLS_VERIFY": _string(overlay.tls.verify),
+        "D0_TLS_LISTEN": "ssl" if overlay.tls.enabled else "",
+        "D0_TLS_CERTIFICATE_DIRECTIVES": (
+            "ssl_certificate /run/d0-tls/tls.crt; ssl_certificate_key /run/d0-tls/tls.key;"
+            if overlay.tls.enabled
+            else ""
+        ),
+        "D0_ORIGIN_HOST_MAP": _origin_host_map(overlay),
+        "D0_HEALTH_HOST": (
+            urlsplit(overlay.public_origins[0]).netloc if overlay.public_origins else ""
+        ),
+        "D0_REAL_IP_DIRECTIVES": (
+            "\n".join(
+                (
+                    *(f"set_real_ip_from {cidr};" for cidr in overlay.trusted_proxies),
+                    "real_ip_header X-Forwarded-For;",
+                    "real_ip_recursive on;",
+                )
+            )
+            if overlay.trusted_proxies
+            else ""
+        ),
     }
     if overlay.tls.enabled:
         environment.update(
@@ -360,16 +414,14 @@ def render_compose(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> s
                     **_service_discovery_environment(view, overlay, namespaced=False),
                     **_compose_secret_environment(service.secret_refs, overlay),
                     **_probe_environment(service),
-                    **_exposure_environment(name, service, overlay),
+                    **exposure_environment(name, service, overlay),
                 }
             ),
             "secrets": [
-                *_compose_secret_mounts(service.secret_refs, overlay),
+                *_compose_secret_mounts(service.secret_refs, overlay, service),
                 *(
-                    _compose_tls_mounts(overlay)
-                    if service.exposure is Exposure.PUBLIC
-                    and overlay.exposures.get(name) is not None
-                    and overlay.exposures[name].enabled
+                    _compose_tls_mounts(overlay, service)
+                    if service_uses_tls(name, service, overlay)
                     else []
                 ),
             ],
@@ -476,7 +528,7 @@ def _compose_job(
                 **_compose_secret_environment(job.secret_refs, overlay),
             }
         ),
-        "secrets": _compose_secret_mounts(job.secret_refs, overlay),
+        "secrets": _compose_secret_mounts(job.secret_refs, overlay, job),
         "networks": list(job.networks),
         "read_only": job.read_only_root,
         "privileged": False,
@@ -782,6 +834,12 @@ def _pod_spec(
                 ).items()
             ),
             *(
+                {"name": key, "value": value}
+                for key, value in (
+                    exposure_environment(name, entry, overlay) if isinstance(entry, Service) else {}
+                ).items()
+            ),
+            *(
                 {
                     "name": f"D0_SECRET_{alias.upper().replace('-', '_')}",
                     "valueFrom": {
@@ -814,6 +872,23 @@ def _pod_spec(
             ),
         ],
     }
+    if isinstance(entry, Service) and service_uses_tls(name, entry, overlay):
+        container["volumeMounts"].extend(
+            [
+                {
+                    "name": "d0-tls-certificate",
+                    "mountPath": "/run/d0-tls/tls.crt",
+                    "subPath": "tls.crt",
+                    "readOnly": True,
+                },
+                {
+                    "name": "d0-tls-private-key",
+                    "mountPath": "/run/d0-tls/tls.key",
+                    "subPath": "tls.key",
+                    "readOnly": True,
+                },
+            ]
+        )
     if entry.command is not None:
         container["command"] = list(entry.command)
     if isinstance(entry, InitializationJob):
@@ -890,6 +965,30 @@ def _pod_spec(
         }
         for alias in entry.secret_refs
     )
+    if isinstance(entry, Service) and service_uses_tls(name, entry, overlay):
+        certificate = overlay.tls.certificate_secret
+        if certificate is None:
+            raise ValueError("enabled TLS requires a certificate secret")
+        spec["volumes"].extend(
+            [
+                {
+                    "name": "d0-tls-certificate",
+                    "secret": {
+                        "secretName": certificate,
+                        "items": [{"key": "tls.crt", "path": "tls.crt"}],
+                        "defaultMode": 0o440,
+                    },
+                },
+                {
+                    "name": "d0-tls-private-key",
+                    "secret": {
+                        "secretName": certificate,
+                        "items": [{"key": "tls.key", "path": "tls.key"}],
+                        "defaultMode": 0o440,
+                    },
+                },
+            ]
+        )
     pod = {"metadata": {"labels": labels, "annotations": annotations}, "spec": spec}
     annotations["d0.dev/pod-config-digest"] = _pod_configuration_digest(pod)
     return pod
@@ -908,6 +1007,13 @@ def _wait_containers(
     view: CatalogView,
 ) -> list[JsonObject]:
     containers: list[JsonObject] = []
+    wait_environment: list[JsonObject] = []
+    if overlay.control_plane_cidrs:
+        control_plane = ipaddress.ip_network(overlay.control_plane_cidrs[0]).network_address
+        wait_environment = [
+            {"name": "KUBERNETES_SERVICE_HOST", "value": str(control_plane)},
+            {"name": "KUBERNETES_SERVICE_PORT", "value": str(overlay.control_plane_port)},
+        ]
     for dependency in entry.dependencies.services:
         containers.append(
             {
@@ -925,6 +1031,7 @@ def _wait_containers(
                     f"d0.dev/service={dependency}",
                     f"--timeout={max(60, _start_period(entry))}s",
                 ],
+                "env": wait_environment,
                 "securityContext": _security_context(),
             }
         )
@@ -944,6 +1051,7 @@ def _wait_containers(
                     f"job/{job_name}",
                     f"--timeout={max(60, _start_period(entry))}s",
                 ],
+                "env": wait_environment,
                 "securityContext": _security_context(),
             }
         )
@@ -1054,9 +1162,17 @@ def _network_policy(
 ) -> JsonObject:
     ingress = _shared_network_ingress("service", name, service.networks, view, port=service.port)
     exposure = overlay.exposures.get(name)
-    if service.exposure is Exposure.PUBLIC and exposure is not None and exposure.enabled:
-        cidrs = exposure.allowlist or ("0.0.0.0/0", "::/0")
-        public_rule: JsonObject = {"from": [{"ipBlock": {"cidr": cidr}} for cidr in cidrs]}
+    if (
+        service.exposure is Exposure.PUBLIC
+        and exposure is not None
+        and exposure.enabled
+        and overlay.trusted_proxies
+    ):
+        # NetworkPolicy sees the controller/node peer, not the original client in XFF.
+        # Original-client authorization remains at Ingress and the Nginx real-IP layer.
+        public_rule: JsonObject = {
+            "from": [{"ipBlock": {"cidr": cidr}} for cidr in overlay.trusted_proxies]
+        }
         if service.port is not None:
             public_rule["ports"] = [{"protocol": "TCP", "port": service.port}]
         ingress.append(public_rule)
@@ -1118,7 +1234,7 @@ def _shared_network_egress(
         rules.append(
             {
                 "to": [{"ipBlock": {"cidr": cidr}} for cidr in overlay.control_plane_cidrs],
-                "ports": [{"protocol": "TCP", "port": 443}],
+                "ports": [{"protocol": "TCP", "port": overlay.control_plane_port}],
             }
         )
     return rules
@@ -1225,10 +1341,21 @@ def _ingress(name: str, service: Service, overlay: EnvironmentOverlay) -> JsonOb
             rule["host"] = host
         rules.append(rule)
     spec: JsonObject = {"ingressClassName": "nginx", "rules": rules}
-    if overlay.tls.enabled and (tls_hosts := [host for host in hosts if host is not None]):
-        spec["tls"] = [{"hosts": tls_hosts, "secretName": overlay.tls.certificate_secret}]
+    if overlay.tls.enabled:
+        certificate = overlay.tls.certificate_secret
+        if certificate is None:
+            raise ValueError("enabled TLS requires an external certificate secret")
+        tls_hosts = [host for host in hosts if host is not None]
+        spec["tls"] = []
+        if tls_hosts:
+            spec["tls"].append({"hosts": tls_hosts, "secretName": certificate})
+        if any(host is None for host in hosts):
+            # A hostless TLS entry supplies the default certificate for IP-based rules.
+            spec["tls"].append({"secretName": certificate})
     metadata = _metadata("service", name, service.module, overlay)
     metadata["annotations"] = {"d0.dev/tls-verify": _string(overlay.tls.verify)}
+    if overlay.tls.enabled:
+        metadata["annotations"]["nginx.ingress.kubernetes.io/backend-protocol"] = "HTTPS"
     if exposure.allowlist:
         metadata["annotations"]["nginx.ingress.kubernetes.io/whitelist-source-range"] = ",".join(
             exposure.allowlist

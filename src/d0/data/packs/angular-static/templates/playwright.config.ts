@@ -7,6 +7,10 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: process.env.BASE_URL || 'http://127.0.0.1:8080',
+    ignoreHTTPSErrors: process.env.D0_PLAYWRIGHT_INSECURE === '1',
+    extraHTTPHeaders: process.env.D0_PLAYWRIGHT_FORWARDED_FOR
+      ? { 'X-Forwarded-For': process.env.D0_PLAYWRIGHT_FORWARDED_FOR }
+      : undefined,
     browserName: 'chromium',
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },

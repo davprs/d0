@@ -14,3 +14,12 @@ COPY --from=frontend-build /static.sha256 /static.sha256
 COPY --from=frontend-build /build/dist/frontend/browser/ /usr/share/nginx/html/
 USER 101
 EXPOSE 8080
+
+FROM mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} AS browser-test
+WORKDIR /work
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/playwright.config.ts ./
+COPY frontend/tests ./tests
+RUN chown -R 1000:1000 /work
+CMD ["npx", "playwright", "test"]

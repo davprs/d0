@@ -75,9 +75,30 @@ def test_compose_tls_allowlist_and_secret_keys_have_explicit_mount_semantics(
     assert environment["D0_TLS_VERIFY"] == "true"
     assert environment["D0_TLS_CERTIFICATE_FILE"] == "/run/d0-tls/tls.crt"
     assert environment["D0_TLS_PRIVATE_KEY_FILE"] == "/run/d0-tls/tls.key"
+    assert environment["D0_ORIGIN_HOST_MAP"] == (
+        '"service.example.test" "https://service.example.test";'
+    )
+    assert environment["D0_REAL_IP_DIRECTIVES"].splitlines() == [
+        "set_real_ip_from 10.0.0.0/8;",
+        "set_real_ip_from 2001:db8:1::/48;",
+        "real_ip_header X-Forwarded-For;",
+        "real_ip_recursive on;",
+    ]
     assert edge["secrets"][-2:] == [
-        {"source": "_d0_tls_certificate", "target": "/run/d0-tls/tls.crt", "mode": 0o400},
-        {"source": "_d0_tls_private_key", "target": "/run/d0-tls/tls.key", "mode": 0o400},
+        {
+            "source": "_d0_tls_certificate",
+            "target": "/run/d0-tls/tls.crt",
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
+        },
+        {
+            "source": "_d0_tls_private_key",
+            "target": "/run/d0-tls/tls.key",
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
+        },
     ]
     assert compose["secrets"]["_d0_tls_certificate"]["name"] == "prod-edge-tls"
     assert compose["secrets"]["_d0_tls_private_key"]["name"] == "prod-edge-tls-tls-key"

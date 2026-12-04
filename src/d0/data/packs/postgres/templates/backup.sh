@@ -6,10 +6,12 @@ set -eu
 export PGPASSWORD="$(postgres_admin_password)"
 export RESTIC_PASSWORD="$(restic_password)"
 export RESTIC_REPOSITORY="${RESTIC_REPOSITORY:-/repository}"
+database="${D0_BACKUP_DATABASE:-app}"
+case "$database" in *[!A-Za-z0-9_]*|'') echo 'Invalid backup database identifier' >&2; exit 2;; esac
 work="$(mktemp -d /backup/collection.XXXXXX)"
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 # pg_dump is online: no database stop, exclusive lock, or downtime is requested.
-pg_dump -h "${D0_SERVICE_POSTGRES_HOST:-postgres}" -U postgres -d app --format=custom --file="$work/app.dump"
+pg_dump -h "${D0_SERVICE_POSTGRES_HOST:-postgres}" -U postgres -d "$database" --format=custom --file="$work/app.dump"
 pg_dumpall -h "${D0_SERVICE_POSTGRES_HOST:-postgres}" -U postgres --globals-only --file="$work/globals.sql"
 date -u +%Y-%m-%dT%H:%M:%SZ > "$work/collected-at.txt"
 if ! restic snapshots --no-lock >/dev/null 2>&1; then

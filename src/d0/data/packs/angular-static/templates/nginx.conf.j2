@@ -9,6 +9,7 @@ http {
   default_type application/octet-stream;
   access_log /dev/stdout;
   sendfile on;
+  map_hash_bucket_size 256;
   client_body_temp_path /tmp/client_temp;
   proxy_temp_path /tmp/proxy_temp;
   fastcgi_temp_path /tmp/fastcgi_temp;
@@ -18,10 +19,25 @@ http {
     default "no-cache";
     "~*\.[a-f0-9]{8,}\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$" "public, max-age=31536000, immutable";
   }
+  map $http_host $d0_public_origin {
+    default "";
+    $D0_ORIGIN_HOST_MAP
+  }
   server {
-    listen 8080;
+    listen 8081;
     server_name _;
+    if ($d0_public_origin = "") { return 421; }
+    return 308 $d0_public_origin$request_uri;
+  }
+  server {
+    listen 8080 $D0_TLS_LISTEN;
+    server_name _;
+    $D0_TLS_CERTIFICATE_DIRECTIVES
+    if ($d0_public_origin = "") { return 421; }
     root /usr/share/nginx/html;
+    $D0_REAL_IP_DIRECTIVES
+    $D0_EXPOSURE_ALLOW_RULES
+    deny all;
     add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; $D0_CSP_UPGRADE" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "no-referrer" always;

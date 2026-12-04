@@ -60,6 +60,20 @@ def test_origin_normalization_handles_ipv6_and_root_slash() -> None:
     assert overlay.public_origins == ("http://[::1]:8080",)
 
 
+def test_origin_host_port_pairs_are_unambiguous_for_exact_host_mapping() -> None:
+    with pytest.raises(ValidationError, match="host/port combinations must be unique"):
+        LocalOverlay(public_origins=("https://service.example.test", "http://service.example.test"))
+
+
+def test_public_exposure_requires_explicit_origins(
+    catalog: DeploymentCatalog, local_overlay: LocalOverlay
+) -> None:
+    changed = local_overlay.model_copy(update={"public_origins": ()})
+    assert "public service edge requires explicit public origins" in validate_overlay(
+        changed, catalog
+    )
+
+
 def test_production_loader_rejects_local_overlay() -> None:
     with pytest.raises(ValueError, match="expected a production overlay"):
         load_overlay(Path("tests/fixtures/deployment/local.yaml"), expected="production")
@@ -82,6 +96,9 @@ def test_production_loader_rejects_local_overlay() -> None:
         (("tls", "enabled"), False),
         (("tls", "verify"), False),
         (("tls", "certificate_secret"), "default-secret"),
+        (("tls", "certificate_secret"), None),
+        (("tls", "certificate_secret"), {"name": "prod-edge-tls", "value": "inline"}),
+        (("tls", "value"), "do-not-accept-inline-secret-values"),
         (("secrets", "api-database", "is_default"), True),
         (("secrets", "api-database", "name"), "default"),
         (("secrets", "api-database", "external"), False),
@@ -89,6 +106,8 @@ def test_production_loader_rejects_local_overlay() -> None:
         (("trusted_proxies",), ["0.0.0.0/0"]),
         (("trusted_proxies",), ["2001:db8::1/128", "not-a-cidr"]),
         (("trusted_proxy_count",), 1),
+        (("control_plane_port",), 0),
+        (("control_plane_port",), 65536),
         (("retention",), None),
         (("retention", "prune"), False),
         (("retention", "checks"), False),

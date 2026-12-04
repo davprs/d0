@@ -64,7 +64,9 @@ exposures:
     host: "::"
     port: 443
     allowlist: [192.0.2.0/24]
-{% endif %}trusted_proxies: [10.0.0.0/8]
+{% endif %}# Controller/node peers for NetworkPolicy and real-IP trust; must match the
+# NGINX Ingress controller's proxy-real-ip-cidr setting, not the client allowlist.
+trusted_proxies: [10.0.0.0/8]
 trusted_proxy_count: 1
 schedules:
 {% if "postgres" not in modules %}  {}

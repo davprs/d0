@@ -1,0 +1,301 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+run_id=$(cat /proc/sys/kernel/random/uuid | cut -c 1-12)
+namespace="{{ project.name }}-c-${run_id}"
+temporary_root=${D0_ACCEPTANCE_TMPDIR:-$PWD/.runtime}
+mkdir -p "$temporary_root"
+chmod 700 "$temporary_root"
+work=$(mktemp -d "$temporary_root/d0-compose.XXXXXX")
+project="$work/project"
+remote_created=0
+minikube_local() {
+  env -u DOCKER_HOST -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH minikube "$@"
+}
+cleanup() {
+  original_status=$?
+  trap - EXIT HUP INT TERM
+  cleanup_status=0
+  if [ -d "$project" ] && [ -f "$project/compose.yaml" ]; then
+    if cd "$project"; then
+      config_ready=0
+      if docker compose --profile operations -f compose.yaml config --format json >"$work/owned-compose.json"; then
+        config_ready=1
+      else
+        echo 'Could not inventory owned Compose resources' >&2
+        cleanup_status=1
+      fi
+      if ! docker compose --profile operations -f compose.yaml down --volumes --remove-orphans; then
+        echo 'Owned Compose shutdown failed' >&2
+        cleanup_status=1
+      fi
+      if remaining=$(docker compose --profile operations -f compose.yaml ps -aq); then
+        if [ -n "$remaining" ]; then
+          echo 'Owned Compose containers remain after shutdown' >&2
+          cleanup_status=1
+        fi
+      else
+        echo 'Could not verify owned Compose container absence' >&2
+        cleanup_status=1
+      fi
+      if [ "$config_ready" = 1 ]; then
+        if docker network ls --format '{{ "{{.Name}}" }}' >"$work/docker-networks" \
+          && docker volume ls --format '{{ "{{.Name}}" }}' >"$work/docker-volumes"; then
+          if python - "$work/owned-compose.json" "$work/docker-networks" "$work/docker-volumes" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+config = json.loads(Path(sys.argv[1]).read_text())
+failed = False
+for kind, listing in (("networks", sys.argv[2]), ("volumes", sys.argv[3])):
+    expected = {
+        str(value.get("name", f"{config['name']}_{name}"))
+        for name, value in config.get(kind, {}).items()
+        if not value.get("external")
+    }
+    present = set(Path(listing).read_text().splitlines())
+    for name in sorted(expected & present):
+        print(f"Owned Compose {kind[:-1]} remains: {name}", file=sys.stderr)
+        failed = True
+sys.exit(failed)
+PY
+          then
+            :
+          else
+            cleanup_status=1
+          fi
+        else
+          echo 'Could not verify owned Compose network/volume absence' >&2
+          cleanup_status=1
+        fi
+      fi
+    else
+      echo 'Could not enter the owned Compose project for cleanup' >&2
+      cleanup_status=1
+    fi
+  fi
+  if [ "$remote_created" = 1 ]; then
+    if ! minikube_local ssh "sudo rm -rf -- '$work' && test ! -e '$work'"; then
+      echo 'Owned remote Compose staging cleanup/absence verification failed' >&2
+      cleanup_status=1
+    fi
+  fi
+  if ! rm -rf "$work" || [ -e "$work" ]; then
+    echo 'Owned local Compose temporary-project cleanup failed' >&2
+    cleanup_status=1
+  fi
+  if [ "$original_status" -ne 0 ]; then
+    exit "$original_status"
+  fi
+  exit "$cleanup_status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+python - "$project" <<'PY'
+from pathlib import Path
+import shutil
+import sys
+
+shutil.copytree(
+    Path.cwd(),
+    sys.argv[1],
+    ignore=shutil.ignore_patterns(".git", ".runtime", "artifacts", "node_modules", "dist"),
+)
+PY
+cd "$project"
+port=$(python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')
+public_host=${D0_COMPOSE_PUBLIC_HOST:-127.0.0.1}
+export BASE_URL="http://$public_host:$port"
+base=$BASE_URL
+python - "$namespace" "$port" "$public_host" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+path = Path("deploy/overlays/local.yaml")
+overlay = yaml.safe_load(path.read_text())
+overlay["namespace"] = sys.argv[1]
+overlay["release"] = sys.argv[1]
+overlay["public_origins"] = [
+    f"http://{sys.argv[3]}:{sys.argv[2]}",
+    f"http://second.test:{sys.argv[2]}",
+]
+overlay["exposures"]["frontend"]["host"] = sys.argv[3]
+overlay["exposures"]["frontend"]["port"] = int(sys.argv[2])
+path.write_text(yaml.safe_dump(overlay, sort_keys=False))
+secrets = Path(".runtime/secrets")
+secrets.mkdir(parents=True)
+values = {
+    "postgres-admin": "admin:p@ss/word?#%+$",
+    "app-migration": "migration:p@ss/word?#%+$",
+    "app-runtime": "runtime:p@ss/word?#%+$",
+    "restic-repository": "restic:p@ss/word?#%+$",
+    "redis-credentials": "redis:p@ss/word?#%+$",
+}
+for name, value in values.items():
+    (secrets / name).write_text(value + "\n")
+    (secrets / name).chmod(0o444)
+PY
+stage_remote_file() {
+  if [ "$remote_created" = 1 ]; then
+    minikube_local cp "$1" "$project/$2" >/dev/null
+    minikube_local ssh "sudo chmod 444 '$project/$2'" >/dev/null
+  fi
+}
+if [ "${D0_COMPOSE_MINIKUBE_STAGE:-0}" = 1 ]; then
+  case "$work" in *[!A-Za-z0-9_./-]*|'') echo 'Unsafe remote staging path' >&2; exit 2;; esac
+  minikube_local ssh "sudo mkdir -p -- '$project/.runtime/secrets' && sudo chown -R docker:docker -- '$project' && sudo chmod 700 '$project' '$project/.runtime' '$project/.runtime/secrets'" >/dev/null
+  remote_created=1
+  for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials; do
+    stage_remote_file ".runtime/secrets/$secret" ".runtime/secrets/$secret"
+  done
+fi
+make up
+control=$(cat /proc/sys/kernel/random/uuid)
+printf '%s\n' "INSERT INTO app.notes VALUES (gen_random_uuid()::text, 'pre-existing-control', :'sentinel', now(), now());" \
+  | docker compose -f compose.yaml exec -T postgres psql -U postgres -d app -v ON_ERROR_STOP=1 \
+    --set=sentinel="$control" >/dev/null
+make test
+rows=$(printf '%s\n' "SELECT count(*) FROM app.notes WHERE content = :'sentinel';" \
+  | docker compose -f compose.yaml exec -T postgres psql -U postgres -d app -At \
+    --set=sentinel="$control")
+test "$rows" = 1
+make smoke
+make browser-test
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = 421
+curl --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
+make backup
+make operations-test
+rows=$(printf '%s\n' "SELECT count(*) FROM app.notes WHERE content = :'sentinel';" \
+  | docker compose -f compose.yaml exec -T postgres psql -U postgres -d app -At \
+    --set=sentinel="$control")
+test "$rows" = 1
+# Remount actual certificate/key files as the non-root frontend identity and terminate TLS.
+mkdir -p .runtime/tls
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
+  -keyout .runtime/tls/tls.key -out .runtime/tls/tls.crt >/dev/null 2>&1
+chmod 444 .runtime/tls/tls.key .runtime/tls/tls.crt
+if [ "$remote_created" = 1 ]; then
+  minikube_local ssh "sudo mkdir -p -- '$project/.runtime/tls' && sudo chown docker:docker -- '$project/.runtime/tls' && sudo chmod 700 '$project/.runtime/tls'" >/dev/null
+fi
+stage_remote_file .runtime/tls/tls.crt .runtime/tls/tls.crt
+stage_remote_file .runtime/tls/tls.key .runtime/tls/tls.key
+python - "$port" "$public_host" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+path = Path("deploy/overlays/local.yaml")
+overlay = yaml.safe_load(path.read_text())
+overlay["tls"] = {
+    "enabled": True,
+    "verify": False,
+    "certificate_secret": "local-frontend-tls",
+    "certificate_file": ".runtime/tls/tls.crt",
+    "private_key_file": ".runtime/tls/tls.key",
+}
+overlay["public_origins"] = [
+    f"https://{sys.argv[2]}:{sys.argv[1]}",
+    f"https://second.test:{sys.argv[1]}",
+]
+overlay["exposures"]["frontend"]["allowlist"] = ["0.0.0.0/0", "::/0"]
+path.write_text(yaml.safe_dump(overlay, sort_keys=False))
+PY
+make render
+docker compose -f compose.yaml up -d --force-recreate frontend
+base="https://$public_host:$port"
+attempts=0
+until curl --insecure --fail --silent --show-error "$base/healthz" >/dev/null 2>&1; do
+  attempts=$((attempts + 1))
+  test "$attempts" -lt 60
+  sleep 1
+done
+curl --insecure --fail --silent --show-error "$base/" | grep -q '<app-root'
+docker compose -f compose.yaml exec -T frontend sh -c 'test "$(id -u)" = 1000 && test -r /run/d0-tls/tls.crt && test -r /run/d0-tls/tls.key'
+docker compose -f compose.yaml exec -T api python - "$port" <<'PY'
+import socket
+import sys
+
+
+def request(host):
+    with socket.create_connection(("frontend", 8081), timeout=5) as connection:
+        connection.sendall(
+            f"GET /redirect-check HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode()
+        )
+        response = b""
+        while chunk := connection.recv(65536):
+            response += chunk
+    return response.split(b"\r\n\r\n", 1)[0].decode("ascii")
+
+
+head = request(f"second.test:{sys.argv[1]}")
+assert " 308 " in head.split("\r\n", 1)[0]
+assert f"Location: https://second.test:{sys.argv[1]}/redirect-check" in head.split("\r\n"), head
+head = request("attacker.test")
+assert " 421 " in head.split("\r\n", 1)[0]
+assert "\r\nLocation:" not in head
+PY
+test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' -H 'Host: attacker.test' "$base/")" = 421
+curl --insecure --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
+frontend_status() {
+  docker compose -f compose.yaml exec -T api python - "$port" "$public_host" "$@" <<'PY'
+import socket
+import ssl
+import sys
+
+headers = [f"Host: {sys.argv[2]}:{sys.argv[1]}", "Connection: close"]
+if len(sys.argv) > 3:
+    headers.append(f"X-Forwarded-For: {sys.argv[3]}")
+context = ssl._create_unverified_context()
+with socket.create_connection(("frontend", 8080), timeout=5) as raw:
+    with context.wrap_socket(raw, server_hostname="frontend") as connection:
+        request = ("GET / HTTP/1.1\r\n" + "\r\n".join(headers) + "\r\n\r\n").encode()
+        connection.sendall(request)
+        response = b""
+        while chunk := connection.recv(65536):
+            response += chunk
+head = response.split(b"\r\n\r\n", 1)[0].decode("ascii")
+print(head.split("\r\n", 1)[0].split(" ")[1])
+PY
+}
+python - <<'PY'
+from pathlib import Path
+import yaml
+
+path = Path("deploy/overlays/local.yaml")
+overlay = yaml.safe_load(path.read_text())
+overlay["exposures"]["frontend"]["allowlist"] = ["192.0.2.10/32"]
+path.write_text(yaml.safe_dump(overlay, sort_keys=False))
+PY
+make render
+docker compose -f compose.yaml up -d --force-recreate frontend
+sleep 2
+test "$(curl --insecure --silent --output /dev/null --write-out '%{http_code}' "$base/")" = 403
+test "$(frontend_status 192.0.2.10)" = 403
+proxy_networks=$(docker compose -f compose.yaml config --format json | python -c 'import json,sys; print(" ".join(sorted(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith(("_backend", "_edge")))))')
+trusted_cidrs=$(docker network inspect $proxy_networks | python -c 'import json,sys; print(json.dumps([network["IPAM"]["Config"][0]["Subnet"] for network in json.load(sys.stdin)]))')
+python - "$trusted_cidrs" <<'PY'
+from pathlib import Path
+import json
+import sys
+import yaml
+
+path = Path("deploy/overlays/local.yaml")
+overlay = yaml.safe_load(path.read_text())
+trusted = json.loads(sys.argv[1])
+overlay["exposures"]["frontend"]["allowlist"] = ["192.0.2.10/32"]
+overlay["trusted_proxies"] = trusted
+overlay["trusted_proxy_count"] = len(trusted)
+path.write_text(yaml.safe_dump(overlay, sort_keys=False))
+PY
+make render
+docker compose -f compose.yaml up -d --force-recreate frontend
+sleep 2
+test "$(frontend_status 192.0.2.10)" = 200
+test "$(frontend_status 192.0.2.11)" = 403
+test "$(frontend_status)" = 403
+printf 'Owned Compose API/Chromium/backup-restore, non-root TLS, fixed-origin redirects, Host rejection, and trusted-proxy CIDR checks passed.\n'

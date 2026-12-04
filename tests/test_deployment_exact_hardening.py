@@ -397,6 +397,46 @@ def test_explicit_control_plane_rule_is_waiter_only_and_preserves_parity(
     assert semantic_parity(catalog, production_overlay, compose, chart) == []
 
 
+def test_control_plane_endpoint_drives_waiter_environment_and_egress_port(
+    catalog: DeploymentCatalog, production_overlay: ProductionOverlay
+) -> None:
+    overlay = production_overlay.model_copy(
+        update={"control_plane_cidrs": ("192.0.2.20/32",), "control_plane_port": 8443}
+    )
+    documents = render_helm(catalog, overlay).documents()
+
+    for kind, label, name in (
+        ("Deployment", "d0.dev/service", "api"),
+        ("Job", "d0.dev/job", "initialize-database"),
+        ("CronJob", "d0.dev/operational-job", "backup"),
+    ):
+        workload = _document(documents, kind, label, name)
+        pod_spec = workload["spec"]
+        if kind == "CronJob":
+            pod_spec = pod_spec["jobTemplate"]["spec"]
+        waiters = pod_spec["template"]["spec"]["initContainers"]
+        assert waiters
+        for waiter in waiters:
+            environment = {item["name"]: item.get("value") for item in waiter["env"]}
+            assert environment["KUBERNETES_SERVICE_HOST"] == "192.0.2.20"
+            assert environment["KUBERNETES_SERVICE_PORT"] == "8443"
+
+    api = _document(documents, "NetworkPolicy", "d0.dev/service", "api")
+    control_plane_rule = next(
+        rule
+        for rule in api["spec"]["egress"]
+        if any("ipBlock" in destination for destination in rule.get("to", []))
+    )
+    assert control_plane_rule == {
+        "to": [{"ipBlock": {"cidr": "192.0.2.20/32"}}],
+        "ports": [{"protocol": "TCP", "port": 8443}],
+    }
+    assert (
+        semantic_parity(catalog, overlay, render_compose(catalog, overlay), _helm_yaml(documents))
+        == []
+    )
+
+
 def test_control_plane_egress_requires_host_only_explicit_destinations(
     catalog: DeploymentCatalog, production_overlay: ProductionOverlay
 ) -> None:
@@ -472,6 +512,56 @@ def test_proxy_policy_drift_fails_exact_audits_on_both_targets(
     trusted["value"] = '["0.0.0.0/0"]'
     helm_errors = validate_helm_artifact(catalog, production_overlay, _helm_yaml(documents))
     assert "Helm edge: configuration/external secret semantics differ" in helm_errors
+
+
+def test_public_network_policy_uses_controller_sources_not_original_client_cidrs(
+    catalog: DeploymentCatalog, production_overlay: ProductionOverlay
+) -> None:
+    compose_yaml = render_compose(catalog, production_overlay)
+    chart = render_helm(catalog, production_overlay)
+    documents = chart.documents()
+    policy = _document(documents, "NetworkPolicy", "d0.dev/service", "edge")
+    ingress = _document(documents, "Ingress", "d0.dev/service", "edge")
+
+    actual_sources = [
+        source["ipBlock"]["cidr"]
+        for rule in policy["spec"]["ingress"]
+        for source in rule.get("from", [])
+        if "ipBlock" in source
+    ]
+    assert actual_sources == list(production_overlay.trusted_proxies)
+    assert set(actual_sources).isdisjoint(production_overlay.exposures["edge"].allowlist)
+    annotations = ingress["metadata"]["annotations"]
+    assert annotations["nginx.ingress.kubernetes.io/whitelist-source-range"].split(",") == list(
+        production_overlay.exposures["edge"].allowlist
+    )
+    compose_projection = _compose_projection(yaml.safe_load(compose_yaml))
+    helm_projection = _helm_projection(documents, production_overlay.release)
+    for projection in (compose_projection, helm_projection):
+        assert projection["exposurePolicy"]["edge"]["allowlist"] == list(
+            production_overlay.exposures["edge"].allowlist
+        )
+        assert (
+            f"cidr={production_overlay.trusted_proxies[0]}" in projection["networkAccess"]["edge"]
+        )
+        assert (
+            f"cidr={production_overlay.exposures['edge'].allowlist[0]}"
+            not in projection["networkAccess"]["edge"]
+        )
+    assert semantic_parity(catalog, production_overlay, compose_yaml, chart) == []
+
+    without_controller = production_overlay.model_copy(
+        update={"trusted_proxies": (), "trusted_proxy_count": 0}
+    )
+    assert "public service edge requires trusted controller/node CIDRs" in validate_overlay(
+        without_controller, catalog
+    )
+    policy["spec"]["ingress"].append(
+        {"from": [{"ipBlock": {"cidr": production_overlay.exposures["edge"].allowlist[0]}}]}
+    )
+    assert "Helm edge: NetworkPolicy rules/CIDR policy differ" in validate_helm_artifact(
+        catalog, production_overlay, _helm_yaml(documents)
+    )
 
 
 def test_network_parity_uses_actual_shared_network_reachability_for_services_and_jobs(
@@ -576,33 +666,52 @@ def test_pod_configuration_fingerprints_are_deterministic_and_cover_config_and_s
 
 
 @pytest.mark.parametrize("origin", ["https://192.0.2.10", "https://[2001:db8::10]"])
-def test_production_ingress_rejects_ip_public_origins_at_source_boundary(
+def test_production_ingress_renders_ip_public_origins_as_hostless_rules(
     catalog: DeploymentCatalog, production_overlay: ProductionOverlay, origin: str
 ) -> None:
     changed = production_overlay.model_copy(update={"public_origins": (origin,)})
 
-    errors = validate_overlay(changed, catalog)
+    assert validate_overlay(changed, catalog) == []
+    chart = render_helm(catalog, changed)
+    ingress = _document(chart.documents(), "Ingress", "d0.dev/service", "edge")
+    assert len(ingress["spec"]["rules"]) == 1
+    assert "host" not in ingress["spec"]["rules"][0]
+    assert ingress["spec"]["tls"] == [{"secretName": changed.tls.certificate_secret}]
+    assert semantic_parity(catalog, changed, render_compose(catalog, changed), chart) == []
 
-    assert "IP-based public origins cannot be used as Ingress rules.host values" in errors
-    assert "192.0.2.10" not in " ".join(errors)
-    assert "2001:db8::10" not in " ".join(errors)
-    with pytest.raises(ValueError, match="Ingress rules.host"):
-        render_helm(catalog, changed)
+
+def test_production_ingress_retains_tls_for_mixed_ip_and_dns_origins(
+    catalog: DeploymentCatalog, production_overlay: ProductionOverlay
+) -> None:
+    changed = production_overlay.model_copy(
+        update={"public_origins": ("https://192.0.2.10", "https://app.example.com")}
+    )
+
+    chart = render_helm(catalog, changed)
+    ingress = _document(chart.documents(), "Ingress", "d0.dev/service", "edge")
+    assert [rule.get("host") for rule in ingress["spec"]["rules"]] == [
+        None,
+        "app.example.com",
+    ]
+    assert ingress["spec"]["tls"] == [
+        {"hosts": ["app.example.com"], "secretName": changed.tls.certificate_secret},
+        {"secretName": changed.tls.certificate_secret},
+    ]
+    assert semantic_parity(catalog, changed, render_compose(catalog, changed), chart) == []
 
 
 @pytest.mark.parametrize("origin", ["http://192.0.2.10:8080", "http://[2001:db8::10]:8080"])
-def test_local_ingress_rejects_ip_public_origins_at_source_boundary(
+def test_local_ingress_renders_ip_public_origins_as_hostless_rules(
     catalog: DeploymentCatalog, local_overlay: LocalOverlay, origin: str
 ) -> None:
     changed = local_overlay.model_copy(update={"public_origins": (origin,)})
 
-    errors = validate_overlay(changed, catalog)
-
-    assert "IP-based public origins cannot be used as Ingress rules.host values" in errors
-    assert "192.0.2.10" not in " ".join(errors)
-    assert "2001:db8::10" not in " ".join(errors)
-    with pytest.raises(ValueError, match="Ingress rules.host"):
-        render_helm(catalog, changed)
+    assert validate_overlay(changed, catalog) == []
+    chart = render_helm(catalog, changed)
+    ingress = _document(chart.documents(), "Ingress", "d0.dev/service", "edge")
+    assert len(ingress["spec"]["rules"]) == 1
+    assert "host" not in ingress["spec"]["rules"][0]
+    assert semantic_parity(catalog, changed, render_compose(catalog, changed), chart) == []
 
 
 def test_production_ingress_still_accepts_https_dns_origins(

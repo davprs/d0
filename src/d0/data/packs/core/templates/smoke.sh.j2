@@ -2,7 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 # SPDX-License-Identifier: Apache-2.0
 set -eu
-work=$(mktemp -d "${TMPDIR:-/tmp}/d0-smoke.XXXXXX")
+temporary_root=${D0_ACCEPTANCE_TMPDIR:-$PWD/.runtime}
+mkdir -p "$temporary_root"
+work=$(mktemp -d "$temporary_root/d0-smoke.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 if [ -f .env.local ]; then
   . ./.env.local
@@ -34,11 +36,12 @@ test "$status" = 404
 grep -qi '^Content-Type: application/problem+json' "$work/problem.headers"
 grep -q '"status":404' "$work/problem"
 grep -q '"type":"urn:d0:' "$work/problem"
-created=$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d '{"title":"smoke","content":"real PostgreSQL CRUD"}' "$base/api/v1/notes")
+sentinel=$(cat /proc/sys/kernel/random/uuid)
+created=$(curl --fail --silent --show-error -H 'Content-Type: application/json' -d "{\"title\":\"smoke-$sentinel\",\"content\":\"real PostgreSQL CRUD $sentinel\"}" "$base/api/v1/notes")
 id=$(printf '%s' "$created" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
 test -n "$id"
-curl --fail --silent --show-error "$base/api/v1/notes/$id" | grep -q 'real PostgreSQL CRUD'
-curl --fail --silent --show-error -X PATCH -H 'Content-Type: application/json' -d '{"title":"updated"}' "$base/api/v1/notes/$id" | grep -q 'updated'
+curl --fail --silent --show-error "$base/api/v1/notes/$id" | grep -q "$sentinel"
+curl --fail --silent --show-error -X PATCH -H 'Content-Type: application/json' -d "{\"title\":\"updated-$sentinel\"}" "$base/api/v1/notes/$id" | grep -q "$sentinel"
 curl --fail --silent --show-error -X DELETE --output /dev/null "$base/api/v1/notes/$id"
 status=$(curl --silent --output /dev/null --write-out '%{http_code}' "$base/api/v1/notes/$id")
 test "$status" = 404

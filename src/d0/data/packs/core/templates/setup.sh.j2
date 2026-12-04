@@ -11,14 +11,16 @@ random_hex() {
 write_secret() {
   target=".runtime/secrets/$1"
   if [ -s "$target" ]; then
+    chmod 444 "$target"
     return
   fi
   temporary="$target.new.$$"
   trap 'rm -f "$temporary"' EXIT HUP INT TERM
   random_hex > "$temporary"
-  # The private parent protects host access. Compose file mounts ignore target mode;
-  # designated containers use different non-root UIDs and must be able to read it.
-  chmod 400 "$temporary"
+  # The private parent protects host access. Compose file-backed secrets are bind mounts
+  # and ignore target ownership/mode; the mounted file must be readable by every declared
+  # non-root Execution identity without exposing it to other host users through the parent.
+  chmod 444 "$temporary"
   mv "$temporary" "$target"
   trap - EXIT HUP INT TERM
 }

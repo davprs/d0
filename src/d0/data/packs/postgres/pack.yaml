@@ -14,6 +14,7 @@ artifacts:
   - {source: templates/backup.sh, target: scripts/postgres/backup.sh}
   - {source: templates/restore.sh, target: scripts/postgres/restore.sh}
   - {source: templates/operations-test.sh, target: scripts/operations-test.sh}
+  - {source: templates/kubernetes_db_test.py, target: scripts/postgres/kubernetes_db_test.py}
   - {source: templates/operations.Dockerfile.j2, target: docker/postgres-operations.Dockerfile}
   - {source: templates/test_operations.py, target: tests/test_postgres_operations.py}
 merges:
@@ -92,7 +93,7 @@ merges:
         postgres-migrate:
           module: postgres
           command: [/operations/migrate.sh]
-          dependencies: {jobs: [postgres-init]}
+          dependencies: {services: [postgres], jobs: [postgres-init]}
           idempotent: true
           max_attempts: 3
           backoff_seconds: 5
@@ -101,7 +102,7 @@ merges:
         postgres-backup:
           module: postgres
           command: [/operations/backup.sh]
-          dependencies: {jobs: [postgres-migrate]}
+          dependencies: {services: [postgres], jobs: [postgres-migrate]}
           secret_refs: [postgres-admin, app-runtime, restic-repository]
           volume_mounts:
             - {name: postgres-backups, path: /repository}

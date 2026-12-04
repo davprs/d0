@@ -16,9 +16,10 @@ CMD ["gunicorn", "--config", "docker/gunicorn.conf.py", "app.wsgi:app"]
 
 FROM runtime AS test
 USER root
-RUN pip install --no-cache-dir pytest=={{ dependencies["pytest"] }}
+RUN pip install --no-cache-dir pytest=={{ dependencies["pytest"] }} alembic=={{ dependencies["alembic"] }}
 COPY tests ./tests
 {% if "postgres" in modules %}COPY scripts/postgres ./scripts/postgres
+COPY scripts/operations-test.sh ./scripts/operations-test.sh
 {% endif %}ENV PYTHONPATH=/app/src
 USER 1000:1000
 CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]

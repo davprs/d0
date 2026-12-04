@@ -8,7 +8,7 @@ PR_NUMBER ?=
 HEAD_SHA ?=
 ACCEPTANCE_MANIFEST ?= acceptance/expected-matrix.json
 ACCEPTANCE_OUTPUT ?= artifacts/acceptance
-ACCEPTANCE_SOURCE_REVISION ?= $(shell git rev-parse HEAD)
+ACCEPTANCE_SOURCE_REVISION ?= $(shell uv run --frozen python scripts/source_revision.py)
 ACCEPTANCE_SHARD_INDEX ?= 0
 ACCEPTANCE_SHARD_COUNT ?= 1
 GENERATOR_ACCEPTANCE_MANIFEST ?= acceptance/generator-matrix.json
@@ -21,6 +21,7 @@ DEPLOYMENT_SERVICE ?= edge
 DEPLOYMENT_TARGET ?= compose
 PRODUCTION_REPORT ?= artifacts/acceptance/production.txt
 LIVE ?= 0
+export D0_ACCEPTANCE_LIVE = $(LIVE)
 DEPLOYMENT_CLI = uv run --frozen python -m d0.deployment
 
 .PHONY: setup format format-check lint typecheck test package check-policy check-licenses check-dco check-review check
@@ -68,7 +69,7 @@ acceptance-shard: acceptance-matrix
 	uv run --frozen d0-acceptance shard --manifest "$(ACCEPTANCE_MANIFEST)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
 
 acceptance-run: acceptance-matrix
-	uv run --frozen d0-acceptance run-fixture --manifest "$(ACCEPTANCE_MANIFEST)" --output-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
+	uv run --frozen d0-acceptance run-generator --manifest "$(ACCEPTANCE_MANIFEST)" --output-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --shard-index "$(ACCEPTANCE_SHARD_INDEX)" --shard-count "$(ACCEPTANCE_SHARD_COUNT)"
 
 acceptance-aggregate: acceptance-run
 	uv run --frozen d0-acceptance aggregate --manifest "$(ACCEPTANCE_MANIFEST)" --results-dir "$(ACCEPTANCE_OUTPUT)/results" --artifacts-root "$(ACCEPTANCE_OUTPUT)" --source-revision "$(ACCEPTANCE_SOURCE_REVISION)" --output "$(ACCEPTANCE_OUTPUT)/summary.json"

@@ -26,6 +26,8 @@ make smoke         # live HTTP, CRUD, static-file and security checks
 make backup        # online PostgreSQL dump + globals into encrypted restic
 make operations-test # online backup, failure/retention and fresh isolated restore drills
 make restore-test  # alias for the complete isolated-restore operations drill
+make compose-test  # owned Compose/API/Chromium/backup-restore/TLS/CIDR lifecycle
+make kube-test     # owned Minikube TLS/origin/Gunicorn/Chromium/NetworkPolicy lifecycle
 make down
 ```
 
@@ -33,11 +35,11 @@ The API serves code-first OpenAPI at `/api/v1/openapi.json` in every environment
 
 ## Security and operations
 
-The static Nginx image copies Angular's production output unchanged. It enforces `script-src 'self'` without inline script or eval and permits only Angular's required inline styles. HTML revalidates; fingerprinted assets are immutable. PostgreSQL and Redis are internal and use dedicated credentials. The application database has separate migration and runtime roles; runtime DDL is denied.
+The static Nginx image copies Angular's production output unchanged. It enforces `script-src 'self'` without inline script or eval and permits only Angular's required inline styles. HTML revalidates; fingerprinted assets are immutable. Only exact configured public origin host/port combinations are accepted; unknown Host values receive `421`, and redirects use fixed configured origins rather than the request Host. Forwarded client addresses are trusted only from explicit proxy CIDRs. PostgreSQL and Redis are internal and use dedicated credentials. The application database has separate migration and runtime roles; runtime DDL is denied.
 
 Backups use online `pg_dump` and `pg_dumpall --globals-only` while PostgreSQL remains available. A snapshot is published only after collection succeeds. Restic encrypts the retained repository and finite retention runs only after successful snapshots. Backups are not atomic across application resources and do not establish an RPO/RTO or HA/DR guarantee. Restore commands target explicitly isolated resources and never promote data automatically.
 
-Local values are deliberately separate from `deploy/overlays/production.example.yaml`. Production requires externally supplied secrets, immutable image digests, HTTPS origins, finite resources and retention; the deployment engine audit owns those fail-closed checks. The checked-in example contains references, never usable credentials.
+Local values are deliberately separate from `deploy/overlays/production.example.yaml`. Production requires externally supplied secrets, immutable image digests, HTTPS origins, finite resources and retention; the deployment engine audit owns those fail-closed checks. Its TLS reference names one external `kubernetes.io/tls` Secret containing both `tls.crt` and `tls.key` for backend mounts and Ingress. The checked-in example contains references, never usable credentials.
 
 ## Verification
 

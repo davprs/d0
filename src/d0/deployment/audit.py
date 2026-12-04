@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import subprocess
@@ -367,6 +368,19 @@ def _normalize_kube_resources(value: object) -> JsonObject | None:
     }
 
 
+def _ingress_origin_host(origin: str) -> str | None:
+    """Match Ingress rules: IP origins are hostless, DNS origins retain their host."""
+
+    host = urlsplit(origin).hostname
+    if host is None:
+        return None
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    return None
+
+
 def _compose_projection(document: JsonObject) -> JsonObject:
     projection = _empty_projection()
     secret_definitions = _mapping(document.get("secrets"))
@@ -380,7 +394,10 @@ def _compose_projection(document: JsonObject) -> JsonObject:
         )
         projection["topology"][name] = kind
         projection["networks"][name] = list(_sequence(service.get("networks")))
-        environment = _mapping(service.get("environment"))
+        environment = {
+            key: value.replace("$$", "$") if isinstance(value, str) else value
+            for key, value in _mapping(service.get("environment")).items()
+        }
         proxy_keys = ["D0_TRUSTED_PROXIES", "D0_TRUSTED_PROXY_COUNT"]
         if labels.get("d0.dev/exposure") == "management":
             proxy_keys.append("D0_EXPOSURE_ALLOWLIST")
@@ -417,7 +434,7 @@ def _compose_projection(document: JsonObject) -> JsonObject:
             projection["exposure"].append(name)
             projection["exposurePolicy"][name] = {
                 "origins": [
-                    urlsplit(origin).hostname
+                    _ingress_origin_host(origin)
                     for origin in json.loads(str(environment["D0_PUBLIC_ORIGINS"]))
                 ],
                 "allowlist": json.loads(str(environment["D0_EXPOSURE_ALLOWLIST"])),
@@ -485,10 +502,14 @@ def _compose_projection(document: JsonObject) -> JsonObject:
             if target_networks.intersection(source_networks):
                 source_kind = projection["topology"][source]
                 sources.append(f"d0.dev/{source_kind}={source}")
-        if kind == "service":
+        if kind == "service" and name in projection["exposurePolicy"]:
+            # Compose publishes through the host; these are the controller/node peers
+            # trusted to supply forwarded clients, not the original-client allowlist.
             sources.extend(
                 f"cidr={cidr}"
-                for cidr in projection["exposurePolicy"].get(name, {}).get("allowlist", [])
+                for cidr in json.loads(
+                    str(projection["proxyPolicy"].get(name, {}).get("D0_TRUSTED_PROXIES", "[]"))
+                )
             )
         projection["networkAccess"][name] = sorted(sources)
         internal_only = all(
@@ -546,11 +567,6 @@ def _helm_projection(
         )
         if isinstance(name, str):
             policy_specs[name] = _mapping(document.get("spec"))
-    policies = {
-        _labels(document).get("d0.dev/service"): _mapping(document.get("spec"))
-        for document in documents
-        if document.get("kind") == "NetworkPolicy"
-    }
     for document in documents:
         kind = document.get("kind")
         labels = _labels(document)
@@ -583,21 +599,13 @@ def _helm_projection(
         if kind == "Ingress":
             projection["exposure"].append(name)
             spec = _mapping(document.get("spec"))
-            policy = _mapping(policies.get(name))
-            public_rules = [
-                rule
-                for rule in _sequence(policy.get("ingress"))
-                if any(
-                    "ipBlock" in _mapping(source)
-                    for source in _sequence(_mapping(rule).get("from"))
-                )
-            ]
-            allowlist = [
-                _mapping(_mapping(source).get("ipBlock")).get("cidr")
-                for rule in public_rules
-                for source in _sequence(_mapping(rule).get("from"))
-                if "ipBlock" in _mapping(source)
-            ]
+            annotations = _mapping(_mapping(document.get("metadata")).get("annotations"))
+            source_ranges = annotations.get("nginx.ingress.kubernetes.io/whitelist-source-range")
+            allowlist = (
+                str(source_ranges).split(",")
+                if isinstance(source_ranges, str) and source_ranges
+                else ["0.0.0.0/0", "::/0"]
+            )
             tls = _sequence(spec.get("tls"))
             projection["exposurePolicy"][name] = {
                 "origins": [_mapping(rule).get("host") for rule in _sequence(spec.get("rules"))],
@@ -716,6 +724,7 @@ def _helm_projection(
                 }
                 for mount in _sequence(container.get("volumeMounts"))
                 if _mapping(mount).get("name") != "tmp"
+                and not str(_mapping(mount).get("name", "")).startswith(("secret-", "d0-tls-"))
             ),
             key=lambda mount: str(mount["path"]),
         )

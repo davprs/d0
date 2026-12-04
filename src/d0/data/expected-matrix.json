@@ -16,7 +16,9 @@
   "required_checks": [
     "deterministic-generation",
     "pruning",
-    "generated-tests"
+    "generated-tests",
+    "live-compose",
+    "live-kubernetes"
   ],
   "schema_version": 1
 }

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -115,6 +116,16 @@ class ConfigurationRunner:
                         )
                     )
                     continue
+                if definition.live and os.environ.get("D0_ACCEPTANCE_LIVE") != "1":
+                    evidence.append(
+                        CheckEvidence.single(
+                            ref,
+                            definition.required,
+                            "NOT_RUN",
+                            "live infrastructure was not requested; set LIVE=1",
+                        )
+                    )
+                    continue
                 try:
                     artifacts: tuple[Artifact, ...]
                     if definition.kind == "generation":
@@ -202,7 +213,7 @@ class ConfigurationRunner:
                     artifact=artifact,
                     artifact_name=artifact_name,
                     environment=environment,
-                    timeout_seconds=300,
+                    timeout_seconds=definition.timeout_seconds,
                 ),
             )
         elif definition.kind == "fixture":

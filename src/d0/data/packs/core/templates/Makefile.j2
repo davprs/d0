@@ -6,8 +6,9 @@ CATALOG = deploy/catalog.yaml
 LOCAL = deploy/overlays/local.yaml
 PRODUCTION = deploy/overlays/production.yaml
 COMPOSE = docker compose -f compose.yaml
+BACKEND_NETWORK = $(shell $(COMPOSE) config --format json | python -c 'import json,sys; print(next(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith("_backend")))')
 
-.PHONY: help setup render build up down clean test smoke browser-test backup operations-test restore-test kube-secrets helm-up helm-lint check-prod
+.PHONY: help setup render build up down clean test smoke browser-test backup operations-test restore-test compose-test kube-test kube-secrets helm-up helm-lint check-prod
 help: ## Show applicable commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*##' $(MAKEFILE_LIST) | sort
 
@@ -35,16 +36,24 @@ clean: ## Destroy only this Compose project's local data after confirmation
 
 test: up ## Run real API tests against migrated PostgreSQL and authenticated Redis
 	docker build --target test -t {{ project.name }}-api-test -f docker/api.Dockerfile .
-	@set -eu; runtime="$$(cat .runtime/secrets/app-runtime)"; cache="$$(cat .runtime/secrets/redis-credentials)"; \
-	docker run --rm --network {{ project.name }}_backend \
-	  -e DATABASE_URL="postgresql+psycopg://app_runtime:$$runtime@postgres:5432/app" \
-	  -e REDIS_URL="redis://:$$cache@redis:6379/0" {{ project.name }}-api-test
+	docker run --rm --network $(BACKEND_NETWORK) \
+	  -e D0_SERVICE_POSTGRES_HOST=postgres -e D0_SERVICE_REDIS_HOST=redis \
+	  -e D0_SECRET_POSTGRES_ADMIN_FILE=/run/secrets/postgres-admin \
+	  -e D0_SECRET_APP_MIGRATION_FILE=/run/secrets/app-migration \
+	  -e D0_SECRET_APP_RUNTIME_FILE=/run/secrets/app-runtime \
+	  -e D0_SECRET_REDIS_CREDENTIALS_FILE=/run/secrets/redis-credentials \
+	  -v "$(CURDIR)/.runtime/secrets/postgres-admin:/run/secrets/postgres-admin:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/app-migration:/run/secrets/app-migration:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/app-runtime:/run/secrets/app-runtime:ro" \
+	  -v "$(CURDIR)/.runtime/secrets/redis-credentials:/run/secrets/redis-credentials:ro" \
+	  {{ project.name }}-api-test
 
 smoke: ## Exercise live HTTP, CRUD, static integrity, and security checks
 	@sh scripts/smoke.sh
 
 browser-test: ## Run Chromium browser and negative CSP assertions against the running UI
-	docker run --rm --network host -v "$(CURDIR)/frontend:/work" -w /work mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} sh -c 'npm ci && npx playwright test'
+	docker build --target browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
+	docker run --rm --network host -e BASE_URL {{ project.name }}-frontend-test:local
 
 backup: setup ## Collect an online encrypted PostgreSQL snapshot
 	$(COMPOSE) --profile operations run --rm postgres-backup
@@ -53,6 +62,12 @@ operations-test: up ## Run backup failure, retention, online, and fresh isolated
 	@sh scripts/operations-test.sh
 
 restore-test: operations-test ## Verify exact sentinel restore without promotion (runs the full drill)
+
+compose-test: ## Run the owned Compose/API/Chromium/backup-restore acceptance lifecycle
+	@sh scripts/compose-test.sh
+
+kube-test: setup ## Run the owned Kubernetes/Gunicorn/Chromium acceptance lifecycle
+	@sh scripts/kubernetes-test.sh
 
 kube-secrets: setup ## Provision local-cluster external Secrets from ignored local files
 	kubectl create namespace {{ project.name }} --dry-run=client -o yaml | kubectl apply -f -

@@ -101,7 +101,9 @@
           "minItems": 1,
           "items": {"type": "string", "minLength": 1}
         },
-        "phase": {"enum": ["browser", "api"]}
+        "phase": {"enum": ["browser", "api"]},
+        "live": {"type": "boolean"},
+        "timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 7200}
       },
       "allOf": [
         {

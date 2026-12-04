@@ -89,7 +89,9 @@ def test_compose_models_health_initialization_exposure_and_external_secrets(
         {
             "source": "api-database",
             "target": "/run/secrets/api-database/credentials",
-            "mode": 0o400,
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
         }
     ]
     assert "ports" not in api
@@ -226,6 +228,31 @@ def test_commands_execution_security_and_job_mounts_pass_both_artifact_audits(
     ]
     assert compose["services"]["api"]["user"] == "2000:2001"
     assert compose["services"]["api"]["read_only"] is False
+    assert compose["services"]["api"]["secrets"] == [
+        {
+            "source": "api-database",
+            "target": "/run/secrets/api-database/credentials",
+            "uid": "2000",
+            "gid": "2001",
+            "mode": 0o440,
+        }
+    ]
+    assert compose["services"]["edge"]["secrets"] == [
+        {
+            "source": "_d0_tls_certificate",
+            "target": "/run/d0-tls/tls.crt",
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
+        },
+        {
+            "source": "_d0_tls_private_key",
+            "target": "/run/d0-tls/tls.key",
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
+        },
+    ]
     assert compose["services"]["api"]["environment"]["D0_SERVICE_API_HOST"] == "api"
     assert compose["services"]["api"]["environment"]["D0_SERVICE_DATABASE_HOST"] == "database"
     assert compose["services"]["initialize-database"]["command"] == ["/operations/init.sh"]
@@ -264,6 +291,45 @@ def test_commands_execution_security_and_job_mounts_pass_both_artifact_audits(
     assert {"name": "database-data", "mountPath": "/backup", "readOnly": False} in job_container[
         "volumeMounts"
     ]
+    edge = named(documents(chart, "Deployment"), "d0.dev/service", "edge")
+    edge_pod = edge["spec"]["template"]["spec"]
+    edge_container = edge_pod["containers"][0]
+    assert {
+        "name": "D0_TLS_CERTIFICATE_FILE",
+        "value": "/run/d0-tls/tls.crt",
+    } in edge_container["env"]
+    assert {
+        "name": "D0_TLS_PRIVATE_KEY_FILE",
+        "value": "/run/d0-tls/tls.key",
+    } in edge_container["env"]
+    assert {
+        "name": "d0-tls-certificate",
+        "mountPath": "/run/d0-tls/tls.crt",
+        "subPath": "tls.crt",
+        "readOnly": True,
+    } in edge_container["volumeMounts"]
+    assert {
+        "name": "d0-tls-private-key",
+        "mountPath": "/run/d0-tls/tls.key",
+        "subPath": "tls.key",
+        "readOnly": True,
+    } in edge_container["volumeMounts"]
+    assert {
+        "name": "d0-tls-certificate",
+        "secret": {
+            "secretName": "prod-edge-tls",
+            "items": [{"key": "tls.crt", "path": "tls.crt"}],
+            "defaultMode": 0o440,
+        },
+    } in edge_pod["volumes"]
+    assert {
+        "name": "d0-tls-private-key",
+        "secret": {
+            "secretName": "prod-edge-tls",
+            "items": [{"key": "tls.key", "path": "tls.key"}],
+            "defaultMode": 0o440,
+        },
+    } in edge_pod["volumes"]
     assert validate_compose_artifact(extended, production_overlay, compose_yaml) == []
     assert validate_helm_artifact(extended, production_overlay, chart) == []
     assert semantic_parity(extended, production_overlay, compose_yaml, chart) == []
@@ -288,7 +354,9 @@ def test_local_file_secrets_render_only_in_compose_and_keep_kubernetes_external(
         {
             "source": "api-database",
             "target": "/run/secrets/api-database/credentials",
-            "mode": 0o444,
+            "uid": "1000",
+            "gid": "1000",
+            "mode": 0o440,
         }
     ]
     chart = render_helm(catalog, overlay)

@@ -10,9 +10,11 @@
         "api/generated-tests",
         "core/generated-tests",
         "postgres/generated-tests",
-        "redis/generated-tests"
+        "redis/generated-tests",
+        "core/live-compose",
+        "core/live-kubernetes"
       ],
-      "expected_check_count": 9,
+      "expected_check_count": 11,
       "features": [
         "angular-static",
         "api",
@@ -260,6 +262,14 @@
               "present": true
             },
             {
+              "path": "scripts/compose-test.sh",
+              "present": true
+            },
+            {
+              "path": "scripts/kubernetes-test.sh",
+              "present": true
+            },
+            {
               "path": "scripts/operations-test.sh",
               "present": true
             },
@@ -273,6 +283,10 @@
             },
             {
               "path": "scripts/postgres/init.sql",
+              "present": true
+            },
+            {
+              "path": "scripts/postgres/kubernetes_db_test.py",
               "present": true
             },
             {
@@ -356,6 +370,30 @@
           "kind": "generation",
           "required": true,
           "requires_feature": null
+        },
+        "live-compose": {
+          "command": [
+            "make",
+            "compose-test"
+          ],
+          "kind": "subprocess",
+          "live": true,
+          "phase": "browser",
+          "required": false,
+          "requires_feature": "core",
+          "timeout_seconds": 3600
+        },
+        "live-kubernetes": {
+          "command": [
+            "make",
+            "kube-test"
+          ],
+          "kind": "subprocess",
+          "live": true,
+          "phase": "browser",
+          "required": false,
+          "requires_feature": "core",
+          "timeout_seconds": 3600
         },
         "source-hash": {
           "kind": "source_hash",

@@ -11,6 +11,8 @@ artifacts:
   - {source: templates/env.example.j2, target: .env.example}
   - {source: templates/setup.sh.j2, target: scripts/setup.sh}
   - {source: templates/smoke.sh.j2, target: scripts/smoke.sh}
+  - {source: templates/kubernetes-test.sh.j2, target: scripts/kubernetes-test.sh}
+  - {source: templates/compose-test.sh.j2, target: scripts/compose-test.sh}
   - {source: templates/local.yaml, target: deploy/overlays/local.yaml}
   - {source: templates/production.example.yaml, target: deploy/overlays/production.example.yaml}
   - {source: templates/secrets-example.yaml, target: deploy/production-secret.example.yaml}
@@ -44,5 +46,5 @@ merges:
     kind: yaml
     value:
       networks:
-        backend: {module: core, internal: true}
+        backend: {module: core, internal: true, control_plane_access: true}
         edge: {module: core, internal: false}
