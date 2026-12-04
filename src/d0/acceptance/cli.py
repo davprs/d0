@@ -42,6 +42,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--source-revision", required=True)
     run.add_argument("--shard-index", type=int, default=0)
     run.add_argument("--shard-count", type=int, default=1)
+    run.add_argument(
+        "--live",
+        action="store_true",
+        help="execute live checks instead of recording optional offline NOT_RUN evidence",
+    )
 
     generate = subcommands.add_parser("run-generator", help="run real generator configurations")
     generate.add_argument("--manifest", type=Path, required=True)
@@ -49,6 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     generate.add_argument("--source-revision", required=True)
     generate.add_argument("--shard-index", type=int, default=0)
     generate.add_argument("--shard-count", type=int, default=1)
+    generate.add_argument(
+        "--live", action="store_true", help="require real service and browser PASS evidence"
+    )
 
     aggregate = subcommands.add_parser("aggregate", help="exactly aggregate all matrix results")
     aggregate.add_argument("--manifest", type=Path, default=_DEFAULT_MANIFEST)
@@ -56,6 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
     aggregate.add_argument("--artifacts-root", type=Path, required=True)
     aggregate.add_argument("--source-revision", required=True)
     aggregate.add_argument("--output", type=Path, required=True)
+    aggregate.add_argument(
+        "--live", action="store_true", help="reject offline NOT_RUN evidence for live checks"
+    )
     return parser
 
 
@@ -96,6 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     arguments.source_revision,
                     adapter,
                     arguments.output_root,
+                    live=arguments.live,
                 ).run()
                 failed = failed or any(
                     check.status == "FAIL" or (check.required and check.status == "NOT_RUN")
@@ -110,6 +122,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 sorted(arguments.results_dir.glob("*.json")),
                 arguments.source_revision,
                 arguments.artifacts_root,
+                live=arguments.live,
             )
             write_summary(arguments.output, summary)
             print(arguments.output)

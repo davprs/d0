@@ -1,0 +1,41 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+evidence=${D0_BROWSER_EVIDENCE:-"$PWD/frontend/artifacts/browser"}
+mkdir -p "$evidence"
+evidence=$(CDPATH= cd -- "$evidence" && pwd)
+status=0
+for engine in chromium firefox webkit; do
+  rm -rf "$evidence/playwright-$engine"
+  rm -f "$evidence/browser-$engine.json" "$evidence/browser-$engine.log"
+done
+docker run --rm --network host \
+  --volume "$PWD/frontend:/work" \
+  --volume "$evidence:/evidence" \
+  --workdir /work \
+  mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} \
+  sh -c 'npm ci || exit $?
+status=0
+for engine in chromium firefox webkit; do
+  npx playwright test --project="$engine" --reporter=json \
+    --output="/evidence/playwright-$engine" \
+    > "/evidence/browser-$engine.json" 2> "/evidence/browser-$engine.log"
+  result=$?
+  if [ -s "/evidence/browser-$engine.json" ]; then
+    node -e "const r=require(\"/evidence/browser-$engine.json\"); console.log(\"$engine:\", JSON.stringify(r.stats))"
+  fi
+  if [ "$result" -ne 0 ]; then status=$result; fi
+done
+exit "$status"' || status=$?
+for engine in chromium firefox webkit; do
+  if [ ! -s "$evidence/browser-$engine.json" ]; then
+    echo "Missing Playwright JSON evidence for $engine" >&2
+    status=1
+  fi
+done
+if [ "$status" -ne 0 ]; then
+  echo "Browser acceptance failed; per-engine JSON and Playwright artifacts are in $evidence" >&2
+  exit "$status"
+fi
+echo "Chromium, Firefox, and WebKit passed; per-engine evidence is in $evidence"

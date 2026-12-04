@@ -7,6 +7,7 @@
         "core/double-generation",
         "cfg-b8f9943609c59e6145292eaef599a64168ab0a7aa93ee8566e9acd590b0308fd/pruning",
         "angular/generated-tests",
+        "angular/production-browser",
         "angular-ssr/generated-tests",
         "api/generated-tests",
         "core/generated-tests",
@@ -20,7 +21,7 @@
         "theme/generated-tests",
         "ui-primeng/generated-tests"
       ],
-      "expected_check_count": 17,
+      "expected_check_count": 18,
       "features": [
         "angular",
         "angular-ssr",
@@ -5095,6 +5096,7 @@
         "core/double-generation",
         "cfg-e5e2c1ea8b38bfa77600d0354ab74a37d1eef9ee050ae220aa677d80d16e0204/pruning",
         "angular/generated-tests",
+        "angular/production-browser",
         "angular-static/generated-tests",
         "api/generated-tests",
         "core/generated-tests",
@@ -5108,7 +5110,7 @@
         "theme/generated-tests",
         "ui-primeng/generated-tests"
       ],
-      "expected_check_count": 17,
+      "expected_check_count": 18,
       "features": [
         "angular",
         "angular-static",
@@ -10190,6 +10192,17 @@
           ],
           "kind": "subprocess",
           "phase": "api",
+          "required": true,
+          "requires_feature": "angular"
+        },
+        "production-browser": {
+          "command": [
+            "sh",
+            "scripts/acceptance-frontend.sh"
+          ],
+          "kind": "subprocess",
+          "live": true,
+          "phase": "browser",
           "required": true,
           "requires_feature": "angular"
         }

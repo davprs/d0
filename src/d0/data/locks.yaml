@@ -19,6 +19,7 @@ dependencies:
   less: 4.9.1
   ng-zorro-antd: 22.2.1
   nginx-image: 1.29.7-alpine
+  nginx-njs: 1.29.7.0.9.6-r1
   node-image: 24.15.0-bookworm-slim
   playwright-image: 1.65.2-noble
   postcss: 8.5.34

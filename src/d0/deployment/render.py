@@ -190,7 +190,7 @@ def _tls_secret_definitions(overlay: EnvironmentOverlay) -> dict[str, JsonObject
 def _compose_tls_mounts(overlay: EnvironmentOverlay, entry: Service) -> list[JsonObject]:
     if not overlay.tls.enabled:
         return []
-    ownership = {"uid": str(entry.user_id), "gid": str(entry.group_id), "mode": 0o440}
+    ownership = {"uid": str(entry.user_id), "gid": str(entry.group_id), "mode": 0o400}
     return [
         {
             "source": _TLS_CERTIFICATE_ALIAS,

@@ -16,6 +16,7 @@ artifacts:
   - {source: templates/main.ts, target: frontend/src/main.ts}
   - {source: templates/main.server.ts, target: frontend/src/main.server.ts}
   - {source: templates/server.ts, target: frontend/src/server.ts}
+  - {source: templates/healthcheck.mjs, target: frontend/scripts/healthcheck.mjs, when: angular-ssr}
   - {source: templates/index.html.j2, target: frontend/src/index.html}
   - {source: templates/styles.css.j2, target: frontend/src/styles.css}
   - {source: templates/favicon.svg, target: frontend/public/favicon.svg}
@@ -34,8 +35,13 @@ artifacts:
   - {source: templates/app.spec.ts.j2, target: frontend/src/app/app.spec.ts}
   - {source: templates/playwright.config.ts, target: frontend/playwright.config.ts}
   - {source: templates/browser.spec.ts.j2, target: frontend/tests/browser.spec.ts}
+  - {source: templates/browser-test.sh.j2, target: scripts/browser-test.sh}
+  - {source: templates/acceptance-frontend.sh, target: scripts/acceptance-frontend.sh}
+  - {source: templates/acceptance-exposure.sh, target: scripts/acceptance-exposure.sh}
+  - {source: templates/exposure-test.sh.j2, target: scripts/exposure-test.sh}
   - {source: templates/inspect-build.mjs.j2, target: frontend/scripts/inspect-build.mjs}
   - {source: templates/check-artifacts.mjs, target: frontend/scripts/check-artifacts.mjs}
+  - {source: templates/check-artifacts.test.mjs, target: frontend/scripts/check-artifacts.test.mjs}
   - {source: templates/artifact-baseline.json, target: frontend/scripts/artifact-baseline.json}
   - {source: templates/frontend.Dockerfile.j2, target: docker/frontend.Dockerfile}
 merges:

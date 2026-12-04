@@ -71,22 +71,29 @@ test('readiness, disabled state, keyboard focus, and mobile layout work after hy
   expect(errors).toEqual([]);
 });
 
-test('overlay traps focus, switches theme without downloads, and closes by keyboard', async ({ page }) => {
+test('overlay wraps focus, switches theme without downloads, and restores focus on Escape', async ({ page }) => {
   await boot(page);
   const styles: string[] = [];
   page.on('request', (request) => {
     if (request.resourceType() === 'stylesheet') styles.push(request.url());
   });
-  await page.getByRole('button', { name: 'Open overlay' }).click();
-  const dialog = page.getByRole('dialog');
+  const opener = page.getByRole('button', { name: 'Open overlay' });
+  await opener.click();
+  const dialog = page.getByRole('dialog', { name: 'Accessible overlay' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Close overlay' })).toBeFocused();
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    expect(await dialog.evaluate((element) => element.contains(document.activeElement)), key).toBe(true);
+  }
+  await expect(page.locator('#open-dialog')).not.toBeFocused();
 {% if "theme" in modules %}  await page.locator('#theme-select').selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(dialog).toBeVisible();
 {% endif %}  await dialog.getByRole('button', { name: 'Close overlay' }).focus();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
   expect(styles).toEqual([]);
 });
 
@@ -122,7 +129,7 @@ test('response CSP, external bootstrap, and executable-inline-script absence are
   expect(mainScript).toBeTruthy();
   const asset = await request.get(`/${mainScript}`);
   expect(asset.status()).toBe(200);
-  expect(asset.headers()['cache-control']).toContain('immutable');
+  expect(asset.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
   expect(html).not.toContain('ng-event-dispatch-contract');
 {% if "angular-ssr" in modules %}  expect(html).toContain('ng-server-context="ssr"');
   expect(html).toContain(`data-csp-nonce="${nonce}"`);
@@ -161,6 +168,39 @@ test('CSP rejects eval and Function in an allowed external script', async ({ pag
   });
   expect(result).toEqual({ eval: 'EvalError', function: 'EvalError' });
 });
+
+test('only fingerprinted assets receive immutable caching', async ({ request }) => {
+  const documentResponse = await request.get('/');
+  const html = await documentResponse.text();
+  expect(documentResponse.headers()['cache-control']).toBe('{% if "angular-ssr" in modules %}no-store{% else %}no-cache{% endif %}');
+  const assetNames = [
+    /src="(main-[^"]+\.js)"/.exec(html)?.[1],
+    /href="(styles-[^"]+\.css)"/.exec(html)?.[1],
+  ];
+  for (const name of assetNames) {
+    expect(name).toBeTruthy();
+    const response = await request.get(`/${name}`);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+  }
+{% if "theme" in modules %}  const bootstrap = await request.get('/theme-bootstrap.js');
+  expect(bootstrap.status()).toBe(200);
+  expect(bootstrap.headers()['cache-control']).toBe('no-cache');
+{% endif %}  const favicon = await request.get('/favicon.svg');
+  expect(favicon.status()).toBe(200);
+  expect(favicon.headers()['cache-control']).toBe('no-cache');
+{% if "angular-static" in modules %}  for (const name of [
+    'main.abcdefgh.js',
+    'main-abcdefghXjs',
+    'main-abc.js',
+    'main-abcdefghi.js',
+    'main-abcdefgh.js.backup',
+    'theme-bootstrap.js',
+  ]) {
+    const response = await request.get(`/${name}`);
+    expect(response.headers()['cache-control']).toBe('no-cache');
+  }
+{% endif %}});
 
 test('CSP blocks injected inline script, eval, and external script', async ({ page }) => {
   await boot(page);
@@ -226,7 +266,42 @@ test('CSP blocks injected inline script, eval, and external script', async ({ pa
   await failed.close();
 });
 {% endif %}
-test('deep links and genuine localized not-found responses are routable', async ({ page, request }) => {
+{% if "locale-it" in modules and "locale-de" in modules %}test('Accept-Language negotiation honors quality, order, wildcards, exclusions, and case', async ({ request }) => {
+  const cases = [
+    { header: 'de,it', location: '/de/' },
+    { header: 'it,de', location: '/it/' },
+    { header: 'de;q=0.4,it;q=0.8', location: '/it/' },
+    { header: 'it;q=0.4,de;q=0.8', location: '/de/' },
+    { header: 'it;q=0,de;q=0.5', location: '/de/' },
+    { header: 'IT-IT;q=0.9,de;q=0.8', location: '/it/' },
+    { header: 'it;q=0,it-IT;q=0.8', location: '/it/' },
+    { header: 'it-IT;q=0,it;q=0.8', location: null },
+    { header: 'zz,it;q=0.5', location: '/it/' },
+    { header: 'it;q=0', location: null },
+    { header: '*;q=0.7,de;q=0.4', location: null },
+    { header: 'de;q=0,*;q=0.5', location: null },
+    { header: 'de;q=0,it;q=0,*;q=0', location: null },
+  ];
+  for (const entry of cases) {
+    const response = await request.get('/', {
+      headers: { 'Accept-Language': entry.header },
+      maxRedirects: 0,
+    });
+    expect(response.headers().vary, entry.header).toContain('Accept-Language');
+    expect(response.headers()['cache-control'], entry.header).toBe('{% if "angular-ssr" in modules %}no-store{% else %}no-cache{% endif %}');
+    if (entry.location) {
+      expect([302, 307], entry.header).toContain(response.status());
+      expect(response.headers().location, entry.header).toBe(entry.location);
+    } else {
+      expect(response.status(), entry.header).toBe(200);
+      expect(await response.text(), entry.header).toContain('lang="en"');
+    }
+  }
+  const explicit = await request.get('/it/', { headers: { 'Accept-Language': 'de' }, maxRedirects: 0 });
+  expect(explicit.status()).toBe(200);
+  expect(await explicit.text()).toContain('lang="it"');
+});
+{% endif %}test('deep links and genuine localized not-found responses are routable', async ({ page, request }) => {
   const deep = await request.get('/deep/link');
   expect(deep.status()).toBe(200);
 {% if "angular-static" in modules %}  expect(await deep.text()).toContain('<app-root');

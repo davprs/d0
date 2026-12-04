@@ -18,7 +18,7 @@ Each result binds its configuration ID, Expected Matrix digest, and full source 
 
 - `PASS`: the applicable assertion ran once and passed, or passed after recorded infrastructure-only failures.
 - `FAIL`: the assertion or its infrastructure failed; aggregation always rejects it.
-- `NOT_RUN`: execution did not happen; aggregation rejects it for every required check.
+- `NOT_RUN`: execution did not happen; aggregation rejects it for every required check. A check marked `"live": true` is explicitly optional and `NOT_RUN` offline, but `LIVE=1` makes an actual `PASS` mandatory.
 - `INAPPLICABLE`: the named feature is pruned. A non-empty reason and an attempt with the same outcome are mandatory. A pruned check cannot be reported as `PASS`, and an applicable check cannot be reported as `INAPPLICABLE`.
 
 The `quarantined` flag is always false in accepted evidence. Attempt numbers are consecutive, the final attempt matches the check status, and every earlier attempt must be `INFRASTRUCTURE_FAILURE`. Thus infrastructure recovery is attributable while assertion retries and retries into success are forbidden.
@@ -33,8 +33,9 @@ make acceptance-shard ACCEPTANCE_SHARD_INDEX=0 ACCEPTANCE_SHARD_COUNT=2
 make acceptance-run          # execute the canonical matrix through the real generator adapter
 make acceptance-aggregate    # require the complete matrix, not just the latest shard
 make acceptance-generator-run      # execute all 320 real generator-core configurations
-make acceptance-generator-aggregate # require all 320 results and 4448 checks
-make acceptance-check              # real minimal + generator runs and exact aggregation
+make acceptance-generator-aggregate # require all 320 results and 4450 checks
+make acceptance-check              # offline matrices; live checks are optional NOT_RUN
+make acceptance-check LIVE=1        # also require real production/browser PASS evidence
 ```
 
 `ACCEPTANCE_OUTPUT` defaults to the ignored `artifacts/acceptance/` directory and `GENERATOR_ACCEPTANCE_OUTPUT` defaults to `artifacts/generator-acceptance/`. `ACCEPTANCE_SOURCE_REVISION` is HEAD for a clean worktree; otherwise `scripts/source_revision.py` records a SHA-256 over every tracked and unignored source path, mode, and content without staging files. The underlying CLI is available as `d0-acceptance validate`, `shard`, `run-fixture`, `run-generator`, and `aggregate`; use `--help` on each command. CI shards should write to separate output directories and collect every per-configuration result before one final aggregation.
@@ -72,6 +73,10 @@ class Adapter:
 `ConfigurationRunner` accepts the adapter, manifest configuration, source revision, and output root. It checks the returned source hash, generates a second isolated tree, compares both hashes and trees, runs positive/negative pruning and targeted golden checks, and then invokes applicable subprocess checks. Every pruning check must contain at least one retained and one pruned assertion. Generation failure marks dependent required checks `NOT_RUN`; it is never retried as an assertion. `FixtureAdapter` and `acceptance/fixture-matrix.json` exist only to exercise these contracts without application modules, including through `d0-acceptance run-fixture`; they are never canonical application evidence.
 
 Browser and API checks use `CheckOrchestrator`. `SubprocessOrchestrator` executes an argument vector with `shell=False`, a bounded timeout, explicit `D0_*` context variables, and captured stdout/stderr. A command runs exactly once. Nonzero exit and timeout produce `FAIL` evidence with a hash-bound, redacted log; neither is retried. Timeout evidence retains partial stdout/stderr as well as the harness timeout diagnostic.
+
+The two canonical full-feature static/SSR configurations additionally run the production image build, real Compose services, smoke/static-integrity checks, CA-verified HTTPS allowed/denied exposure checks, and Chromium, Firefox, and WebKit. Each invocation uses a fresh isolated Compose project and removes only that project's ephemeral volumes; ordinary generated-project `make down` continues to preserve named volumes. Live browser evidence must include nonempty, clean-pass Playwright JSON for every engine and `frontend-build.json`; success without those files is invalid. Per-engine output directories retain failure screenshots and traces, and CI uploads both acceptance artifact trees. Offline runs never execute these commands and record optional `NOT_RUN` instead of implying browser or service coverage.
+
+Production images also run `frontend/scripts/inspect-build.mjs` and enforce `artifact-baseline.json`. The reviewed baseline has separate keys for all ten UI/Tailwind/themed-or-unthemed identities and was measured from real five-locale production builds. Inspection recursively includes nested localized artifacts, total and non-HTML byte/gzip totals, per-locale totals, and separate light/dark rule-set sizes and hashes. The build rejects any increase greater than 10% in global, per-locale, or light/dark measurements, as well as missing measurements or a themed/unthemed identity mismatch.
 
 ## Compose and Kubernetes ownership
 

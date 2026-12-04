@@ -39,6 +39,31 @@ jobs:
       - name: Run repository checks
         run: make check
 
+  acceptance:
+    name: canonical production services and all browser engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.12.12
+      - name: Install locked development tools
+        run: uv sync --frozen
+      - name: Run exact acceptance matrices with required live evidence
+        run: make acceptance-check LIVE=1
+      - name: Retain matrix, per-engine JSON, screenshots, and traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: acceptance-${{ github.sha }}
+          path: |
+            artifacts/acceptance
+            artifacts/generator-acceptance
+          if-no-files-found: error
+
   dco:
     name: DCO sign-offs
     if: github.event_name == 'pull_request'

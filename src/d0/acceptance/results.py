@@ -177,6 +177,7 @@ def aggregate_results(
     result_paths: list[Path],
     source_revision: str,
     artifact_root: Path | None = None,
+    live: bool = False,
 ) -> JsonObject:
     """Accept exactly one complete, current, successful result per configuration."""
     errors: list[str] = []
@@ -234,20 +235,23 @@ def aggregate_results(
             if evidence is None:
                 continue
             check_prefix = f"{prefix}: {ref}"
-            if evidence.required != definition.required:
+            applicable = definition.applicable(configuration.selection)
+            expected_required = definition.required and (
+                not applicable or live or not definition.live
+            )
+            if evidence.required != expected_required:
                 errors.append(f"required flag mismatch for {check_prefix}")
             if evidence.quarantined:
                 errors.append(f"quarantined evidence is forbidden for {check_prefix}")
             if evidence.status == "FAIL":
                 errors.append(f"FAIL evidence for {check_prefix}; inspect redacted artifacts")
-            if definition.required and evidence.status == "NOT_RUN":
+            if expected_required and evidence.status == "NOT_RUN":
                 errors.append(f"required NOT_RUN evidence for {check_prefix}")
             if evidence.status == "PASS" and evidence.reason is not None:
                 errors.append(f"PASS evidence must not have a reason for {check_prefix}")
             if evidence.status != "PASS" and not evidence.reason:
                 errors.append(f"non-PASS evidence needs a reason for {check_prefix}")
 
-            applicable = definition.applicable(configuration.selection)
             if not applicable and evidence.status != "INAPPLICABLE":
                 errors.append(
                     f"pruned check must be INAPPLICABLE for {check_prefix}, got {evidence.status}"
@@ -318,6 +322,16 @@ def _validate_artifacts(
         and not evidence.artifacts
     ):
         errors.append(f"subprocess evidence has no captured log for {prefix}")
+    if definition.live and definition.phase == "browser" and evidence.status == "PASS":
+        artifact_paths = {artifact.path for artifact in evidence.artifacts}
+        for name in (
+            "browser-chromium.json",
+            "browser-firefox.json",
+            "browser-webkit.json",
+            "frontend-build.json",
+        ):
+            if not any(path.endswith(f"/{name}") for path in artifact_paths):
+                errors.append(f"live browser evidence is missing {name} for {prefix}")
     seen: set[str] = set()
     for artifact in evidence.artifacts:
         try:

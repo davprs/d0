@@ -220,37 +220,160 @@ def test_runner_connects_declarative_api_checks_to_subprocess_interface(
         aggregate_results(subprocess_matrix, paths, REVISION, tmp_path)
 
 
-def test_live_subprocess_is_explicitly_not_run_without_opt_in(
-    matrix: ExpectedMatrix, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_live_checks_are_explicitly_optional_offline_and_required_pass_when_live(
+    matrix: ExpectedMatrix, tmp_path: Path
 ) -> None:
     raw = copy.deepcopy(matrix.raw)
     packs = cast(dict[str, JsonObject], raw["packs"])
     api_pack = cast(JsonObject, packs["fixture-api"])
-    checks = cast(dict[str, JsonObject], api_pack["checks"])
-    checks["api-smoke"].update(
+    check = cast(dict[str, JsonObject], api_pack["checks"])["api-smoke"]
+    check.update(
         {
             "kind": "subprocess",
-            "command": [sys.executable, "-c", "raise AssertionError('must not execute offline')"],
+            "command": [sys.executable, "-c", "print('real live assertion passed')"],
             "phase": "api",
             "live": True,
-            "required": False,
             "timeout_seconds": 17,
         }
     )
     live_matrix = ExpectedMatrix.from_json(raw)
-    configuration = next(
-        value
-        for value in live_matrix.configurations
-        if value.selection.features == ("fixture-api",)
-    )
-    monkeypatch.delenv("D0_ACCEPTANCE_LIVE", raising=False)
-    outcome = ConfigurationRunner(
-        live_matrix, configuration, REVISION, FixtureAdapter(), tmp_path
-    ).run()
-    api = next(check for check in outcome.result.checks if check.id == "fixture-api/api-smoke")
-    assert api.status == "NOT_RUN"
-    assert api.reason is not None and "LIVE=1" in api.reason
     assert live_matrix.checks["fixture-api/api-smoke"].timeout_seconds == 17
+
+    offline_paths = []
+    for configuration in live_matrix.configurations:
+        outcome = ConfigurationRunner(
+            live_matrix, configuration, REVISION, FixtureAdapter(), tmp_path / "offline"
+        ).run()
+        offline_paths.append(outcome.result_path)
+        if "fixture-api" in configuration.selection.features:
+            evidence = next(
+                item for item in outcome.result.checks if item.id == "fixture-api/api-smoke"
+            )
+            assert evidence.status == "NOT_RUN"
+            assert not evidence.required
+            assert evidence.reason is not None and "LIVE=1" in evidence.reason
+    aggregate_results(live_matrix, offline_paths, REVISION, tmp_path / "offline")
+
+    live_paths = []
+    for configuration in live_matrix.configurations:
+        outcome = ConfigurationRunner(
+            live_matrix,
+            configuration,
+            REVISION,
+            FixtureAdapter(),
+            tmp_path / "live",
+            live=True,
+        ).run()
+        live_paths.append(outcome.result_path)
+        if "fixture-api" in configuration.selection.features:
+            evidence = next(
+                item for item in outcome.result.checks if item.id == "fixture-api/api-smoke"
+            )
+            assert evidence.status == "PASS"
+            assert evidence.required
+    aggregate_results(live_matrix, live_paths, REVISION, tmp_path / "live", live=True)
+    with pytest.raises(AggregationError, match="required flag mismatch"):
+        aggregate_results(live_matrix, offline_paths, REVISION, tmp_path / "offline", live=True)
+
+
+def test_live_browser_requires_and_retains_clean_per_engine_json(
+    matrix: ExpectedMatrix, tmp_path: Path
+) -> None:
+    raw = copy.deepcopy(matrix.raw)
+    packs = cast(dict[str, JsonObject], raw["packs"])
+    api_pack = cast(JsonObject, packs["fixture-api"])
+    check = cast(dict[str, JsonObject], api_pack["checks"])["api-smoke"]
+    check.update({"kind": "subprocess", "phase": "browser", "live": True})
+    configuration = next(
+        item for item in matrix.configurations if "fixture-api" in item.selection.features
+    )
+    create_evidence = (
+        "import json,os,pathlib; p=pathlib.Path(os.environ['D0_ARTIFACT_DIR']); "
+        "stats={'expected':1,'unexpected':0,'flaky':0,'skipped':0}; "
+        "[(p/f'browser-{e}.json').write_text(json.dumps({'stats':stats})) "
+        "for e in ('chromium','firefox','webkit')]; "
+        "theme={'enabled':False,'light':{},'dark':{}}; "
+        "(p/'frontend-build.json').write_text(json.dumps({'totalBytes':1,'theme':theme}))"
+    )
+    check["command"] = [sys.executable, "-c", create_evidence]
+    live_matrix = ExpectedMatrix.from_json(raw)
+    outcome = ConfigurationRunner(
+        live_matrix,
+        configuration,
+        REVISION,
+        FixtureAdapter(),
+        tmp_path / "complete",
+        live=True,
+    ).run()
+    evidence = next(item for item in outcome.result.checks if item.id == "fixture-api/api-smoke")
+    assert evidence.status == "PASS"
+    assert {artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts} == {
+        "fixture-api-api-smoke.log",
+        "browser-chromium.json",
+        "browser-firefox.json",
+        "browser-webkit.json",
+        "frontend-build.json",
+    }
+
+    check["command"] = [sys.executable, "-c", "print('no engine evidence')"]
+    incomplete_matrix = ExpectedMatrix.from_json(raw)
+    incomplete = ConfigurationRunner(
+        incomplete_matrix,
+        configuration,
+        REVISION,
+        FixtureAdapter(),
+        tmp_path / "incomplete",
+        live=True,
+    ).run()
+    evidence = next(item for item in incomplete.result.checks if item.id == "fixture-api/api-smoke")
+    assert evidence.status == "FAIL"
+    assert evidence.reason is not None and "browser-chromium.json" in evidence.reason
+    assert [artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts] == [
+        "fixture-api-api-smoke.log"
+    ]
+
+    check["command"] = [
+        sys.executable,
+        "-c",
+        create_evidence + "; (p/'browser-chromium.json').write_text('{')",
+    ]
+    invalid_matrix = ExpectedMatrix.from_json(raw)
+    invalid = ConfigurationRunner(
+        invalid_matrix,
+        configuration,
+        REVISION,
+        FixtureAdapter(),
+        tmp_path / "invalid",
+        live=True,
+    ).run()
+    evidence = next(item for item in invalid.result.checks if item.id == "fixture-api/api-smoke")
+    assert evidence.status == "FAIL"
+    assert evidence.reason is not None and "invalid live browser evidence" in evidence.reason
+    assert {artifact.path.rsplit("/", 1)[-1] for artifact in evidence.artifacts} == {
+        "fixture-api-api-smoke.log",
+        "browser-chromium.json",
+        "browser-firefox.json",
+        "browser-webkit.json",
+        "frontend-build.json",
+    }
+
+    check["command"] = [
+        sys.executable,
+        "-c",
+        create_evidence.replace("'expected':1", "'expected':0"),
+    ]
+    unclean_matrix = ExpectedMatrix.from_json(raw)
+    unclean = ConfigurationRunner(
+        unclean_matrix,
+        configuration,
+        REVISION,
+        FixtureAdapter(),
+        tmp_path / "unclean",
+        live=True,
+    ).run()
+    evidence = next(item for item in unclean.result.checks if item.id == "fixture-api/api-smoke")
+    assert evidence.status == "FAIL"
+    assert evidence.reason is not None and "clean PASS" in evidence.reason
 
 
 def test_subprocess_orchestration_redacts_and_hashes_success_log(tmp_path: Path) -> None:

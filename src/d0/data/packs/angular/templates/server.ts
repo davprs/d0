@@ -8,17 +8,135 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
+import { createServer as createHttpsServer } from 'node:https';
+import { BlockList, isIP } from 'node:net';
 import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
-const allowedHosts = new Set(['127.0.0.1', 'localhost']);
+const tlsEnabled = process.env['D0_TLS_ENABLED'] === 'true';
+const exposureEnabled = process.env['D0_PUBLIC_ORIGINS'] !== undefined;
 const publicOrigins = JSON.parse(process.env['D0_PUBLIC_ORIGINS'] || '[]') as string[];
-for (const origin of publicOrigins) allowedHosts.add(new URL(origin).hostname);
+const allowedHosts = new Set(['127.0.0.1', 'localhost']);
+const allowedOrigins = new Set(
+  publicOrigins.map((origin) => {
+    const parsed = new URL(origin);
+    allowedHosts.add(parsed.hostname);
+    return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  }),
+);
+const clientNetworks = new BlockList();
+for (const cidr of JSON.parse(process.env['D0_EXPOSURE_ALLOWLIST'] || '[]') as string[]) {
+  const [network, prefixText, extra] = cidr.split('/');
+  const family = isIP(network);
+  const prefix = Number(prefixText);
+  if (
+    extra !== undefined ||
+    !family ||
+    !Number.isInteger(prefix) ||
+    prefix < 0 ||
+    prefix > (family === 4 ? 32 : 128)
+  ) {
+    throw new Error(`Invalid exposure allowlist CIDR: ${cidr}`);
+  }
+  clientNetworks.addSubnet(network, prefix, family === 4 ? 'ipv4' : 'ipv6');
+}
 const app = express();
 const angularApp = new AngularNodeAppEngine({ allowedHosts: [...allowedHosts] });
+const locales = [
+  { tag: 'en', path: '' }{% if "locale-it" in modules %},
+  { tag: 'it', path: '/it' }{% endif %}{% if "locale-de" in modules %},
+  { tag: 'de', path: '/de' }{% endif %}{% if "locale-fr" in modules %},
+  { tag: 'fr', path: '/fr' }{% endif %}{% if "locale-es" in modules %},
+  { tag: 'es', path: '/es' }{% endif %},
+];
+
+interface LanguageRange {
+  tag: string;
+  q: number;
+  index: number;
+  specificity: number;
+}
+
+function languageQuality(parameters: string[]): number | null {
+  for (const parameter of parameters) {
+    const match = /^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$/i.exec(parameter);
+    if (match) return Number(match[1]);
+    if (/^\s*q\s*=/i.test(parameter)) return null;
+  }
+  return 1;
+}
+
+function languageRanges(header: string): LanguageRange[] {
+  return header.split(',').flatMap((entry, index) => {
+    const parts = entry.trim().split(';');
+    const tag = (parts.shift() || '').toLowerCase();
+    const q = languageQuality(parts);
+    if ((tag !== '*' && !/^[a-z]{1,8}(?:-[a-z0-9]{1,8})*$/i.test(tag)) || q === null) {
+      return [];
+    }
+    return [{ tag, q, index, specificity: tag === '*' ? 0 : tag.split('-').length }];
+  });
+}
+
+function negotiateLocale(header: string): string {
+  if (!header) return '';
+  const accepted = languageRanges(header);
+  const candidates = locales.flatMap((locale, localeIndex) => {
+    const matching = accepted
+      .map((range) => ({
+        ...range,
+        specificity: range.tag === '*'
+          ? 0
+          : range.tag.split('-')[0] !== locale.tag
+            ? -1
+            : range.specificity,
+      }))
+      .filter((range) => range.specificity >= 0)
+      .sort((a, b) => b.specificity - a.specificity || a.index - b.index);
+    const selected = matching[0];
+    if (!selected || selected.q === 0) return [];
+    return [{ path: locale.path, q: selected.q, index: selected.index, localeIndex }];
+  });
+  candidates.sort((a, b) => b.q - a.q || a.index - b.index || a.localeIndex - b.localeIndex);
+  return candidates[0]?.path || '';
+}
+
+function normalizedAddress(address: string | undefined): string {
+  const value = address || '';
+  return /^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(value) ? value.slice(7) : value;
+}
+
+function requestOrigin(host: string | undefined): string | null {
+  if (!host) return null;
+  try {
+    const parsed = new URL(`${tlsEnabled ? 'https' : 'http'}://${host}`);
+    return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 app.disable('x-powered-by');
+app.use((req, res, next) => {
+  if (!exposureEnabled) {
+    next();
+    return;
+  }
+  const origin = requestOrigin(req.headers.host);
+  const address = normalizedAddress(req.socket.remoteAddress);
+  const loopbackHealth = req.path === '/healthz' && ['127.0.0.1', '::1'].includes(address);
+  if (
+    origin === null ||
+    !allowedOrigins.has(origin) ||
+    (!loopbackHealth && !clientNetworks.check(address))
+  ) {
+    res.sendStatus(403);
+    return;
+  }
+  next();
+});
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -31,13 +149,11 @@ app.get('/healthz', (_req, res) => {
   res.type('text/plain').send('ok\n');
 });
 app.get('/', (req, res, next) => {
-  const locale = req.acceptsLanguages([
-    'en'{% if "locale-it" in modules %}, 'it'{% endif %}{% if "locale-de" in modules %}, 'de'{% endif %}{% if "locale-fr" in modules %}, 'fr'{% endif %}{% if "locale-es" in modules %}, 'es'{% endif %},
-  ]);
-  if (locale && locale !== 'en') {
+  res.setHeader('Vary', 'Accept-Language');
+  const locale = negotiateLocale(req.headers['accept-language'] || '');
+  if (locale) {
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Vary', 'Accept-Language');
-    res.redirect(307, `/${locale}/`);
+    res.redirect(307, `${locale}/`);
     return;
   }
   next();
@@ -74,14 +190,16 @@ app.use('/api', (req, res) => {
 });
 app.use(
   express.static(browserDistFolder, {
-    maxAge: '1y',
-    immutable: true,
+    maxAge: 0,
+    immutable: false,
     index: false,
     redirect: false,
     setHeaders: (res, path) => {
-      if (path.endsWith('theme-bootstrap.js') || path.endsWith('.html')) {
-        res.setHeader('Cache-Control', 'no-cache');
-      }
+      const fingerprinted = /-[a-z0-9]{8}\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$/i.test(path);
+      res.setHeader(
+        'Cache-Control',
+        fingerprinted ? 'public, max-age=31536000, immutable' : 'no-cache',
+      );
     },
   }),
 );
@@ -103,11 +221,19 @@ app.use((req, res, next) => {
 });
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
-  const port = process.env['PORT'] || 8080;
-  app.listen(port, (error) => {
-    if (error) throw error;
-    console.log(`Angular SSR listening on http://0.0.0.0:${port}`);
-  });
+  const port = Number(process.env['PORT'] || 8080);
+  const protocol = tlsEnabled ? 'https' : 'http';
+  if (tlsEnabled) {
+    const certificate = process.env['D0_TLS_CERTIFICATE_FILE'];
+    const privateKey = process.env['D0_TLS_PRIVATE_KEY_FILE'];
+    if (!certificate || !privateKey) throw new Error('TLS certificate and private key are required');
+    createHttpsServer(
+      { cert: readFileSync(certificate), key: readFileSync(privateKey) },
+      app,
+    ).listen(port, () => console.log(`Angular SSR listening on ${protocol}://0.0.0.0:${port}`));
+  } else {
+    app.listen(port, () => console.log(`Angular SSR listening on ${protocol}://0.0.0.0:${port}`));
+  }
 }
 
 export const reqHandler = createNodeRequestHandler(app);

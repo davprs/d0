@@ -143,6 +143,8 @@ def test_every_expected_configuration_passes_generation_and_pruning(
         assert f"static_root={expected_root}" in smoke
         if "angular-static" in selected:
             nginx = (first.destination / "docker/nginx.conf").read_text()
-            assert "~*.[a-z0-9]{8,}." in nginx
+            assert '"~*-[a-z0-9]{8}\\.(?:js|css|woff2?|png|jpe?g|webp|avif|svg)$"' in nginx
+            assert "map $http_accept_language" not in nginx
+            assert "js_set $d0_negotiated_locale d0.locale" in nginx
     for path in first.destination.rglob("*.py"):
         compile(path.read_text(encoding="utf-8"), str(path), "exec")

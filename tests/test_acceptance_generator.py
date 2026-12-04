@@ -71,6 +71,13 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
             ):
                 assert assertion.present == (assertion.path in selected_targets)
     assert actual == {tuple(entry["modules"]) for entry in expected["configurations"]}
+    live_renderings = []
+    for configuration in matrix.configurations:
+        if any(matrix.checks[ref].live for ref in configuration.checks):
+            renderings = {"angular-static", "angular-ssr"}
+            live_renderings.append(next(iter(renderings & set(configuration.selection.features))))
+    assert sorted(live_renderings) == ["angular-ssr", "angular-static"]
+    assert sum(len(configuration.checks) for configuration in matrix.configurations) == 4450
 
 
 @pytest.mark.parametrize("manifest", (CANONICAL_MANIFEST, MANIFEST))

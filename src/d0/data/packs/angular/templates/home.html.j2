@@ -12,7 +12,7 @@
       <app-ui-button id="primary-action" [disabled]="checking()" (pressed)="checkReadiness()">
         <span i18n="@@home.check">Check readiness</span>
       </app-ui-button>
-      <app-ui-button id="open-dialog" (pressed)="openDialog()">
+      <app-ui-button #openDialogButton id="open-dialog" (pressed)="openDialog()">
         <span i18n="@@home.overlay">Open overlay</span>
       </app-ui-button>
       <app-ui-button id="disabled-action" [disabled]="true">

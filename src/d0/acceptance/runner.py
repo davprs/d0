@@ -6,12 +6,12 @@
 from __future__ import annotations
 
 import json
-import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from d0.acceptance.canonical import sha256_file
 from d0.acceptance.lifecycle import InfrastructureError
 from d0.acceptance.matrix import CheckDefinition, Configuration, ExpectedMatrix, Selection
 from d0.acceptance.orchestration import (
@@ -70,6 +70,7 @@ class ConfigurationRunner:
         *,
         redactor: Redactor | None = None,
         orchestrator: CheckOrchestrator | None = None,
+        live: bool = False,
     ) -> None:
         self._matrix = matrix
         self._configuration = configuration
@@ -78,6 +79,7 @@ class ConfigurationRunner:
         self._output_root = output_root
         self._redactor = redactor or Redactor.from_environment()
         self._orchestrator = orchestrator or SubprocessOrchestrator(self._redactor)
+        self._live = live
 
     def run(self) -> RunOutcome:
         artifact_dir = self._output_root / "artifacts" / self._configuration.id
@@ -106,6 +108,17 @@ class ConfigurationRunner:
                         )
                     )
                     continue
+                if definition.live and not self._live:
+                    evidence.append(
+                        CheckEvidence.single(
+                            ref,
+                            False,
+                            "NOT_RUN",
+                            "live production services and browsers require LIVE=1; "
+                            "offline execution attempted no live check",
+                        )
+                    )
+                    continue
                 if generation_failed and definition.kind != "generation":
                     evidence.append(
                         CheckEvidence.single(
@@ -113,16 +126,6 @@ class ConfigurationRunner:
                             definition.required,
                             "NOT_RUN",
                             "generation failed; no assertion was attempted",
-                        )
-                    )
-                    continue
-                if definition.live and os.environ.get("D0_ACCEPTANCE_LIVE") != "1":
-                    evidence.append(
-                        CheckEvidence.single(
-                            ref,
-                            definition.required,
-                            "NOT_RUN",
-                            "live infrastructure was not requested; set LIVE=1",
                         )
                     )
                     continue
@@ -139,24 +142,40 @@ class ConfigurationRunner:
                         CheckEvidence.single(ref, definition.required, "PASS", artifacts=artifacts)
                     )
                 except SubprocessAssertionError as error:
+                    retained = self._retained_live_artifacts(
+                        definition, artifact_dir, validate=False
+                    )
                     evidence.append(
                         CheckEvidence.single(
                             ref,
                             definition.required,
                             "FAIL",
                             self._redactor.text(str(error)),
-                            artifacts=(error.artifact,),
+                            artifacts=(error.artifact, *retained),
                         )
                     )
                 except (AssertionError, InfrastructureError) as error:
                     if definition.kind == "generation":
                         generation_failed = True
+                    retained = self._retained_live_artifacts(
+                        definition, artifact_dir, validate=False
+                    )
+                    log = artifact_dir / f"{definition.ref.replace('/', '-')}.log"
+                    if definition.live and definition.phase == "browser" and log.is_file():
+                        retained = (
+                            Artifact(
+                                path=f"artifacts/{self._configuration.id}/{log.name}",
+                                sha256=sha256_file(log),
+                            ),
+                            *retained,
+                        )
                     evidence.append(
                         CheckEvidence.single(
                             ref,
                             definition.required,
                             "FAIL",
                             self._redactor.text(str(error) or type(error).__name__),
+                            artifacts=retained,
                         )
                     )
         result = result_for(
@@ -202,20 +221,22 @@ class ConfigurationRunner:
                 "D0_CONFIGURATION_ID": self._configuration.id,
                 "D0_PROJECT_DIR": str(generated),
                 "D0_SOURCE_REVISION": self._source_revision,
+                "D0_ARTIFACT_DIR": str(artifact_dir.resolve()),
+                "D0_LIVE": "1" if self._live else "0",
                 "D0_VARIANTS": json.dumps(
                     self._configuration.selection.variant_map, sort_keys=True
                 ),
             }
-            return (
-                self._orchestrator.run(
-                    definition.command,
-                    cwd=generated,
-                    artifact=artifact,
-                    artifact_name=artifact_name,
-                    environment=environment,
-                    timeout_seconds=definition.timeout_seconds,
-                ),
+            primary = self._orchestrator.run(
+                definition.command,
+                cwd=generated,
+                artifact=artifact,
+                artifact_name=artifact_name,
+                environment=environment,
+                timeout_seconds=definition.timeout_seconds,
             )
+            retained = self._retained_live_artifacts(definition, artifact_dir, validate=True)
+            return (primary, *retained)
         elif definition.kind == "fixture":
             # Fixture-only capability proof; this is never presented as real browser/API evidence.
             if source_tree_hash(generated) != generation.source_hash:
@@ -223,3 +244,64 @@ class ConfigurationRunner:
         else:
             raise AssertionError(f"unsupported acceptance check kind: {definition.kind}")
         return ()
+
+    def _retained_live_artifacts(
+        self, definition: CheckDefinition, artifact_dir: Path, *, validate: bool
+    ) -> tuple[Artifact, ...]:
+        if not definition.live or definition.phase != "browser":
+            return ()
+        names = (
+            "browser-chromium.json",
+            "browser-firefox.json",
+            "browser-webkit.json",
+            "frontend-build.json",
+        )
+        retained: list[Artifact] = []
+        for name in names:
+            result = artifact_dir / name
+            if not result.is_file():
+                if validate:
+                    raise AssertionError(f"live browser evidence is missing {name}")
+                continue
+            if validate:
+                try:
+                    document = json.loads(result.read_text(encoding="utf-8"))
+                except (OSError, ValueError) as error:
+                    raise AssertionError(
+                        f"invalid live browser evidence {name}: {error}"
+                    ) from error
+                if name.startswith("browser-"):
+                    stats = document.get("stats") if isinstance(document, dict) else None
+                    if not isinstance(stats, dict) or any(
+                        not isinstance(stats.get(key), int)
+                        for key in ("expected", "unexpected", "flaky", "skipped")
+                    ):
+                        raise AssertionError(f"Playwright stats are missing from {name}")
+                    if (
+                        stats["expected"] < 1
+                        or stats["unexpected"] != 0
+                        or stats["flaky"] != 0
+                        or stats["skipped"] != 0
+                    ):
+                        raise AssertionError(f"Playwright did not record a clean PASS in {name}")
+                else:
+                    details = document if isinstance(document, dict) else {}
+                    theme = details.get("theme")
+                    if (
+                        not isinstance(details.get("totalBytes"), int)
+                        or details["totalBytes"] < 1
+                        or not isinstance(theme, dict)
+                        or not isinstance(theme.get("enabled"), bool)
+                        or not isinstance(theme.get("light"), dict)
+                        or not isinstance(theme.get("dark"), dict)
+                    ):
+                        raise AssertionError(
+                            "frontend-build.json lacks size and theme identity evidence"
+                        )
+            retained.append(
+                Artifact(
+                    path=f"artifacts/{self._configuration.id}/{name}",
+                    sha256=sha256_file(result),
+                )
+            )
+        return tuple(retained)

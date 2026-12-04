@@ -1,7 +1,532 @@
 {
-  "spartan-tailwind": { "baselineBytes": 340836, "baselineGzipBytes": 103106 },
-  "zorro": { "baselineBytes": 1899277, "baselineGzipBytes": 333511 },
-  "zorro-tailwind": { "baselineBytes": 1920783, "baselineGzipBytes": 339416 },
-  "primeng": { "baselineBytes": 625088, "baselineGzipBytes": 169076 },
-  "primeng-tailwind": { "baselineBytes": 660867, "baselineGzipBytes": 177189 }
+  "primeng-tailwind-themed": {
+    "baselineBytes": 3315061,
+    "baselineGzipBytes": 891354,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 663643,
+        "baselineGzipBytes": 178476,
+        "totalBytes": 811533,
+        "totalGzipBytes": 205323
+      },
+      "en": {
+        "baselineBytes": 660964,
+        "baselineGzipBytes": 177254,
+        "totalBytes": 808643,
+        "totalGzipBytes": 203886
+      },
+      "es": {
+        "baselineBytes": 663281,
+        "baselineGzipBytes": 178493,
+        "totalBytes": 811196,
+        "totalGzipBytes": 205298
+      },
+      "fr": {
+        "baselineBytes": 663899,
+        "baselineGzipBytes": 178694,
+        "totalBytes": 811870,
+        "totalGzipBytes": 205577
+      },
+      "it": {
+        "baselineBytes": 663274,
+        "baselineGzipBytes": 178437,
+        "totalBytes": 811217,
+        "totalGzipBytes": 205248
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": true,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 4054459,
+    "totalGzipBytes": 1025332
+  },
+  "primeng-tailwind-unthemed": {
+    "baselineBytes": 3300412,
+    "baselineGzipBytes": 885579,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 660717,
+        "baselineGzipBytes": 177322,
+        "totalBytes": 807045,
+        "totalGzipBytes": 203710
+      },
+      "en": {
+        "baselineBytes": 658045,
+        "baselineGzipBytes": 176109,
+        "totalBytes": 804183,
+        "totalGzipBytes": 202319
+      },
+      "es": {
+        "baselineBytes": 660348,
+        "baselineGzipBytes": 177340,
+        "totalBytes": 806680,
+        "totalGzipBytes": 203688
+      },
+      "fr": {
+        "baselineBytes": 660961,
+        "baselineGzipBytes": 177529,
+        "totalBytes": 807334,
+        "totalGzipBytes": 203923
+      },
+      "it": {
+        "baselineBytes": 660341,
+        "baselineGzipBytes": 177279,
+        "totalBytes": 806701,
+        "totalGzipBytes": 203634
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": false,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 4031943,
+    "totalGzipBytes": 1017274
+  },
+  "primeng-themed": {
+    "baselineBytes": 3136166,
+    "baselineGzipBytes": 850794,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 627864,
+        "baselineGzipBytes": 170364,
+        "totalBytes": 775754,
+        "totalGzipBytes": 197206
+      },
+      "en": {
+        "baselineBytes": 625185,
+        "baselineGzipBytes": 169142,
+        "totalBytes": 772864,
+        "totalGzipBytes": 195769
+      },
+      "es": {
+        "baselineBytes": 627502,
+        "baselineGzipBytes": 170381,
+        "totalBytes": 775417,
+        "totalGzipBytes": 197182
+      },
+      "fr": {
+        "baselineBytes": 628120,
+        "baselineGzipBytes": 170582,
+        "totalBytes": 776091,
+        "totalGzipBytes": 197460
+      },
+      "it": {
+        "baselineBytes": 627495,
+        "baselineGzipBytes": 170325,
+        "totalBytes": 775438,
+        "totalGzipBytes": 197132
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": true,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 3875564,
+    "totalGzipBytes": 984749
+  },
+  "primeng-unthemed": {
+    "baselineBytes": 3121517,
+    "baselineGzipBytes": 845019,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 624938,
+        "baselineGzipBytes": 169210,
+        "totalBytes": 771266,
+        "totalGzipBytes": 195592
+      },
+      "en": {
+        "baselineBytes": 622266,
+        "baselineGzipBytes": 167997,
+        "totalBytes": 768404,
+        "totalGzipBytes": 194201
+      },
+      "es": {
+        "baselineBytes": 624569,
+        "baselineGzipBytes": 169228,
+        "totalBytes": 770901,
+        "totalGzipBytes": 195570
+      },
+      "fr": {
+        "baselineBytes": 625182,
+        "baselineGzipBytes": 169417,
+        "totalBytes": 771555,
+        "totalGzipBytes": 195807
+      },
+      "it": {
+        "baselineBytes": 624562,
+        "baselineGzipBytes": 169167,
+        "totalBytes": 770922,
+        "totalGzipBytes": 195519
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": false,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 3853048,
+    "totalGzipBytes": 976689
+  },
+  "spartan-tailwind-themed": {
+    "baselineBytes": 1715506,
+    "baselineGzipBytes": 521038,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 343732,
+        "baselineGzipBytes": 104407,
+        "totalBytes": 367581,
+        "totalGzipBytes": 112032
+      },
+      "en": {
+        "baselineBytes": 341053,
+        "baselineGzipBytes": 103206,
+        "totalBytes": 364667,
+        "totalGzipBytes": 110637
+      },
+      "es": {
+        "baselineBytes": 343370,
+        "baselineGzipBytes": 104424,
+        "totalBytes": 367238,
+        "totalGzipBytes": 112036
+      },
+      "fr": {
+        "baselineBytes": 343988,
+        "baselineGzipBytes": 104632,
+        "totalBytes": 367916,
+        "totalGzipBytes": 112312
+      },
+      "it": {
+        "baselineBytes": 343363,
+        "baselineGzipBytes": 104369,
+        "totalBytes": 367263,
+        "totalGzipBytes": 111987
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": true,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 1834665,
+    "totalGzipBytes": 559004
+  },
+  "spartan-tailwind-unthemed": {
+    "baselineBytes": 1700872,
+    "baselineGzipBytes": 515460,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 340809,
+        "baselineGzipBytes": 103292,
+        "totalBytes": 363096,
+        "totalGzipBytes": 110496
+      },
+      "en": {
+        "baselineBytes": 338137,
+        "baselineGzipBytes": 102099,
+        "totalBytes": 360210,
+        "totalGzipBytes": 109134
+      },
+      "es": {
+        "baselineBytes": 340440,
+        "baselineGzipBytes": 103310,
+        "totalBytes": 362725,
+        "totalGzipBytes": 110496
+      },
+      "fr": {
+        "baselineBytes": 341053,
+        "baselineGzipBytes": 103509,
+        "totalBytes": 363383,
+        "totalGzipBytes": 110737
+      },
+      "it": {
+        "baselineBytes": 340433,
+        "baselineGzipBytes": 103250,
+        "totalBytes": 362750,
+        "totalGzipBytes": 110445
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": false,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 1812164,
+    "totalGzipBytes": 551308
+  },
+  "zorro-tailwind-themed": {
+    "baselineBytes": 9614816,
+    "baselineGzipBytes": 1702410,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 1923594,
+        "baselineGzipBytes": 340684,
+        "totalBytes": 1947225,
+        "totalGzipBytes": 348410
+      },
+      "en": {
+        "baselineBytes": 1920915,
+        "baselineGzipBytes": 339473,
+        "totalBytes": 1944343,
+        "totalGzipBytes": 347006
+      },
+      "es": {
+        "baselineBytes": 1923232,
+        "baselineGzipBytes": 340706,
+        "totalBytes": 1946894,
+        "totalGzipBytes": 348409
+      },
+      "fr": {
+        "baselineBytes": 1923850,
+        "baselineGzipBytes": 340903,
+        "totalBytes": 1947560,
+        "totalGzipBytes": 348669
+      },
+      "it": {
+        "baselineBytes": 1923225,
+        "baselineGzipBytes": 340644,
+        "totalBytes": 1946913,
+        "totalGzipBytes": 348352
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": true,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 9732935,
+    "totalGzipBytes": 1740846
+  },
+  "zorro-tailwind-unthemed": {
+    "baselineBytes": 9600202,
+    "baselineGzipBytes": 1696766,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 1920675,
+        "baselineGzipBytes": 339557,
+        "totalBytes": 1942744,
+        "totalGzipBytes": 346861
+      },
+      "en": {
+        "baselineBytes": 1918003,
+        "baselineGzipBytes": 338349,
+        "totalBytes": 1939890,
+        "totalGzipBytes": 345494
+      },
+      "es": {
+        "baselineBytes": 1920306,
+        "baselineGzipBytes": 339578,
+        "totalBytes": 1942385,
+        "totalGzipBytes": 346862
+      },
+      "fr": {
+        "baselineBytes": 1920919,
+        "baselineGzipBytes": 339766,
+        "totalBytes": 1943031,
+        "totalGzipBytes": 347086
+      },
+      "it": {
+        "baselineBytes": 1920299,
+        "baselineGzipBytes": 339516,
+        "totalBytes": 1942404,
+        "totalGzipBytes": 346801
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": false,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 9710454,
+    "totalGzipBytes": 1733104
+  },
+  "zorro-themed": {
+    "baselineBytes": 9507711,
+    "baselineGzipBytes": 1673095,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 1902173,
+        "baselineGzipBytes": 334821,
+        "totalBytes": 1925804,
+        "totalGzipBytes": 342542
+      },
+      "en": {
+        "baselineBytes": 1899494,
+        "baselineGzipBytes": 333610,
+        "totalBytes": 1922922,
+        "totalGzipBytes": 341141
+      },
+      "es": {
+        "baselineBytes": 1901811,
+        "baselineGzipBytes": 334843,
+        "totalBytes": 1925473,
+        "totalGzipBytes": 342544
+      },
+      "fr": {
+        "baselineBytes": 1902429,
+        "baselineGzipBytes": 335040,
+        "totalBytes": 1926139,
+        "totalGzipBytes": 342802
+      },
+      "it": {
+        "baselineBytes": 1901804,
+        "baselineGzipBytes": 334781,
+        "totalBytes": 1925492,
+        "totalGzipBytes": 342487
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": true,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 9625830,
+    "totalGzipBytes": 1711516
+  },
+  "zorro-unthemed": {
+    "baselineBytes": 9493097,
+    "baselineGzipBytes": 1667451,
+    "localeTotals": {
+      "de": {
+        "baselineBytes": 1899254,
+        "baselineGzipBytes": 333694,
+        "totalBytes": 1921323,
+        "totalGzipBytes": 340995
+      },
+      "en": {
+        "baselineBytes": 1896582,
+        "baselineGzipBytes": 332486,
+        "totalBytes": 1918469,
+        "totalGzipBytes": 339628
+      },
+      "es": {
+        "baselineBytes": 1898885,
+        "baselineGzipBytes": 333715,
+        "totalBytes": 1920964,
+        "totalGzipBytes": 340993
+      },
+      "fr": {
+        "baselineBytes": 1899498,
+        "baselineGzipBytes": 333903,
+        "totalBytes": 1921610,
+        "totalGzipBytes": 341220
+      },
+      "it": {
+        "baselineBytes": 1898878,
+        "baselineGzipBytes": 333653,
+        "totalBytes": 1920983,
+        "totalGzipBytes": 340935
+      }
+    },
+    "theme": {
+      "dark": {
+        "bytes": 2219,
+        "gzipBytes": 266,
+        "rules": 5,
+        "sha256": "22a30729936ed37659e55ed2bacca47fceae6dc2701c248d2deb80cd6e80989e"
+      },
+      "enabled": false,
+      "light": {
+        "bytes": 3909,
+        "gzipBytes": 439,
+        "rules": 5,
+        "sha256": "536a03e8c0ac88860a034c38b8f4e1ff43e0cdf0c6ebcd4b447a73cc0c6be05c"
+      }
+    },
+    "totalBytes": 9603349,
+    "totalGzipBytes": 1703771
+  }
 }

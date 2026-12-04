@@ -40,11 +40,11 @@ merges:
             services: [api]
           health:
             startup:
-              test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)})"]
+              test: [CMD, node, /app/healthcheck.mjs]
               start_period_seconds: 20
             readiness:
-              test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)})"]
+              test: [CMD, node, /app/healthcheck.mjs]
             liveness:
-              test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/healthz').then(r=>{if(!r.ok)process.exit(1)})"]
+              test: [CMD, node, /app/healthcheck.mjs]
           networks: [backend, edge]
           exposure: public

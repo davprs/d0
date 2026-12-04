@@ -10,7 +10,8 @@
     "test": "ng test --watch=false",
     "test:browser": "playwright test",
     "inspect": "node scripts/inspect-build.mjs",
-    "check:artifacts": "node scripts/check-artifacts.mjs"{% if "angular-ssr" in modules %},
+    "check:artifacts": "node scripts/check-artifacts.mjs",
+    "test:artifacts": "node scripts/check-artifacts.test.mjs"{% if "angular-ssr" in modules %},
     "serve:ssr": "node dist/frontend/server/server.mjs"{% endif %}
   },
   "private": true,

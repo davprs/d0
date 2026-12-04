@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+: "${D0_TEST_ORIGIN:?Set the exact HTTPS public origin, including its port}"
+: "${D0_TEST_HOST:?Set the public origin hostname}"
+: "${D0_TEST_PORT:?Set the published HTTPS port}"
+: "${D0_TEST_CA_CERT:?Set the CA certificate used to verify the public certificate}"
+: "${D0_TEST_EDGE_NETWORK:?Set the actual rendered Compose edge network}"
+ca_cert=$(readlink -f "$D0_TEST_CA_CERT")
+connect="$D0_TEST_HOST:$D0_TEST_PORT:127.0.0.1:$D0_TEST_PORT"
+curl --fail --silent --show-error --cacert "$ca_cert" \
+  --retry 30 --retry-connrefused --retry-delay 1 --retry-all-errors \
+  --connect-to "$connect" "$D0_TEST_ORIGIN/" --output /dev/null
+status=$(curl --silent --show-error --cacert "$ca_cert" \
+  --connect-to "$connect" -H 'Host: attacker.example.test' \
+  "$D0_TEST_ORIGIN/" --output /dev/null --write-out '%{http_code}')
+test "$status" = 403
+if curl --fail --silent --show-error --max-time 5 \
+  --connect-to "$connect" "http://$D0_TEST_HOST:$D0_TEST_PORT/" --output /dev/null; then
+  echo 'Plaintext HTTP unexpectedly succeeded on the HTTPS endpoint' >&2
+  exit 1
+fi
+container=$(docker compose ps -q frontend)
+test -n "$container"
+test "$(docker inspect --format '{{ '{{' }}.HostConfig.ReadonlyRootfs{{ '}}' }}' "$container")" = true
+case "$(docker inspect --format '{{ '{{' }}.Config.User{{ '}}' }}' "$container")" in
+  ''|0|0:0|root) echo 'Frontend must run as a non-root user' >&2; exit 1 ;;
+esac
+status=$(docker run --rm --network "$D0_TEST_EDGE_NETWORK" \
+  --volume "$ca_cert:/tmp/d0-ca.pem:ro" \
+  mcr.microsoft.com/playwright:v{{ dependencies["playwright-image"] }} \
+  curl --silent --show-error --cacert /tmp/d0-ca.pem \
+  --connect-to "$D0_TEST_HOST:$D0_TEST_PORT:frontend:8080" \
+  "$D0_TEST_ORIGIN/" --output /dev/null --write-out '%{http_code}')
+test "$status" = 403
+echo 'HTTPS, exact-origin, CIDR, plaintext-rejection, and container-hardening checks passed'

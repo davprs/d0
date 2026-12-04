@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+// SPDX-License-Identifier: Apache-2.0
+const locales = [
+  { tag: 'en', path: '' }{% if "locale-it" in modules %},
+  { tag: 'it', path: '/it' }{% endif %}{% if "locale-de" in modules %},
+  { tag: 'de', path: '/de' }{% endif %}{% if "locale-fr" in modules %},
+  { tag: 'fr', path: '/fr' }{% endif %}{% if "locale-es" in modules %},
+  { tag: 'es', path: '/es' }{% endif %},
+];
+
+function quality(parameters) {
+  for (let index = 0; index < parameters.length; index++) {
+    const parameter = parameters[index];
+    const match = /^\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)\s*$/i.exec(parameter);
+    if (match) return Number(match[1]);
+    if (/^\s*q\s*=/i.test(parameter)) return null;
+  }
+  return 1;
+}
+
+function ranges(header) {
+  return header.split(',').map((entry, index) => {
+    const parts = entry.trim().split(';');
+    const tag = parts.shift().toLowerCase();
+    const q = quality(parts);
+    if ((tag !== '*' && !/^[a-z]{1,8}(?:-[a-z0-9]{1,8})*$/i.test(tag)) || q === null) return null;
+    return { tag, q, index };
+  }).filter((entry) => entry !== null);
+}
+
+function specificity(range, locale) {
+  if (range.tag === '*') return 0;
+  const parts = range.tag.split('-');
+  if (parts[0] !== locale) return -1;
+  return parts.length;
+}
+
+function negotiate(header) {
+  if (!header) return '';
+  const accepted = ranges(header);
+  const candidates = locales.map((locale, localeIndex) => {
+    const matching = accepted.map((range) => ({
+      tag: range.tag,
+      q: range.q,
+      index: range.index,
+      specificity: specificity(range, locale.tag),
+    })).filter((range) => range.specificity >= 0);
+    // RFC 4647 lookup gives the most specific matching range precedence. A
+    // general exclusion therefore cannot hide an explicitly accepted region.
+    matching.sort((a, b) => b.specificity - a.specificity || a.index - b.index);
+    if (!matching.length || matching[0].q === 0) return null;
+    return { path: locale.path, q: matching[0].q, index: matching[0].index, localeIndex };
+  }).filter((candidate) => candidate !== null);
+  candidates.sort((a, b) => b.q - a.q || a.index - b.index || a.localeIndex - b.localeIndex);
+  return candidates.length ? candidates[0].path : '';
+}
+
+function ipv4(value) {
+  const parts = value.split('.');
+  if (parts.length !== 4) return null;
+  const bytes = parts.map((part) => {
+    if (!/^\d{1,3}$/.test(part)) return -1;
+    return Number(part);
+  });
+  return bytes.every((part) => part >= 0 && part <= 255) ? bytes : null;
+}
+
+function ipv6(value) {
+  if (value.indexOf('%') !== -1) return null;
+  const halves = value.split('::');
+  if (halves.length > 2) return null;
+  function groups(part) {
+    if (!part) return [];
+    const source = part.split(':');
+    const result = [];
+    for (let index = 0; index < source.length; index++) {
+      const token = source[index];
+      if (token.indexOf('.') !== -1) {
+        if (index !== source.length - 1) return null;
+        const address = ipv4(token);
+        if (!address) return null;
+        result.push((address[0] << 8) | address[1], (address[2] << 8) | address[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(token)) return null;
+        result.push(parseInt(token, 16));
+      }
+    }
+    return result;
+  }
+  const left = groups(halves[0]);
+  const right = groups(halves.length === 2 ? halves[1] : '');
+  if (!left || !right || left.length + right.length > 8) return null;
+  if (halves.length === 1 && left.length !== 8) return null;
+  if (halves.length === 2 && left.length + right.length === 8) return null;
+  const words = left.concat(Array(8 - left.length - right.length).fill(0), right);
+  const bytes = [];
+  for (let index = 0; index < words.length; index++) {
+    bytes.push(words[index] >> 8, words[index] & 255);
+  }
+  return bytes;
+}
+
+function address(value) {
+  const v4 = ipv4(value);
+  if (v4) return { bytes: v4, bits: 32 };
+  const v6 = ipv6(value);
+  return v6 ? { bytes: v6, bits: 128 } : null;
+}
+
+function inNetwork(remote, cidr) {
+  const parts = cidr.split('/');
+  if (parts.length !== 2 || !/^\d+$/.test(parts[1])) return false;
+  const network = address(parts[0]);
+  const prefix = Number(parts[1]);
+  if (!network || prefix > network.bits) return false;
+  const candidates = [remote];
+  if (remote.bits === 128 && remote.bytes.slice(0, 10).every((value) => value === 0) &&
+      remote.bytes[10] === 255 && remote.bytes[11] === 255) {
+    candidates.push({ bytes: remote.bytes.slice(12), bits: 32 });
+  }
+  return candidates.some((candidate) => {
+    if (candidate.bits !== network.bits) return false;
+    const whole = Math.floor(prefix / 8);
+    for (let index = 0; index < whole; index++) {
+      if (candidate.bytes[index] !== network.bytes[index]) return false;
+    }
+    if (prefix % 8 === 0) return true;
+    const mask = 256 - Math.pow(2, 8 - prefix % 8);
+    return (candidate.bytes[whole] & mask) === (network.bytes[whole] & mask);
+  });
+}
+
+function canonicalOrigin(scheme, authority) {
+  const match = /^(\[[0-9a-f:.]+\]|[^\/:@\s]+)(?::(\d{1,5}))?$/i.exec(authority || '');
+  if (!match) return null;
+  const port = match[2] ? Number(match[2]) : (scheme === 'https' ? 443 : 80);
+  if (port < 1 || port > 65535) return null;
+  const defaultPort = (scheme === 'https' && port === 443) || (scheme === 'http' && port === 80);
+  return `${scheme}://${match[1].toLowerCase()}${defaultPort ? '' : `:${port}`}`;
+}
+
+function permitted(r) {
+  if (process.env.D0_PUBLIC_ORIGINS === undefined) return true;
+  const tls = process.env.D0_TLS_ENABLED === 'true';
+  const scheme = tls ? 'https' : 'http';
+  let origins;
+  let allowlist;
+  try {
+    origins = JSON.parse(process.env.D0_PUBLIC_ORIGINS || '[]');
+    allowlist = JSON.parse(process.env.D0_EXPOSURE_ALLOWLIST || '[]');
+  } catch (_) {
+    return false;
+  }
+  const origin = canonicalOrigin(scheme, r.headersIn.host);
+  if (!origin || !origins.some((value) => {
+    const match = /^(https?):\/\/(\[[0-9a-f:.]+\]|[^\/:@\s]+(?::\d{1,5})?)$/i.exec(value);
+    return match && canonicalOrigin(match[1].toLowerCase(), match[2]) === origin;
+  })) return false;
+  const remote = address(r.remoteAddress);
+  if (!remote) return false;
+  const loopback = (remote.bits === 32 && remote.bytes[0] === 127) ||
+    (remote.bits === 128 && remote.bytes.slice(0, 15).every((value) => value === 0) && remote.bytes[15] === 1);
+  if (r.uri === '/healthz' && loopback) return true;
+  return allowlist.some((cidr) => inNetwork(remote, cidr));
+}
+
+function denied(r) {
+  return permitted(r) ? '' : '1';
+}
+
+function locale(r) {
+  return negotiate(r.headersIn['Accept-Language'] || '');
+}
+
+export default { denied, locale };

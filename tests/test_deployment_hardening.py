@@ -90,14 +90,14 @@ def test_compose_tls_allowlist_and_secret_keys_have_explicit_mount_semantics(
             "target": "/run/d0-tls/tls.crt",
             "uid": "1000",
             "gid": "1000",
-            "mode": 0o440,
+            "mode": 0o400,
         },
         {
             "source": "_d0_tls_private_key",
             "target": "/run/d0-tls/tls.key",
             "uid": "1000",
             "gid": "1000",
-            "mode": 0o440,
+            "mode": 0o400,
         },
     ]
     assert compose["secrets"]["_d0_tls_certificate"]["name"] == "prod-edge-tls"

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
 // SPDX-License-Identifier: Apache-2.0
-import { Component{% if "ui-spartan" in modules %}, ElementRef, ViewChild{% endif %}, signal } from '@angular/core';
+import { Component{% if "ui-spartan" in modules %}, ElementRef{% endif %}, ViewChild, signal } from '@angular/core';
 {% if "ui-zorro" in modules %}import { NzModalModule } from 'ng-zorro-antd/modal';
 {% endif %}{% if "ui-primeng" in modules %}import { DialogModule } from 'primeng/dialog';
 {% endif %}import { UiButton } from './ui-button';
@@ -12,6 +12,7 @@ import { Component{% if "ui-spartan" in modules %}, ElementRef, ViewChild{% endi
   templateUrl: './home.html',
 })
 export class Home {
+  @ViewChild('openDialogButton') private openDialogButton?: UiButton;
 {% if "ui-spartan" in modules %}  @ViewChild('demoDialog') private dialog?: ElementRef<HTMLDialogElement>;
 {% endif %}  protected readonly title = '{{ project.name }}';
   protected readonly status = signal($localize`:@@readiness.initial:Not checked`);
@@ -44,5 +45,6 @@ export class Home {
   protected closeDialog(): void {
 {% if "ui-spartan" in modules %}    this.dialog?.nativeElement.close();
 {% else %}    this.dialogVisible = false;
-{% endif %}  }
+{% endif %}    this.openDialogButton?.focus();
+  }
 }

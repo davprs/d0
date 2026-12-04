@@ -244,6 +244,7 @@ def _validate_check_fields(pack: str, name: str, value: JsonObject) -> None:
     if set(value) != expected:
         raise ContractError(
             f"check fields for {pack}/{name} must be exactly {sorted(expected)} for {kind}"
+            + (" with optional live" if kind == "subprocess" else "")
         )
 
 

@@ -8,6 +8,8 @@ import { gzipSync } from 'node:zlib';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const browser = join(root, 'dist', 'frontend', 'browser');
+const locales = ['en'{% if "locale-it" in modules %}, 'it'{% endif %}{% if "locale-de" in modules %}, 'de'{% endif %}{% if "locale-fr" in modules %}, 'fr'{% endif %}{% if "locale-es" in modules %}, 'es'{% endif %}];
+const themeEnabled = {{ "true" if "theme" in modules else "false" }};
 async function filesUnder(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(entries.map(async (entry) => {
@@ -23,20 +25,60 @@ const files = await Promise.all((await filesUnder(browser)).map(async (path) => 
     bytes: bytes.length,
     gzipBytes: gzipSync(bytes).length,
     sha256: createHash('sha256').update(bytes).digest('hex'),
+    css: path.endsWith('.css') ? bytes.toString('utf8') : null,
   };
 }));
-const baselineFiles = files.filter((file) => !file.path.includes('/') && !file.path.endsWith('.html'));
+function emptyTotals() {
+  return { totalBytes: 0, totalGzipBytes: 0, baselineBytes: 0, baselineGzipBytes: 0 };
+}
+const localeTotals = Object.fromEntries(locales.map((locale) => [locale, emptyTotals()]));
+for (const file of files) {
+  const locale = locales.slice(1).find((candidate) => file.path.startsWith(`${candidate}/`)) || 'en';
+  localeTotals[locale].totalBytes += file.bytes;
+  localeTotals[locale].totalGzipBytes += file.gzipBytes;
+  if (!file.path.endsWith('.html')) {
+    localeTotals[locale].baselineBytes += file.bytes;
+    localeTotals[locale].baselineGzipBytes += file.gzipBytes;
+  }
+}
+function measureTheme(selector) {
+  const rules = [];
+  const expression = /(?:^|(?<=\}))(:root|html\[data-theme=(?:"dark"|'dark'|dark)\])\{([^{}]*)\}/g;
+  for (const file of files) {
+    if (!file.css) continue;
+    for (const match of file.css.matchAll(expression)) {
+      if (match[1] === selector && match[2].includes('--d0-color-background') && match[2].includes('--d0-color-text')) {
+        rules.push(match[0]);
+      }
+    }
+  }
+  const content = rules.join('\n');
+  return {
+    rules: rules.length,
+    bytes: Buffer.byteLength(content),
+    gzipBytes: gzipSync(content).length,
+    sha256: createHash('sha256').update(content).digest('hex'),
+  };
+}
+const light = measureTheme(':root');
+const dark = measureTheme('html[data-theme=dark]');
+if (!light.rules || !dark.rules) {
+  throw new Error('Output must contain separate light and dark d0 rule sets');
+}
+const baselineFiles = files.filter((file) => !file.path.endsWith('.html'));
 const report = {
   rendering: '{% if "angular-ssr" in modules %}ssr{% else %}static{% endif %}',
   ui: '{% if "ui-spartan" in modules %}spartan{% elif "ui-zorro" in modules %}zorro{% else %}primeng{% endif %}',
   tailwind: {{ "true" if "tailwind" in modules or "ui-spartan" in modules else "false" }},
-  locales: ['en'{% if "locale-it" in modules %}, 'it'{% endif %}{% if "locale-de" in modules %}, 'de'{% endif %}{% if "locale-fr" in modules %}, 'fr'{% endif %}{% if "locale-es" in modules %}, 'es'{% endif %}],
+  theme: { enabled: themeEnabled, light, dark },
+  locales,
+  localeTotals,
   totalBytes: files.reduce((sum, file) => sum + file.bytes, 0),
   totalGzipBytes: files.reduce((sum, file) => sum + file.gzipBytes, 0),
   baselineBytes: baselineFiles.reduce((sum, file) => sum + file.bytes, 0),
   baselineGzipBytes: baselineFiles.reduce((sum, file) => sum + file.gzipBytes, 0),
-  files: files.sort((a, b) => a.path.localeCompare(b.path)),
+  files: files.sort((a, b) => a.path.localeCompare(b.path)).map(({ css, ...file }) => file),
 };
 await mkdir(join(root, 'artifacts'), { recursive: true });
 await writeFile(join(root, 'artifacts', 'frontend-build.json'), `${JSON.stringify(report, null, 2)}\n`);
-console.log(JSON.stringify({ totalBytes: report.totalBytes, totalGzipBytes: report.totalGzipBytes }));
+console.log(JSON.stringify({ totalBytes: report.totalBytes, totalGzipBytes: report.totalGzipBytes, theme: report.theme.enabled }));
