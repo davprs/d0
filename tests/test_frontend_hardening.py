@@ -132,6 +132,16 @@ def test_native_variant_tailwind_tokens_and_locale_direction(tmp_path: Path) -> 
         browser = (root / "frontend/tests/browser.spec.ts").read_text()
         assert "expect(tokens.space).toBe('1rem')" in browser
         assert "expect(tokens.tailwind).toBe('.25rem')" in browser
+        if ui == "ui-zorro":
+            home_html = (root / "frontend/src/app/home.html").read_text()
+            assert "#demoDialog" in home_html
+            assert '(nzAfterOpen)="labelDialog()"' in home_html
+            home_ts = (root / "frontend/src/app/home.ts").read_text()
+            assert "this.dialog?.getElement()" in home_ts
+            assert "dialog?.setAttribute('aria-label'" in home_ts
+            unit = (root / "frontend/src/app/app.spec.ts").read_text()
+            assert "gives the NG-ZORRO dialog its localized accessible name" in unit
+            assert "expect(dialog?.getAttribute('aria-label')).toBe(" in unit
 
 
 def test_browser_acceptance_covers_each_selected_locale(tmp_path: Path) -> None:

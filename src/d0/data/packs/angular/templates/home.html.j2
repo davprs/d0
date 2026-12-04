@@ -46,6 +46,7 @@
     </app-ui-button>
   </dialog>
 {% elif "ui-zorro" in modules %}  <nz-modal
+    #demoDialog
     [nzVisible]="dialogVisible"
     nzTitle="Accessible overlay"
     i18n-nzTitle="@@overlay.title"
@@ -53,6 +54,7 @@
     [nzMaskClosable]="false"
     [nzKeyboard]="true"
     [nzFooter]="null"
+    (nzAfterOpen)="labelDialog()"
     (nzOnCancel)="closeDialog()"
   >
     <ng-container *nzModalContent>
