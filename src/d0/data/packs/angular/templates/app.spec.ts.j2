@@ -26,6 +26,7 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('{{ project.name }}');
+    expect(compiled.ownerDocument.documentElement.getAttribute('data-application-ready')).toBe('true');
     expect(compiled.textContent).toContain('{% if "ui-spartan" in modules %}Spartan NG{% elif "ui-zorro" in modules %}NG-ZORRO{% else %}PrimeNG{% endif %}');
     expect(compiled.querySelector('#disabled-action button, button#disabled-action')?.hasAttribute('disabled')).toBe(true);
   });
