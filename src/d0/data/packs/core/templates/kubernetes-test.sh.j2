@@ -110,7 +110,15 @@ values = {
     "app-runtime": "runtime:p@ss/word?#%+$",
     "restic-repository": "restic:p@ss/word?#%+$",
     "redis-credentials": "redis:p@ss/word?#%+$",
-}
+{% if "grafana" in modules %}    "grafana-secret-key": "grafana-secret-key:p@ss/word?#%+$",
+{% if "auth" not in modules %}    "grafana-admin": "grafana:p@ss/word?#%+$",
+{% endif %}{% if "auth" in modules %}    "grafana-oauth": "grafana-oauth:p@ss/word?#%+$",
+{% endif %}{% endif %}{% if "matomo" in modules %}    "matomo-db-admin": "matomo-db-admin:p@ss/word?#%+$",
+    "matomo-db-runtime": "matomo-db-runtime:p@ss/word?#%+$",
+    "matomo-db-backup": "matomo-db-backup:p@ss/word?#%+$",
+    "matomo-admin": "matomo-admin:p@ss/word?#%+$",
+    "matomo-restic-repository": "matomo-restic:p@ss/word?#%+$",
+{% endif %}}
 for name, value in values.items():
     (secrets / name).write_text(value + "\n")
     (secrets / name).chmod(0o444)
@@ -127,7 +135,7 @@ metadata:
 EOF
 kubectl create -f "$work/namespace.yaml" >/dev/null
 created=1
-for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials; do
+for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials{% if "grafana" in modules %} grafana-secret-key{% if "auth" not in modules %} grafana-admin{% endif %}{% if "auth" in modules %} grafana-oauth{% endif %}{% endif %}{% if "matomo" in modules %} matomo-db-admin matomo-db-runtime matomo-db-backup matomo-admin matomo-restic-repository{% endif %}; do
   kubectl -n "$namespace" create secret generic "local-$secret" \
     --from-file=credentials="$PWD/.runtime/secrets/$secret" >/dev/null
 done
@@ -144,6 +152,11 @@ if [ "${D0_KUBE_SKIP_IMAGE_LOAD:-0}" != 1 ]; then
   minikube_local image build -t {{ project.name }}-postgres-operations:local -f docker/postgres-operations.Dockerfile .
   minikube_local image build --build-opt target=runtime -t {{ project.name }}-frontend:local -f docker/frontend.Dockerfile .
 {% if "angular-ssr" in modules %}  minikube_local image build --build-opt target=frontend-ssr-runtime -t {{ project.name }}-frontend-ssr:local -f docker/frontend.Dockerfile .
+{% endif %}{% if "prometheus" in modules %}  minikube_local image build -t {{ project.name }}-prometheus:local -f docker/prometheus.Dockerfile .
+  minikube_local image build -t {{ project.name }}-blackbox:local -f docker/blackbox.Dockerfile .
+{% endif %}{% if "grafana" in modules %}  minikube_local image build -t {{ project.name }}-grafana:local -f docker/grafana.Dockerfile .
+{% endif %}{% if "matomo" in modules %}  minikube_local image build -t {{ project.name }}-matomo:local -f docker/matomo.Dockerfile .
+  minikube_local image build -t {{ project.name }}-matomo-operations:local -f docker/matomo-operations.Dockerfile .
 {% endif %}  minikube_local image build --build-opt target=browser-test -t {{ project.name }}-frontend-test:local -f docker/frontend.Dockerfile .
 fi
 nodes=$(kubectl get nodes -o json)
@@ -277,11 +290,11 @@ while IFS= read -r relative; do
 {% if "angular-ssr" in modules %}  case "$relative" in *.html) continue ;; esac
 {% endif %}  mkdir -p "$(dirname "$work/static/$relative")"
   curl_tls --fail --silent --show-error "$base/$relative" --output "$work/static/$relative"
-  expected=$(kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
-    sha256sum "$static_root/$relative" | cut -d ' ' -f 1)
-  actual=$(sha256sum "$work/static/$relative" | cut -d ' ' -f 1)
-  test "$actual" = "$expected"
-done <"$work/static-files"
+  kubectl -n "$namespace" exec "deploy/${release}-frontend" -- \
+    cat "$static_root/$relative" >"$work/source"
+{% if "matomo" in modules %}  python3 scripts/verify_static_response.py "$work/source" "$work/static/$relative"
+{% else %}  cmp "$work/source" "$work/static/$relative"
+{% endif %}done <"$work/static-files"
 curl_tls --fail --silent --show-error "$base/api/v1/health" | grep -q '"status":"ok"'
 curl_tls --fail --silent --show-error "$base/api/v1/ready" | grep -q '"status":"ok"'
 curl_tls --fail --silent --show-error "$base/api/v1/openapi.json" --output "$work/openapi"
@@ -353,7 +366,12 @@ spec:
         items: [{key: credentials, path: credentials}]
         defaultMode: 288
 EOF
-browser_evidence="$artifact_root/kubernetes-playwright-$run_id"
+{% if "prometheus" in modules %}D0_KUBE_RELEASE="$release" D0_KUBE_NAMESPACE="$namespace" \
+  D0_OBSERVABILITY_EVIDENCE="$artifact_root/kubernetes-observability-$run_id" \
+  sh scripts/kubernetes-observability-test.sh
+{% endif %}{% if "matomo" in modules %}D0_KUBE_RELEASE="$release" D0_KUBE_NAMESPACE="$namespace" \
+  sh scripts/matomo/kubernetes-operations-test.sh
+{% endif %}browser_evidence="$artifact_root/kubernetes-playwright-$run_id"
 cat >"$work/frontend-test.yaml" <<EOF
 apiVersion: v1
 kind: Pod

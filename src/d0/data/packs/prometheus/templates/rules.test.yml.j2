@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+evaluation_interval: 5s
+rule_files: [/etc/prometheus/rules.yml]
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'up{job="d0-api",service="api"}'
+        values: '0 0 0 0 1'
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: D0TargetDown
+        exp_alerts:
+          - exp_labels: {alertname: D0TargetDown, severity: critical, job: d0-api, service: api}
+            exp_annotations: {summary: A retained d0 service or probe is unavailable}
+      - eval_time: 20s
+        alertname: D0TargetDown
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'up{job="d0-api",service="api"}'
+        values: '1 1 1 1'
+      - series: 'up{job="prometheus",service="prometheus"}'
+        values: '_ _ _ _ 1'
+{% if "angular-ssr" in modules or "matomo" in modules %}      - series: 'up{job="d0-http-probes",service="frontend"}'
+        values: '1 1 1 1'
+{% endif %}
+      - series: 'up{job="d0-tcp-probes",service="postgres"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{service="frontend"}'
+        values: '1 1 1 1'
+{% if "angular-ssr" in modules %}
+      - series: 'probe_success{service="frontend-ssr"}'
+        values: '1 1 1 1'
+{% endif %}
+      - series: 'probe_success{service="postgres"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{service="redis"}'
+        values: '1 1 1 1'
+{% if "grafana" in modules %}
+      - series: 'up{job="grafana",service="grafana"}'
+        values: '1 1 1 1'
+{% endif %}
+{% if "matomo" in modules %}
+      - series: 'up{job="matomo-operations",service="matomo"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{service="matomo"}'
+        values: '1 1 1 1'
+      - series: 'probe_success{service="matomo-db"}'
+        values: '1 1 1 1'
+{% endif %}
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: D0ScrapeMissing
+        exp_alerts:
+          - exp_labels: {alertname: D0ScrapeMissing, severity: critical, job: prometheus}
+            exp_annotations: {summary: Any required d0 scrape job or fixed service probe has no series}
+      - eval_time: 20s
+        alertname: D0ScrapeMissing
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'd0_http_requests_total{job="d0-api",route="/api/v1/notes",status_class="5xx"}'
+        values: '0 0 60 120 180 240x19'
+    alert_rule_test:
+      - eval_time: 20s
+        alertname: D0HttpFailures
+        exp_alerts:
+          - exp_labels: {alertname: D0HttpFailures, severity: warning, route: /api/v1/notes}
+            exp_annotations: {summary: The API is producing server failures on a bounded route template}
+      - eval_time: 2m
+        alertname: D0HttpFailures
+        exp_alerts: []
+  - interval: 30s
+    input_series:
+      - series: 'd0_api_cpu_seconds_total{job="d0-api"}'
+        values: '0 120 240 360 480 600 720 840 840x6'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: D0ApiCpuSaturation
+        exp_alerts:
+          - exp_labels: {alertname: D0ApiCpuSaturation, severity: warning}
+            exp_annotations: {summary: The single-replica API is consuming more than 1.5 CPU cores}
+      - eval_time: 5m
+        alertname: D0ApiCpuSaturation
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'prometheus_tsdb_head_series'
+        values: '10001x6 1'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: D0PrometheusCardinalitySaturation
+        exp_alerts:
+          - exp_labels: {alertname: D0PrometheusCardinalitySaturation, severity: warning}
+            exp_annotations:
+              summary: Prometheus active series exceed the reviewed bounded-cardinality budget
+      - eval_time: 7m
+        alertname: D0PrometheusCardinalitySaturation
+        exp_alerts: []
+{% if "matomo" in modules %}
+  - interval: 1m
+    input_series:
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="archive"}'
+        values: '0x240 9999999999x60'
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="retention"}'
+        values: '9999999999x240'
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="backup"}'
+        values: '9999999999x240'
+    alert_rule_test:
+      - eval_time: 4h
+        alertname: D0MatomoOperationMissed
+        exp_alerts:
+          - exp_labels: {alertname: D0MatomoOperationMissed, severity: critical, operation: archive}
+            exp_annotations:
+              summary: A Matomo archive, retention, or backup operation has not succeeded recently
+      - eval_time: 5h
+        alertname: D0MatomoOperationMissed
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="archive"}'
+        values: '9999999999x16'
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="retention"}'
+        values: '_ _ _ _ _ _ _ _ _ _ _ 9999999999x5'
+      - series: 'd0_matomo_operation_last_success_timestamp_seconds{operation="backup"}'
+        values: '_ _ _ _ _ _ _ _ _ _ _ 9999999999x5'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: D0MatomoOperationAbsent
+        exp_alerts:
+          - exp_labels: {alertname: D0MatomoOperationAbsent, severity: critical, operation: retention}
+            exp_annotations: {summary: Matomo operational success evidence is absent}
+          - exp_labels: {alertname: D0MatomoOperationAbsent, severity: critical, operation: backup}
+            exp_annotations: {summary: Matomo operational success evidence is absent}
+      - eval_time: 15m
+        alertname: D0MatomoOperationAbsent
+        exp_alerts: []
+{% endif %}

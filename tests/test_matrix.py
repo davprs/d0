@@ -47,10 +47,30 @@ def test_expected_manifest_exactly_matches_dependency_closure() -> None:
     assert {tuple(entry["modules"]) for entry in configurations} == valid_module_selections(release)
 
 
+def representative_configurations() -> list[dict[str, object]]:
+    """Smallest and largest selection per renderer and observability shape.
+
+    The acceptance generator already double-generates and prunes every configuration
+    (ADR 0018); this test adds deeper rendered-artifact assertions on a bounded sample.
+    """
+    shapes: dict[tuple[object, ...], list[dict[str, object]]] = {}
+    for entry in EXPECTED_MATRIX["configurations"]:
+        modules = set(entry["modules"])
+        renderer = tuple(sorted(modules & {"angular-ssr", "angular-static"}))
+        observability = tuple(sorted(modules & {"grafana", "matomo", "prometheus"}))
+        shapes.setdefault((renderer, observability), []).append(entry)
+    selected: dict[str, dict[str, object]] = {}
+    for entries in shapes.values():
+        ordered = sorted(entries, key=lambda entry: (len(entry["modules"]), entry["id"]))
+        selected[ordered[0]["id"]] = ordered[0]
+        selected[ordered[-1]["id"]] = ordered[-1]
+    return [selected[key] for key in sorted(selected)]
+
+
 @pytest.mark.parametrize(
-    "configuration", EXPECTED_MATRIX["configurations"], ids=lambda entry: entry["id"]
+    "configuration", representative_configurations(), ids=lambda entry: entry["id"]
 )
-def test_every_expected_configuration_passes_generation_and_pruning(
+def test_representative_configurations_pass_generation_and_pruning(
     tmp_path: Path, configuration: dict[str, object]
 ) -> None:
     release = Release.bundled()
@@ -101,6 +121,9 @@ def test_every_expected_configuration_passes_generation_and_pruning(
         "angular-ssr",
         "postgres",
         "redis",
+        "prometheus",
+        "grafana",
+        "matomo",
     }
     catalog = yaml.load((first.destination / "deploy/catalog.yaml").read_text())
     expected_services = {
@@ -127,9 +150,10 @@ def test_every_expected_configuration_passes_generation_and_pruning(
         )
     if selected & {"angular-static", "angular-ssr"}:
         frontend = compose["services"]["frontend"]
-        assert set(frontend.get("depends_on", {})) == (
-            {"api", "frontend-ssr"} if "angular-ssr" in selected else {"api"}
-        )
+        expected_dependencies = {"api", "matomo"} & selected
+        if "angular-ssr" in selected:
+            expected_dependencies.add("frontend-ssr")
+        assert set(frontend.get("depends_on", {})) == expected_dependencies
         assert local["images"]["frontend"] == "sample-frontend:local"
         if "angular-ssr" in selected:
             assert local["images"]["frontend-ssr"] == "sample-frontend-ssr:local"

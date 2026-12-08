@@ -21,10 +21,14 @@ def _script(root: Path, name: str) -> str:
     return generated.destination.joinpath(name).read_text(encoding="utf-8")
 
 
-def _cleanup_function(script: str) -> str:
-    start = script.index("cleanup() {")
+def _shell_function(script: str, name: str) -> str:
+    start = script.index(f"{name}() {{")
     end = script.index("\n}\n", start) + 3
     return script[start:end]
+
+
+def _cleanup_function(script: str) -> str:
+    return _shell_function(script, "cleanup")
 
 
 def _fake_command(directory: Path, name: str, content: str) -> None:
@@ -44,8 +48,11 @@ def _run_cleanup(
         "set -u\n"
         f"TEST_ROOT={root}\n"
         "export TEST_ROOT\n"
+        f'artifact_root="{root}/artifacts"\n'
+        'mkdir -p "$artifact_root"\n'
         f"{variables}\n"
-        f"{_cleanup_function(script)}\n"
+        + (_shell_function(script, "redact_stream") if "redact_stream() {" in script else "")
+        + f"\n{_cleanup_function(script)}\n"
         "trap cleanup EXIT\n"
         'exit "${ORIGINAL_STATUS:-0}"\n'
     )
@@ -154,6 +161,53 @@ esac
     assert result.returncode == 7
     assert "Owned Compose network remains: owned_backend" in result.stderr
     assert "Owned Compose volume remains: owned_postgres-backups" in result.stderr
+
+
+def test_compose_failure_evidence_is_redacted_before_persistence(tmp_path: Path) -> None:
+    script = _script(tmp_path, "scripts/compose-test.sh")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    _fake_command(
+        fake_bin,
+        "docker",
+        """#!/bin/sh
+case "$*" in
+  "compose --profile operations -f compose.yaml ps -a")
+    printf 'password=%s token=%s\n' "$(cat .runtime/secrets/app-runtime)" "$D0_TEST_TOKEN"
+    ;;
+  "compose --profile operations -f compose.yaml logs --no-color")
+    printf 'runtime=%s environment=%s\n' "$(cat .runtime/secrets/app-runtime)" "$D0_TEST_TOKEN"
+    ;;
+  "compose --profile operations -f compose.yaml config --format json")
+    printf '%s\n' '{"name":"owned","networks":{},"volumes":{}}'
+    ;;
+  "compose --profile operations -f compose.yaml down --volumes --remove-orphans") exit 0 ;;
+  "compose --profile operations -f compose.yaml ps -aq") exit 0 ;;
+  "network ls --format "*|"volume ls --format "*) exit 0 ;;
+  *) echo "unexpected docker invocation: $*" >&2; exit 2 ;;
+esac
+""",
+    )
+    work = tmp_path / "work"
+    project = work / "project"
+    secrets = project / ".runtime/secrets"
+    secrets.mkdir(parents=True)
+    (project / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+    (secrets / "app-runtime").write_text("file-secret\n", encoding="utf-8")
+    result = _run_cleanup(
+        tmp_path,
+        script,
+        f'work="{work}"\nproject="{project}"\nremote_created=0\n',
+        fake_bin,
+        {"D0_TEST_TOKEN": "environment-secret", "ORIGINAL_STATUS": "9"},
+    )
+
+    assert result.returncode == 9
+    for name in ("compose-failure-ps.txt", "compose-failure-logs.txt"):
+        evidence = (tmp_path / "artifacts" / name).read_text()
+        assert "file-secret" not in evidence
+        assert "environment-secret" not in evidence
+        assert "<redacted>" in evidence
 
 
 def _kubernetes_fakes(fake_bin: Path, state: Path) -> None:

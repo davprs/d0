@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM restic/restic:{{ dependencies["restic-image"] }} AS restic
+FROM matomo:{{ dependencies["matomo-image"] }}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends mariadb-client util-linux \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -o www-data -g www-data /matomo-data /repository /backup /restore
+COPY --from=restic /usr/bin/restic /usr/bin/restic
+COPY scripts/matomo /operations
+RUN chmod 0555 /operations/*.sh \
+    && chmod 0444 /operations/*.php \
+    && chmod 0555 /usr/bin/restic
+ENV MATOMO_ROOT=/usr/src/matomo \
+    MATOMO_USER_PATH=/matomo-data \
+    RESTIC_CACHE_DIR=/tmp/restic-cache
+USER www-data
+ENTRYPOINT ["sh"]
+CMD ["/operations/backup.sh"]

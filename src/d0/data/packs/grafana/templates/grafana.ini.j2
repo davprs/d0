@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+[auth.anonymous]
+enabled = false
+{% if "auth" in modules %}[auth]
+disable_login_form = true
+[auth.basic]
+enabled = false
+{% endif %}[users]
+allow_sign_up = false
+{% if "auth" in modules %}[auth.generic_oauth]
+enabled = true
+name = Keycloak
+client_id = grafana
+client_secret = $__env{GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET}
+scopes = openid profile email roles
+auth_url = $__env{D0_AUTH_ISSUER}/protocol/openid-connect/auth
+token_url = http://$D0_SERVICE_KEYCLOAK_HOST:8080$D0_AUTH_ISSUER_PATH/protocol/openid-connect/token
+api_url = http://$D0_SERVICE_KEYCLOAK_HOST:8080$D0_AUTH_ISSUER_PATH/protocol/openid-connect/userinfo
+role_attribute_path = contains(realm_access.roles[*], 'grafana-admin') && 'Admin' || 'Viewer'
+allow_assign_grafana_admin = false
+skip_org_role_sync = false
+use_pkce = true
+use_refresh_token = true
+auto_login = false
+{% endif %}[security]
+disable_initial_admin_creation = {% if "auth" in modules %}true{% else %}false{% endif %}
+[plugins]
+plugin_admin_enabled = false
+[metrics]
+enabled = true

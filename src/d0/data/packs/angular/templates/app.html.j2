@@ -22,4 +22,21 @@
 {% endraw %}    </nav>
   </div>
 </header>
-<router-outlet />
+{% if "matomo" in modules %}<section class="consent" aria-labelledby="analytics-title">
+  <div>
+    <h2 id="analytics-title">Optional analytics</h2>
+    <p>
+      Matomo page views are collected only after you opt in. No analytics cookies are used before consent.
+    </p>
+  </div>
+{% raw %}  @if (analytics.consented()) {
+    <button id="withdraw-analytics" type="button" (click)="analytics.withdraw()">
+      Withdraw analytics consent
+    </button>
+  } @else {
+    <button id="allow-analytics" type="button" (click)="analytics.optIn()">
+      Allow analytics
+    </button>
+  }
+{% endraw %}</section>
+{% endif %}<router-outlet />

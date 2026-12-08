@@ -35,9 +35,11 @@ merges:
           module: angular-static
           kind: stateless
           port: 8080
-          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "${D0_TLS_ENABLED:-false}" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST $D0_CSP_UPGRADE $D0_TLS_LISTEN $D0_TLS_CERTIFICATE_DIRECTIVES $D0_HSTS $D0_ORIGIN_HOST_MAP $D0_REAL_IP_DIRECTIVES $D0_EXPOSURE_ALLOW_RULES'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
+          command: [sh, -c, 'export D0_CSP_UPGRADE=""; if [ "${D0_TLS_ENABLED:-false}" = "true" ]; then export D0_CSP_UPGRADE=upgrade-insecure-requests; fi; envsubst ''$D0_SERVICE_API_HOST {% if "matomo" in modules %}$D0_SERVICE_MATOMO_HOST {% endif %}$D0_CSP_UPGRADE $D0_TLS_LISTEN $D0_TLS_CERTIFICATE_DIRECTIVES $D0_HSTS $D0_ORIGIN_HOST_MAP $D0_REAL_IP_DIRECTIVES $D0_EXPOSURE_ALLOW_RULES'' < /etc/nginx/nginx.conf.template > /tmp/nginx.conf && exec nginx -c /tmp/nginx.conf -g ''daemon off;''']
           dependencies:
-            services: [api]
+            services:
+              - api
+              - {$when: matomo, value: matomo}
           health:
             startup:
               test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
@@ -48,3 +50,4 @@ merges:
               test: [CMD, sh, /usr/local/bin/d0-frontend-healthcheck]
           networks: [backend, edge]
           exposure: public
+          config_refs: [{$when: matomo, value: MATOMO_SITE_ID}]

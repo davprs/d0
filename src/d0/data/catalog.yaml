@@ -21,6 +21,9 @@ packs:
   - locale-es
   - postgres
   - redis
+  - prometheus
+  - grafana
+  - matomo
 variant_groups:
   rendering:
     members: [angular-static, angular-ssr]

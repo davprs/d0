@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: 1
+prune: true
+datasources:
+  - name: d0-prometheus
+    uid: d0-prometheus
+    type: prometheus
+    access: proxy
+    url: http://$D0_SERVICE_PROMETHEUS_HOST:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 5s

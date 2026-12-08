@@ -108,6 +108,7 @@ def test_production_loader_rejects_local_overlay() -> None:
         (("trusted_proxy_count",), 1),
         (("control_plane_port",), 0),
         (("control_plane_port",), 65536),
+        (("config", "D0_AUTH_ISSUER"), "http://keycloak.example.test/auth/realms/d0"),
         (("retention",), None),
         (("retention", "prune"), False),
         (("retention", "checks"), False),
@@ -193,6 +194,58 @@ def test_cross_validation_rejects_singleton_scaling_and_unknown_modules(
 def test_sensitive_configuration_must_use_external_secret_reference() -> None:
     with pytest.raises(ValidationError, match="external secret reference"):
         LocalOverlay(config={"DATABASE_PASSWORD": "not-allowed-here"})
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("PROMETHEUS_RETENTION_TIME", "0s"),
+        ("PROMETHEUS_RETENTION_TIME", "0ms0s"),
+        ("PROMETHEUS_RETENTION_TIME", "-1d"),
+        ("PROMETHEUS_RETENTION_TIME", "15"),
+        ("PROMETHEUS_RETENTION_TIME", True),
+        ("PROMETHEUS_RETENTION_SIZE", "0GB"),
+        ("PROMETHEUS_RETENTION_SIZE", "-1GB"),
+        ("PROMETHEUS_RETENTION_SIZE", "10"),
+        ("PROMETHEUS_RETENTION_SIZE", False),
+        ("MATOMO_RAW_RETENTION_DAYS", 0),
+        ("MATOMO_RAW_RETENTION_DAYS", 36501),
+        ("MATOMO_RAW_RETENTION_DAYS", True),
+        ("MATOMO_REPORT_RETENTION_MONTHS", 1),
+        ("MATOMO_REPORT_RETENTION_MONTHS", 1201),
+        ("MATOMO_SITE_ID", 0),
+        ("MATOMO_SITE_ID", 2147483648),
+        ("D0_AUTH_ISSUER", "https://user@example.test/auth/realms/d0"),
+        ("D0_AUTH_ISSUER", "https://example.test/auth/realms/d0?target=other"),
+        ("D0_AUTH_ISSUER", "https://example.test/auth/realms/d0#fragment"),
+        ("D0_AUTH_ISSUER", "https://example.test/auth/realms/d0/extra"),
+        ("D0_AUTH_ISSUER", "ftp://example.test/auth/realms/d0"),
+        ("D0_AUTH_ISSUER", True),
+    ],
+)
+def test_telemetry_configuration_rejects_unbounded_or_malformed_values(
+    key: str, value: object
+) -> None:
+    with pytest.raises(ValidationError):
+        LocalOverlay.model_validate({"config": {key: value}})
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"PROMETHEUS_RETENTION_TIME": "1d12h", "PROMETHEUS_RETENTION_SIZE": "512MiB"},
+        {
+            "MATOMO_RAW_RETENTION_DAYS": 30,
+            "MATOMO_REPORT_RETENTION_MONTHS": 12,
+            "MATOMO_SITE_ID": 2,
+        },
+        {"D0_AUTH_ISSUER": "http://keycloak:8080/auth/realms/d0"},
+        {"D0_AUTH_ISSUER": "https://identity.example.test/auth/realms/other-realm"},
+    ],
+)
+def test_telemetry_configuration_accepts_finite_custom_values(config: dict[str, object]) -> None:
+    overlay = LocalOverlay.model_validate({"config": config})
+    assert overlay.config == config
 
 
 def test_resource_limits_must_be_finite_and_cover_requests() -> None:

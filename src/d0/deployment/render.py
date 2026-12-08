@@ -26,6 +26,7 @@ from d0.deployment.catalog import (
     ResourceRequirements,
     Service,
     ServiceKind,
+    Volume,
     canonical_quantity,
     probe_command,
 )
@@ -615,10 +616,7 @@ def render_helm(catalog: DeploymentCatalog, overlay: EnvironmentOverlay) -> Helm
     view = _view(catalog, overlay)
     documents: list[JsonObject] = []
     documents.extend(_rbac(overlay))
-    documents.extend(
-        _pvc(name, volume.module, volume.owner, overlay)
-        for name, volume in view.retained_volumes.items()
-    )
+    documents.extend(_pvc(name, volume, overlay) for name, volume in view.retained_volumes.items())
     documents.extend(
         _kube_service(name, service, overlay)
         for name, service in view.services.items()
@@ -740,18 +738,21 @@ def _rbac(overlay: EnvironmentOverlay) -> list[JsonObject]:
     ]
 
 
-def _pvc(name: str, module: str, owner: str, overlay: EnvironmentOverlay) -> JsonObject:
+def _pvc(name: str, volume: Volume, overlay: EnvironmentOverlay) -> JsonObject:
     return {
         "apiVersion": "v1",
         "kind": "PersistentVolumeClaim",
         "metadata": {
             "name": f"{overlay.release}-{name}",
             "namespace": overlay.namespace,
-            "labels": {**_labels("volume", name, module), "d0.dev/owner": owner},
+            "labels": {
+                **_labels("volume", name, volume.module),
+                "d0.dev/owner": volume.owner,
+            },
             "annotations": {"helm.sh/resource-policy": "keep"},
         },
         "spec": {
-            "accessModes": ["ReadWriteOnce"],
+            "accessModes": [volume.access_mode],
             "resources": {"requests": {"storage": overlay.volume_sizes.get(name, "1Gi")}},
         },
     }

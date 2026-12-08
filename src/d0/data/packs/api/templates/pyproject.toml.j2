@@ -16,6 +16,7 @@ dependencies = [
 {% if "postgres" in modules %}  "sqlalchemy=={{ dependencies["sqlalchemy"] }}",
   "psycopg[binary]=={{ dependencies["psycopg"] }}",
 {% endif %}{% if "redis" in modules %}  "redis=={{ dependencies["redis"] }}",
+{% endif %}{% if "prometheus" in modules %}  "prometheus-client=={{ dependencies["prometheus-client"] }}",
 {% endif %}]
 
 [tool.hatch.build.targets.wheel]

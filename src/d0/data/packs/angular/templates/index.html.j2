@@ -10,6 +10,7 @@
     <meta name="description" content="{{ project.name }} application status" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 {% if "theme" in modules %}    <script src="theme-bootstrap.js"></script>
+{% endif %}{% if "matomo" in modules %}    <meta name="d0-matomo-site-id" content="unconfigured" />
 {% endif %}  </head>
   <body>
     <app-root></app-root>

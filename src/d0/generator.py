@@ -57,7 +57,10 @@ def _render_merge_value(
 ) -> object:
     """Render declarative mergers and omit entries owned by inactive modules."""
     if isinstance(value, dict) and set(value) == {"$when", "value"}:
-        if value["$when"] not in profile.modules:
+        condition = value["$when"]
+        negate = isinstance(condition, str) and condition.startswith("!")
+        module = condition[1:] if negate else condition
+        if (module in profile.modules) == negate:
             return _OMIT
         return _render_merge_value(value["value"], environment=environment, profile=profile)
     if isinstance(value, str):

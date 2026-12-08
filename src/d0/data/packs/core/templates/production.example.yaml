@@ -3,7 +3,7 @@
 {% set rendering = "angular-ssr" if "angular-ssr" in modules else "angular-static" %}
 # References only. Replace image digests and environment-specific external references.
 environment: production
-modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
+modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}{% if "prometheus" in modules %}prometheus, {% endif %}{% if "grafana" in modules %}grafana, {% endif %}{% if "matomo" in modules %}matomo, {% endif %}]
 namespace: replace-with-project-namespace
 release: replace-with-release-name
 images:
@@ -16,6 +16,15 @@ images:
   postgres-migrate: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   postgres-backup: "example.invalid/d0-postgres-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 {% endif %}{% if "redis" in modules %}  redis: "example.invalid/redis@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "prometheus" in modules %}  prometheus: "example.invalid/d0-prometheus@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  blackbox: "example.invalid/d0-blackbox@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "grafana" in modules %}  grafana: "example.invalid/d0-grafana@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+{% endif %}{% if "matomo" in modules %}  matomo: "example.invalid/d0-matomo@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matomo-db: "example.invalid/mariadb@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matomo-init: "example.invalid/d0-matomo-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matomo-archive: "example.invalid/d0-matomo-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matomo-retention: "example.invalid/d0-matomo-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matomo-backup: "example.invalid/d0-matomo-operations@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 {% endif %}utility_image: "example.invalid/kubectl@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 resources:
 {% if modules == ["core"] %}  {}
@@ -43,20 +52,68 @@ resources:
 {% endif %}{% if "redis" in modules %}  redis:
     requests: {cpu: 100m, memory: 128Mi}
     limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "prometheus" in modules %}  prometheus:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  blackbox:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 256Mi}
+{% endif %}{% if "grafana" in modules %}  grafana:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+{% endif %}{% if "matomo" in modules %}  matomo:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 1Gi}
+  matomo-db:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}
+  matomo-init:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 512Mi}
+  matomo-archive:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  matomo-retention:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  matomo-backup:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
 {% endif %}volume_sizes:
-{% if "postgres" not in modules and "redis" not in modules %}  {}
+{% if "postgres" not in modules and "redis" not in modules and "prometheus" not in modules and "grafana" not in modules and "matomo" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-data: 10Gi
   postgres-backups: 20Gi
 {% endif %}{% if "redis" in modules %}  redis-data: 1Gi
+{% endif %}{% if "prometheus" in modules %}  prometheus-data: 12Gi
+{% endif %}{% if "grafana" in modules %}  grafana-data: 1Gi
+{% endif %}{% if "matomo" in modules %}  matomo-data: 10Gi
+  matomo-db-data: 20Gi
+  matomo-backups: 20Gi
 {% endif %}replicas: {}
-config: {}
+config:
+{% if "prometheus" not in modules and "matomo" not in modules and ("auth" not in modules or "grafana" not in modules) %}  {}
+{% endif %}{% if "auth" in modules and "grafana" in modules %}  D0_AUTH_ISSUER: "https://app.example.invalid/auth/realms/d0"
+{% endif %}{% if "prometheus" in modules %}  PROMETHEUS_RETENTION_TIME: 15d
+  PROMETHEUS_RETENTION_SIZE: 10GB
+{% endif %}{% if "matomo" in modules %}  MATOMO_RAW_RETENTION_DAYS: 180
+  MATOMO_REPORT_RETENTION_MONTHS: 24
+  MATOMO_SITE_ID: 1
+{% endif %}
 secrets:
-{% if "postgres" not in modules and "redis" not in modules %}  {}
+{% if "postgres" not in modules and "redis" not in modules and "grafana" not in modules and "matomo" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-admin: {name: production-postgres-admin, key: credentials}
   app-migration: {name: production-app-migration, key: credentials}
   app-runtime: {name: production-app-runtime, key: credentials}
   restic-repository: {name: production-restic-repository, key: credentials}
 {% endif %}{% if "redis" in modules %}  redis-credentials: {name: production-redis-credentials, key: credentials}
+{% endif %}{% if "grafana" in modules %}  grafana-secret-key: {name: production-grafana-secret-key, key: credentials}
+{% if "auth" not in modules %}  grafana-admin: {name: production-grafana-admin, key: credentials}
+{% endif %}{% if "auth" in modules %}  grafana-oauth: {name: production-grafana-oauth, key: credentials}
+{% endif %}{% endif %}{% if "matomo" in modules %}  matomo-db-admin: {name: production-matomo-db-admin, key: credentials}
+  matomo-db-runtime: {name: production-matomo-db-runtime, key: credentials}
+  matomo-db-backup: {name: production-matomo-db-backup, key: credentials}
+  matomo-admin: {name: production-matomo-admin, key: credentials}
+  matomo-restic-repository: {name: production-matomo-restic-repository, key: credentials}
 {% endif %}public_origins: [https://app.example.invalid]
 tls:
   enabled: true
@@ -74,9 +131,27 @@ exposures:
 trusted_proxies: [10.0.0.0/8]
 trusted_proxy_count: 1
 schedules:
-{% if "postgres" not in modules %}  {}
+{% if "postgres" not in modules and "matomo" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-backup:
     cron: 0 2 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+{% endif %}{% if "matomo" in modules %}  matomo-archive:
+    cron: 0 * * * *
+    timezone: UTC
+    starting_deadline_seconds: 1800
+    timeout_seconds: 3300
+    concurrency: Forbid
+  matomo-retention:
+    cron: 30 1 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+  matomo-backup:
+    cron: 0 3 * * *
     timezone: UTC
     starting_deadline_seconds: 3600
     timeout_seconds: 3300

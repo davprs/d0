@@ -1,0 +1,186 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: matomo
+requires: [angular]
+dependencies: [mariadb-image, matomo-image, restic-image]
+artifacts:
+  - {source: templates/init.sh, target: scripts/matomo/init.sh}
+  - {source: templates/archive.sh, target: scripts/matomo/archive.sh}
+  - {source: templates/retention.sh, target: scripts/matomo/retention.sh}
+  - {source: templates/rights.sh, target: scripts/matomo/rights.sh}
+  - {source: templates/backup.sh, target: scripts/matomo/backup.sh}
+  - {source: templates/restore.sh, target: scripts/matomo/restore.sh}
+  - {source: templates/operations-test.sh, target: scripts/matomo/operations-test.sh}
+  - {source: templates/kubernetes-operations-test.sh, target: scripts/matomo/kubernetes-operations-test.sh}
+  - {source: templates/bootstrap.php, target: scripts/matomo/bootstrap.php}
+  - {source: templates/console.php, target: scripts/matomo/console.php}
+  - {source: templates/user-path.php, target: scripts/matomo/user-path.php}
+  - {source: templates/secrets.sh, target: scripts/matomo/secrets.sh}
+  - {source: templates/operations.sh, target: scripts/matomo/operations.sh}
+  - {source: templates/start.sh, target: scripts/matomo/start.sh}
+  - {source: templates/health.php, target: scripts/matomo/health.php}
+  - {source: templates/metrics.php, target: scripts/matomo/metrics.php}
+  - {source: templates/matomo.Dockerfile.j2, target: docker/matomo.Dockerfile}
+  - {source: templates/matomo-operations.Dockerfile.j2, target: docker/matomo-operations.Dockerfile}
+  - {source: templates/matomo-apache.conf, target: docker/matomo-apache.conf}
+  - {source: templates/verify_static_response.py, target: scripts/verify_static_response.py}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        matomo: {enabled: true, owner: matomo}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        matomo:
+          tests: {command: make matomo-operations-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `matomo`: consent-gated standard tracker, dedicated MariaDB, scheduled archiving/retention/rights support, encrypted online backups, and isolated suppressed restores; no legal-compliance, HA, or cross-resource atomicity claim
+        SBOM/scan declaration: the release pipeline must emit digest-bound SBOM and Trivy vulnerability reports for every retained image; scanner execution and secret-detection failures block release, while vulnerability counts alone follow ADR 0014 and do not block.
+        Operational cardinality is exactly three `d0_matomo_operation_last_success_timestamp_seconds` series (`operation="archive"`, `retention`, or `backup`). Images remain release-pinned. After a successful initialization, the core version is retained; a later pinned-version change publishes a `d0-matomo-pre-upgrade` restic snapshot and passes its integrity check before any component migration. Routine `d0-matomo` retention does not prune that distinct tag, backup failure blocks migration, and the new version marker is written only after success. Review the pinned Matomo release/migration notes and retain an isolated-restore drill before upgrading; initialization and migrations are not zero-downtime operations.
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Matomo Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+      Matomo is distributed separately under GPL-3.0-or-later; MariaDB under GPL-2.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        matomo-db:
+          module: matomo
+          kind: stateful
+          port: 3306
+          singleton: true
+          scalable: false
+          user_id: 999
+          group_id: 999
+          read_only_root: false
+          command: [sh, -c, 'export MARIADB_ROOT_PASSWORD="$(cat "$D0_SECRET_MATOMO_DB_ADMIN_FILE")"; exec docker-entrypoint.sh mariadbd --bind-address=0.0.0.0 --skip-name-resolve']
+          health:
+            startup:
+              test: [CMD-SHELL, 'mariadb-admin --protocol=socket --user=root --password="$(cat "$D0_SECRET_MATOMO_DB_ADMIN_FILE")" --silent ping']
+              start_period_seconds: 30
+              interval_seconds: 5
+              retries: 20
+            readiness:
+              test: [CMD-SHELL, 'mariadb-admin --protocol=socket --user=root --password="$(cat "$D0_SECRET_MATOMO_DB_ADMIN_FILE")" --silent ping']
+            liveness:
+              test: [CMD-SHELL, 'mariadb-admin --protocol=socket --user=root --password="$(cat "$D0_SECRET_MATOMO_DB_ADMIN_FILE")" --silent ping']
+          volume_mounts:
+            - {name: matomo-db-data, path: /var/lib/mysql}
+          networks: [backend]
+          exposure: internal
+          secret_refs: [matomo-db-admin]
+        matomo:
+          module: matomo
+          kind: stateful
+          port: 8080
+          singleton: true
+          scalable: false
+          user_id: 33
+          group_id: 33
+          read_only_root: true
+          command: [/usr/local/bin/d0-matomo-start]
+          dependencies: {services: [matomo-db], jobs: [matomo-init]}
+          health:
+            startup:
+              test: [CMD, curl, --fail, --silent, --show-error, --max-time, "3", http://127.0.0.1:8080/d0-health.php]
+              start_period_seconds: 30
+              interval_seconds: 5
+              retries: 20
+            readiness:
+              test: [CMD, curl, --fail, --silent, --show-error, --max-time, "3", http://127.0.0.1:8080/d0-health.php]
+            liveness:
+              test: [CMD, curl, --fail, --silent, --show-error, --max-time, "3", http://127.0.0.1:8080/d0-health.php]
+          volume_mounts:
+            - {name: matomo-data, path: /var/www/html}
+          networks: [backend]
+          exposure: internal
+          secret_refs: [matomo-db-runtime]
+      volumes:
+        matomo-data:
+          module: matomo
+          owner: matomo
+          retained: true
+          access_mode: ReadWriteMany
+          purpose: Matomo configuration, generated assets, and bounded operational success timestamps
+        matomo-db-data:
+          module: matomo
+          owner: matomo-db
+          retained: true
+          purpose: Dedicated singleton MariaDB data for Matomo
+        matomo-backups:
+          module: matomo
+          owner: matomo
+          retained: true
+          purpose: Encrypted Matomo database and configuration restic repository
+        matomo-backup-work:
+          module: matomo
+          owner: matomo
+          retained: false
+          purpose: Ephemeral online dump, rights export, and isolated restore scratch space
+      jobs:
+        matomo-init:
+          module: matomo
+          command: [/operations/init.sh]
+          dependencies: {services: [matomo-db]}
+          idempotent: true
+          max_attempts: 3
+          backoff_seconds: 5
+          timeout_seconds: 1800
+          user_id: 33
+          group_id: 33
+          read_only_root: true
+          config_refs: [MATOMO_RAW_RETENTION_DAYS, MATOMO_REPORT_RETENTION_MONTHS, MATOMO_SITE_ID]
+          secret_refs: [matomo-db-admin, matomo-db-runtime, matomo-db-backup, matomo-admin, matomo-restic-repository]
+          volume_mounts:
+            - {name: matomo-data, path: /matomo-data}
+            - {name: matomo-backups, path: /repository}
+            - {name: matomo-backup-work, path: /backup}
+          networks: [backend]
+      operational_jobs:
+        matomo-archive:
+          module: matomo
+          command: [/operations/archive.sh]
+          dependencies: {services: [matomo], jobs: [matomo-init]}
+          user_id: 33
+          group_id: 33
+          read_only_root: true
+          secret_refs: [matomo-db-runtime]
+          volume_mounts:
+            - {name: matomo-data, path: /matomo-data}
+          networks: [backend]
+        matomo-retention:
+          module: matomo
+          command: [/operations/retention.sh]
+          dependencies: {services: [matomo-db], jobs: [matomo-init]}
+          user_id: 33
+          group_id: 33
+          read_only_root: true
+          config_refs: [MATOMO_RAW_RETENTION_DAYS, MATOMO_REPORT_RETENTION_MONTHS]
+          secret_refs: [matomo-db-runtime]
+          volume_mounts:
+            - {name: matomo-data, path: /matomo-data}
+          networks: [backend]
+        matomo-backup:
+          module: matomo
+          command: [/operations/backup.sh]
+          dependencies: {services: [matomo-db], jobs: [matomo-init]}
+          user_id: 33
+          group_id: 33
+          read_only_root: true
+          secret_refs: [matomo-db-backup, matomo-restic-repository]
+          volume_mounts:
+            - {name: matomo-data, path: /matomo-data}
+            - {name: matomo-backups, path: /repository}
+            - {name: matomo-backup-work, path: /backup}
+          networks: [backend]
+          retention: true

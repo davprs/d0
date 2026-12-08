@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+bind = "0.0.0.0:8000"
+workers = 2
+threads = 2
+timeout = 30
+graceful_timeout = 30
+keepalive = 5
+accesslog = "-"
+errorlog = "-"
+capture_output = True
+control_socket = "/tmp/gunicorn-control.sock"  # noqa: S108 - engine-provided writable tmpfs
+{% if "prometheus" in modules %}
+import os
+
+# Multiprocess mode selects its value implementation at the first client import.
+# The deployment-owned tmpfs is shared by this container's workers, never by users.
+os.environ.setdefault("PROMETHEUS_MULTIPROC_DIR", "/tmp/d0-prometheus")
+os.makedirs(os.environ["PROMETHEUS_MULTIPROC_DIR"], mode=0o700, exist_ok=True)
+
+from prometheus_client import multiprocess  # noqa: E402
+
+
+def child_exit(server, worker):
+    multiprocess.mark_process_dead(worker.pid)
+{% endif %}

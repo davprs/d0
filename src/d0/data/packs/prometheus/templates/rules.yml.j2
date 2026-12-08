@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+groups:
+  - name: d0-availability
+    rules:
+      - alert: D0TargetDown
+        expr: up == 0 or probe_success == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: A retained d0 service or probe is unavailable
+      - alert: D0ScrapeMissing
+        expr: >-
+          absent(up{job="d0-api"})
+          or absent(up{job="prometheus"})
+{% if "angular-ssr" in modules or "matomo" in modules %}          or absent(up{job="d0-http-probes"})
+{% endif %}          or absent(up{job="d0-tcp-probes"})
+          or absent(probe_success{service="frontend"})
+{% if "angular-ssr" in modules %}
+          or absent(probe_success{service="frontend-ssr"})
+{% endif %}
+          or absent(probe_success{service="postgres"})
+          or absent(probe_success{service="redis"})
+{% if "grafana" in modules %}
+          or absent(up{job="grafana"})
+{% endif %}
+{% if "matomo" in modules %}
+          or absent(up{job="matomo-operations"})
+          or absent(probe_success{service="matomo"})
+          or absent(probe_success{service="matomo-db"})
+{% endif %}
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: Any required d0 scrape job or fixed service probe has no series
+      - alert: D0HttpFailures
+        expr: sum by (route) (rate(d0_http_requests_total{status_class="5xx"}[1m])) > 0
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: The API is producing server failures on a bounded route template
+      - alert: D0ApiCpuSaturation
+        expr: sum(rate(d0_api_cpu_seconds_total{job="d0-api"}[1m])) > 1.5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: The single-replica API is consuming more than 1.5 CPU cores
+      - alert: D0PrometheusCardinalitySaturation
+        expr: prometheus_tsdb_head_series > 10000
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: Prometheus active series exceed the reviewed bounded-cardinality budget
+{% if "matomo" in modules %}  - name: matomo-operations
+    rules:
+      - alert: D0MatomoOperationMissed
+        expr: >-
+          (time() - d0_matomo_operation_last_success_timestamp_seconds{operation="archive"} > 10800)
+          or (time() - d0_matomo_operation_last_success_timestamp_seconds{operation="retention"} > 172800)
+          or (time() - d0_matomo_operation_last_success_timestamp_seconds{operation="backup"} > 172800)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: A Matomo archive, retention, or backup operation has not succeeded recently
+      - alert: D0MatomoOperationAbsent
+        expr: >-
+          absent(d0_matomo_operation_last_success_timestamp_seconds{operation="archive"})
+          or absent(d0_matomo_operation_last_success_timestamp_seconds{operation="retention"})
+          or absent(d0_matomo_operation_last_success_timestamp_seconds{operation="backup"})
+        for: 10m
+        labels: {severity: critical}
+        annotations:
+          summary: Matomo operational success evidence is absent
+{% endif %}

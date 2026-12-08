@@ -1,0 +1,206 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+set -eu
+: "${D0_KUBE_RELEASE:?Set the owned Helm release}"
+: "${D0_KUBE_NAMESPACE:?Set the owned Kubernetes namespace}"
+release=$D0_KUBE_RELEASE
+namespace=$D0_KUBE_NAMESPACE
+evidence=${D0_OBSERVABILITY_EVIDENCE:-$PWD/artifacts/kubernetes-observability}
+mkdir -p "$evidence"
+chmod 700 "$evidence"
+
+kubectl -n "$namespace" exec "statefulset/$release-prometheus" -- \
+  promtool test rules /etc/prometheus/rules.test.yml >"$evidence/rule-tests.txt"
+
+prometheus_query() {
+  kubectl -n "$namespace" exec -i "deploy/$release-api" -- python - "$release" "$1" <<'PY'
+import json
+import sys
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+url = f"http://{sys.argv[1]}-prometheus:9090/api/v1/query?" + urlencode({"query": sys.argv[2]})
+with urlopen(url, timeout=10) as response:
+    payload = json.load(response)
+assert payload["status"] == "success", payload
+print(json.dumps(payload["data"], separators=(",", ":"), sort_keys=True))
+PY
+}
+
+prometheus_query 'sum(d0_http_requests_total{route="/api/v1/health"})' >"$evidence/metric-before.json"
+kubectl -n "$namespace" exec -i "deploy/$release-api" -- python - <<'PY'
+from urllib.request import urlopen
+for _ in range(7):
+    with urlopen("http://127.0.0.1:8000/api/v1/health", timeout=5) as response:
+        assert response.status == 200
+PY
+attempts=0
+until prometheus_query 'sum(d0_http_requests_total{route="/api/v1/health"})' >"$evidence/metric-after.json" \
+  && python3 - "$evidence/metric-before.json" "$evidence/metric-after.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+def value(path):
+    result = json.loads(Path(path).read_text())["result"]
+    return float(result[0]["value"][1]) if result else 0.0
+
+assert value(sys.argv[2]) >= value(sys.argv[1]) + 7, "known activity was not scraped yet"
+PY
+do
+  attempts=$((attempts + 1))
+  test "$attempts" -lt 45
+  sleep 1
+done
+
+prometheus_query 'd0_http_requests_total' >"$evidence/http-series.json"
+python3 - "$evidence/http-series.json" <<'PY'
+import json
+from pathlib import Path
+import re
+import sys
+
+series = json.loads(Path(sys.argv[1]).read_text())["result"]
+assert series, "API request metrics are absent"
+for sample in series:
+    metric = sample["metric"]
+    assert set(metric) <= {"__name__", "instance", "job", "method", "route", "service", "status_class"}, metric
+    assert re.fullmatch(r"/api/v1/(?:health|ready|notes|notes/<note_id>|openapi\.json)|unmatched", metric["route"]), metric
+    assert metric["method"] in {"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE", "OTHER"}, metric
+    assert re.fullmatch(r"[1-5]xx", metric["status_class"]), metric
+    assert not re.search(r"[0-9a-f]{8}-[0-9a-f-]{20,}|[?#]|@|\b(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b", str(metric)), metric
+PY
+
+prometheus_query 'sum(d0_api_cpu_seconds_total{job="d0-api"})' >"$evidence/cpu-series.json"
+python3 - "$evidence/cpu-series.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+result = json.loads(Path(sys.argv[1]).read_text())["result"]
+assert result and float(result[0]["value"][1]) > 0, "live API worker CPU is absent"
+PY
+
+# Audit every live family and label, including scrape bookkeeping and native metrics.
+prometheus_query 'count by (__name__) ({__name__=~".+"})' >"$evidence/metric-families.json"
+prometheus_query '{__name__=~".+"}' >"$evidence/metric-series.json"
+python3 - "$evidence/metric-families.json" "$evidence/metric-series.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+allowed = {
+    "ALERTS", "ALERTS_FOR_STATE",
+    "d0_api_cpu_seconds_total", "d0_http_requests_total",
+    "d0_matomo_operation_last_success_timestamp_seconds", "grafana_info",
+    "probe_success", "prometheus_tsdb_head_series", "up",
+    "scrape_body_size_bytes", "scrape_duration_seconds", "scrape_sample_limit",
+    "scrape_samples_post_metric_relabeling", "scrape_samples_scraped",
+    "scrape_series_added", "scrape_timeout_seconds",
+}
+families = json.loads(Path(sys.argv[1]).read_text())["result"]
+assert families, "No live metric families were scraped"
+assert {sample["metric"]["__name__"] for sample in families} <= allowed
+series = json.loads(Path(sys.argv[2]).read_text())["result"]
+for sample in series:
+    metric = sample["metric"]
+    name = metric["__name__"]
+    assert not set(metric) & {"user", "user_id", "username", "email", "cookie", "visitor", "query", "url"}, metric
+    if name not in {"ALERTS", "ALERTS_FOR_STATE", "d0_http_requests_total", "d0_matomo_operation_last_success_timestamp_seconds"}:
+        assert set(metric) <= {"__name__", "job", "instance", "service"}, metric
+PY
+
+python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+import subprocess
+
+namespace = os.environ["D0_KUBE_NAMESPACE"]
+release = os.environ["D0_KUBE_RELEASE"]
+program = '''import json
+import sys
+from urllib.parse import urlencode
+from urllib.request import urlopen
+with urlopen(f"http://{sys.argv[1]}-prometheus:9090/api/v1/query?" + urlencode({"query": sys.argv[2]}), timeout=10) as response:
+    payload = json.load(response)
+assert payload["status"] == "success", payload
+'''
+for dashboard in sorted(Path("observability/dashboards").glob("*.json")) if Path("observability/dashboards").exists() else []:
+    document = json.loads(dashboard.read_text())
+    for panel in document["panels"]:
+        for target in panel.get("targets", []):
+            completed = subprocess.run(
+                ["kubectl", "-n", namespace, "exec", "-i", f"deploy/{release}-api", "--", "python", "-", release, target["expr"]],
+                input=program,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            assert completed.returncode == 0, f"{dashboard.name}: {panel['title']}: {completed.stderr}"
+PY
+
+blackbox_stopped=0
+restore_blackbox() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if [ "$blackbox_stopped" = 1 ]; then
+    kubectl -n "$namespace" scale "deploy/$release-blackbox" --replicas=1 >/dev/null || status=1
+  fi
+  exit "$status"
+}
+trap restore_blackbox EXIT HUP INT TERM
+blackbox_stopped=1
+kubectl -n "$namespace" scale "deploy/$release-blackbox" --replicas=0 >/dev/null
+attempts=0
+until prometheus_query 'ALERTS{alertname="D0TargetDown",alertstate="firing",job=~"d0-(http|tcp)-probes"}' >"$evidence/alert-firing.json" \
+  && python3 - "$evidence/alert-firing.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+result = json.loads(Path(sys.argv[1]).read_text())["result"]
+assert {sample["metric"]["job"] for sample in result} == {
+{% if "angular-ssr" in modules or "matomo" in modules %}    "d0-http-probes",
+{% endif %}    "d0-tcp-probes",
+}, "D0TargetDown did not fire for every retained blackbox scrape job"
+PY
+do
+  attempts=$((attempts + 1))
+  test "$attempts" -lt 90
+  sleep 1
+done
+kubectl -n "$namespace" scale "deploy/$release-blackbox" --replicas=1 >/dev/null
+blackbox_stopped=0
+kubectl -n "$namespace" rollout status "deploy/$release-blackbox" --timeout=180s >/dev/null
+attempts=0
+until prometheus_query 'ALERTS{alertname="D0TargetDown",alertstate="firing",job=~"d0-(http|tcp)-probes"}' >"$evidence/alert-recovered.json" \
+  && python3 - "$evidence/alert-recovered.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+assert not json.loads(Path(sys.argv[1]).read_text())["result"], "D0TargetDown did not recover"
+PY
+do
+  attempts=$((attempts + 1))
+  test "$attempts" -lt 90
+  sleep 1
+done
+
+{% if "grafana" in modules and "auth" not in modules %}kubectl -n "$namespace" exec "statefulset/$release-grafana" -- sh -c '
+  set -eu
+  credentials=$(cat "$D0_SECRET_GRAFANA_ADMIN_FILE")
+  basic=$(printf "admin:%s" "$credentials" | base64 | tr -d "\\n")
+  test "$(wget -q -O- --server-response http://127.0.0.1:3000/api/user 2>&1 | awk "\$1 ~ /^HTTP\\// {code=\$2} END {print code}")" = 401 || { echo "Kubernetes Grafana anonymous API access was not rejected with 401" >&2; exit 1; }
+  wget -q -O- --header="Authorization: Basic $basic" http://127.0.0.1:3000/api/user | grep -q "\"isGrafanaAdmin\":true" || { echo "Kubernetes Grafana admin authentication failed" >&2; exit 1; }
+  wget -q -O- --header="Authorization: Basic $basic" http://127.0.0.1:3000/api/datasources/uid/d0-prometheus | grep -q "\"type\":\"prometheus\"" || { echo "Kubernetes Grafana Prometheus provisioning failed" >&2; exit 1; }
+  wget -q -O- --header="Authorization: Basic $basic" http://127.0.0.1:3000/api/dashboards/uid/d0-application | grep -q "\"uid\":\"d0-application\"" || { echo "Kubernetes Grafana dashboard provisioning failed" >&2; exit 1; }
+'
+{% endif %}{% if "grafana" in modules and "auth" in modules %}kubectl -n "$namespace" exec "statefulset/$release-grafana" -- sh -c '
+  set -eu
+  test "$(wget -q -O- --server-response http://127.0.0.1:3000/api/user 2>&1 | awk "\$1 ~ /^HTTP\\// {code=\$2} END {print code}")" = 401 || { echo "Kubernetes Grafana anonymous OIDC-mode API access was not rejected with 401" >&2; exit 1; }
+  wget -q -O- http://127.0.0.1:3000/login | grep -q Keycloak || { echo "Kubernetes Grafana Keycloak login is unavailable" >&2; exit 1; }
+  grep -q "^disable_initial_admin_creation = true" /etc/grafana/grafana.ini || { echo "Kubernetes Grafana initial admin creation is not disabled" >&2; exit 1; }
+  grep -q "^enabled = false" /etc/grafana/grafana.ini || { echo "Kubernetes Grafana local authentication is not disabled" >&2; exit 1; }
+'
+{% endif %}printf 'Kubernetes bounded metric activity, dashboard queries, alert firing/recovery{% if "grafana" in modules and "auth" not in modules %}, and authenticated provisioning{% endif %}{% if "grafana" in modules and "auth" in modules %}, and OIDC-only access policy{% endif %} passed.\n'

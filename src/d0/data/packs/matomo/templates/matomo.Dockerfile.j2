@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM matomo:{{ dependencies["matomo-image"] }}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && sed -i 's/^Listen 80$/Listen 8080/' /etc/apache2/ports.conf \
+    && sed -i 's/<VirtualHost \*:80>/<VirtualHost *:8080>/' /etc/apache2/sites-available/000-default.conf
+COPY docker/matomo-apache.conf /etc/apache2/conf-available/d0-matomo.conf
+COPY scripts/matomo/start.sh /usr/local/bin/d0-matomo-start
+COPY scripts/matomo/health.php /usr/src/matomo/d0-health.php
+COPY scripts/matomo/metrics.php /usr/src/matomo/d0-metrics.php
+RUN a2enconf d0-matomo \
+    && chmod 0555 /usr/local/bin/d0-matomo-start \
+    && chmod 0444 /usr/src/matomo/d0-health.php /usr/src/matomo/d0-metrics.php \
+    && chown -R www-data:www-data /var/www/html
+USER www-data
+ENTRYPOINT []
+CMD ["/usr/local/bin/d0-matomo-start"]

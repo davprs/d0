@@ -2,6 +2,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 .topbar { min-height: 4rem; padding: .75rem max(1rem, calc((100vw - 72rem) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--d0-color-border); background: var(--d0-color-surface); }
 .brand { color: var(--d0-color-text); font-weight: 800; text-decoration: none; }
+{% if "matomo" in modules %}.consent { padding: 1rem max(1rem, calc((100vw - 72rem) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--d0-color-border); background: var(--d0-color-surface-muted); }
+.consent h2 { margin: 0 0 .25rem; font-size: 1rem; }
+.consent p { margin: 0; max-width: 65ch; color: var(--d0-color-text-muted); }
+.consent button { flex-shrink: 0; padding: .65rem .9rem; color: var(--d0-color-on-primary); background: var(--d0-color-primary); border: 0; border-radius: var(--d0-radius-small); cursor: pointer; }
+{% endif %}
 .selectors { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; }
 nav { display: flex; flex-wrap: wrap; gap: .4rem; }
 nav a { color: var(--d0-color-text-muted); padding: .4rem; border-radius: var(--d0-radius-small); }

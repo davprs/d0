@@ -181,12 +181,16 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
         (Path(__file__).parent.parent / ".github/workflows/ci.yml").read_text()
     )
     jobs = workflow["jobs"]
+    documentation = (Path(__file__).parent.parent / "docs/acceptance.md").read_text()
+    assert "16 deterministic shards of 120 configurations" in documentation
+    assert "merges all 16 trees" in documentation
     assert jobs["check"]["timeout-minutes"] == 45
     assert jobs["acceptance-canonical"]["timeout-minutes"] == 120
     generator = jobs["acceptance-generator"]
-    assert generator["timeout-minutes"] == 360
+    assert generator["timeout-minutes"] == 180
     assert generator["strategy"]["fail-fast"] is False
-    assert generator["strategy"]["matrix"]["shard"] == list(range(32))
+    assert generator["strategy"]["matrix"]["shard"] == list(range(16))
+    assert generator["name"].endswith("/16")
     assert jobs["acceptance"]["needs"] == ["acceptance-canonical", "acceptance-generator"]
     for job_name in ("acceptance-canonical", "acceptance-generator"):
         steps = jobs[job_name]["steps"]
@@ -198,6 +202,9 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
             "minikube start --driver=docker --container-runtime=docker --cni=calico --wait=all"
         )
         assert steps.index(cluster) < steps.index(live)
+        if job_name == "acceptance-generator":
+            assert "Run 120 exhaustive configurations" in live["name"]
+            assert "ACCEPTANCE_SHARD_COUNT=16" in live["run"]
     downloads = [
         step["with"]
         for step in jobs["acceptance"]["steps"]

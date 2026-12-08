@@ -231,6 +231,63 @@ class Overlay(OverlayModel):
                 raise ValueError(f"configuration key {key} must use an external secret reference")
             if isinstance(value, float) and not math.isfinite(value):
                 raise ValueError(f"configuration key {key} must be finite")
+            if key == "D0_AUTH_ISSUER":
+                issuer_text = value if isinstance(value, str) else ""
+                try:
+                    issuer = urlsplit(issuer_text) if issuer_text else None
+                    issuer_port = issuer.port if issuer is not None else None
+                except ValueError as error:
+                    raise ValueError("OIDC issuer must be a valid HTTP(S) URL") from error
+                if (
+                    issuer is None
+                    or issuer.scheme not in {"http", "https"}
+                    or not issuer.hostname
+                    or issuer.username is not None
+                    or issuer.password is not None
+                    or issuer.query
+                    or issuer.fragment
+                    or any(character.isspace() for character in issuer_text)
+                    or re.fullmatch(r"/auth/realms/[A-Za-z0-9_-]{1,128}", issuer.path) is None
+                    or issuer.netloc.endswith(":")
+                    or issuer_port == 0
+                ):
+                    raise ValueError(
+                        "OIDC issuer must be an HTTP(S) /auth/realms/<realm> URL "
+                        "without credentials, query, or fragment"
+                    )
+            if key == "PROMETHEUS_RETENTION_TIME":
+                if not isinstance(value, str) or not re.fullmatch(
+                    r"(?:[0-9]+(?:ms|s|m|h|d|w|y))+", value
+                ):
+                    raise ValueError("Prometheus time retention must be a positive duration")
+                durations = re.findall(r"([0-9]+)(ms|s|m|h|d|w|y)", value)
+                if not any(int(number) > 0 for number, _ in durations):
+                    raise ValueError("Prometheus time retention must be positive")
+            if key == "PROMETHEUS_RETENTION_SIZE":
+                size = (
+                    re.fullmatch(r"([0-9]+)(?:B|KB|KiB|MB|MiB|GB|GiB|TB|TiB|PB|PiB|EB|EiB)", value)
+                    if isinstance(value, str)
+                    else None
+                )
+                if size is None:
+                    raise ValueError("Prometheus size retention must be a positive byte size")
+                if int(size.group(1)) == 0:
+                    raise ValueError("Prometheus size retention must be positive")
+            matomo_bounds = {
+                "MATOMO_RAW_RETENTION_DAYS": (1, 36500),
+                "MATOMO_REPORT_RETENTION_MONTHS": (2, 1200),
+                "MATOMO_SITE_ID": (1, 2147483647),
+            }
+            if key in matomo_bounds:
+                minimum, maximum = matomo_bounds[key]
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or not minimum <= value <= maximum
+                ):
+                    raise ValueError(
+                        f"configuration key {key} must be an integer from {minimum} to {maximum}"
+                    )
         return values
 
     @model_validator(mode="after")
@@ -268,6 +325,9 @@ class ProductionOverlay(Overlay):
                 address = None
             if parsed.hostname == "localhost" or (address is not None and address.is_loopback):
                 raise ValueError("production public origins must not use loopback addresses")
+        issuer = self.config.get("D0_AUTH_ISSUER")
+        if isinstance(issuer, str) and urlsplit(issuer).scheme != "https":
+            raise ValueError("production OIDC issuer must use HTTPS")
         if not self.tls.enabled or not self.tls.verify or not self.tls.certificate_secret:
             raise ValueError("production requires enabled, verified TLS and a certificate secret")
         if self.tls.certificate_file is not None or self.tls.private_key_file is not None:
@@ -468,6 +528,10 @@ def validate_overlay(overlay: EnvironmentOverlay, catalog: DeploymentCatalog) ->
     _check_mapping_keys(overlay.replicas, set(view.services), "replicas", errors)
     if overlay.tls.enabled and not overlay.tls.certificate_secret:
         errors.append("enabled TLS requires an external certificate secret")
+
+    for constraint in view.replica_constraints.values():
+        if overlay.replicas.get(constraint.service, 1) != constraint.replicas:
+            errors.append(constraint.reason)
 
     for name, service in view.services.items():
         replicas = overlay.replicas.get(name, 1)

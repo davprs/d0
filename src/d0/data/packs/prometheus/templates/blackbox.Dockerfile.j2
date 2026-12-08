@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM prom/blackbox-exporter:v{{ dependencies["blackbox-image"] }}
+COPY observability/blackbox.yml /etc/blackbox_exporter/config.yml

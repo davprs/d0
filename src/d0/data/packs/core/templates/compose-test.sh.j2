@@ -16,12 +16,36 @@ remote_created=0
 minikube_local() {
   env -u DOCKER_HOST -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH minikube "$@"
 }
+redact_stream() {
+  python - "$1" 3<&0 <<'PY'
+import os
+from pathlib import Path
+import sys
+
+from d0.acceptance.redaction import Redactor
+
+secrets = []
+for path in Path(".runtime/secrets").glob("*"):
+    if path.is_file():
+        value = path.read_text()
+        secrets.extend((value, value.strip()))
+redactor = Redactor(tuple(secrets)).with_environment(os.environ)
+stream = os.fdopen(3, "rb").read().decode(errors="replace")
+redactor.write_text(Path(sys.argv[1]), stream)
+PY
+}
 cleanup() {
   original_status=$?
   trap - EXIT HUP INT TERM
   cleanup_status=0
   if [ -d "$project" ] && [ -f "$project/compose.yaml" ]; then
     if cd "$project"; then
+      if [ "$original_status" -ne 0 ]; then
+        docker compose --profile operations -f compose.yaml ps -a 2>&1 \
+          | redact_stream "$artifact_root/compose-failure-ps.txt" || true
+        docker compose --profile operations -f compose.yaml logs --no-color 2>&1 \
+          | redact_stream "$artifact_root/compose-failure-logs.txt" || true
+      fi
       config_ready=0
       if docker compose --profile operations -f compose.yaml config --format json >"$work/owned-compose.json"; then
         config_ready=1
@@ -138,7 +162,15 @@ values = {
     "app-runtime": "runtime:p@ss/word?#%+$",
     "restic-repository": "restic:p@ss/word?#%+$",
     "redis-credentials": "redis:p@ss/word?#%+$",
-}
+{% if "grafana" in modules %}    "grafana-secret-key": "grafana-secret-key:p@ss/word?#%+$",
+{% if "auth" not in modules %}    "grafana-admin": "grafana:p@ss/word?#%+$",
+{% endif %}{% if "auth" in modules %}    "grafana-oauth": "grafana-oauth:p@ss/word?#%+$",
+{% endif %}{% endif %}{% if "matomo" in modules %}    "matomo-db-admin": "matomo-db-admin:p@ss/word?#%+$",
+    "matomo-db-runtime": "matomo-db-runtime:p@ss/word?#%+$",
+    "matomo-db-backup": "matomo-db-backup:p@ss/word?#%+$",
+    "matomo-admin": "matomo-admin:p@ss/word?#%+$",
+    "matomo-restic-repository": "matomo-restic:p@ss/word?#%+$",
+{% endif %}}
 for name, value in values.items():
     (secrets / name).write_text(value + "\n")
     (secrets / name).chmod(0o444)
@@ -153,7 +185,7 @@ if [ "${D0_COMPOSE_MINIKUBE_STAGE:-0}" = 1 ]; then
   case "$work" in *[!A-Za-z0-9_./-]*|'') echo 'Unsafe remote staging path' >&2; exit 2;; esac
   minikube_local ssh "sudo mkdir -p -- '$project/.runtime/secrets' && sudo chown -R docker:docker -- '$project' && sudo chmod 700 '$project' '$project/.runtime' '$project/.runtime/secrets'" >/dev/null
   remote_created=1
-  for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials; do
+  for secret in postgres-admin app-migration app-runtime restic-repository redis-credentials{% if "grafana" in modules %} grafana-secret-key{% if "auth" not in modules %} grafana-admin{% endif %}{% if "auth" in modules %} grafana-oauth{% endif %}{% endif %}{% if "matomo" in modules %} matomo-db-admin matomo-db-runtime matomo-db-backup matomo-admin matomo-restic-repository{% endif %}; do
     stage_remote_file ".runtime/secrets/$secret" ".runtime/secrets/$secret"
   done
 fi
@@ -174,7 +206,9 @@ test "$(curl --silent --output /dev/null --write-out '%{http_code}' -H 'Host: at
 curl --fail --silent --show-error -H "Host: second.test:$port" "$base/" | grep -q '<app-root'
 make backup
 make operations-test
-rows=$(printf '%s\n' "SELECT count(*) FROM app.notes WHERE content = :'sentinel';" \
+{% if "prometheus" in modules %}D0_OBSERVABILITY_EVIDENCE="$artifact_root/compose-observability" make observability-test
+{% endif %}{% if "matomo" in modules %}make matomo-operations-test
+{% endif %}rows=$(printf '%s\n' "SELECT count(*) FROM app.notes WHERE content = :'sentinel';" \
   | docker compose -f compose.yaml exec -T postgres psql -U postgres -d app -At \
     --set=sentinel="$control")
 test "$rows" = 1

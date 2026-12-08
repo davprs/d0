@@ -1,0 +1,45 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API requests by bounded route and status",
+      "datasource": {"type": "prometheus", "uid": "d0-prometheus"},
+      "targets": [{"refId": "A", "expr": "sum by (route, method, status_class) (rate(d0_http_requests_total[5m]))"}],
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Retained service probes",
+      "datasource": {"type": "prometheus", "uid": "d0-prometheus"},
+      "targets": [{"refId": "A", "expr": "min by (service) (probe_success)"}],
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Scrape health",
+      "datasource": {"type": "prometheus", "uid": "d0-prometheus"},
+      "targets": [{"refId": "A", "expr": "up"}],
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8}
+    }{% if "matomo" in modules %},
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Matomo successful operations",
+      "datasource": {"type": "prometheus", "uid": "d0-prometheus"},
+      "targets": [{"refId": "A", "expr": "time() - d0_matomo_operation_last_success_timestamp_seconds"}],
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 16}
+    }{% endif %}
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["d0"],
+  "time": {"from": "now-1h", "to": "now"},
+  "title": "d0 application and retained services",
+  "uid": "d0-application",
+  "version": 1
+}
