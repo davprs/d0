@@ -174,4 +174,4 @@ jobs:
           python3 scripts/check_review.py
           --repository "${{ github.repository }}"
           --pull-request "${{ github.event.pull_request.number }}"
-          --head-sha "${{ github.head_sha }}"
+          --head-sha "${{ github.event.pull_request.head.sha }}"

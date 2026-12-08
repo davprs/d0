@@ -215,6 +215,13 @@ def test_exhaustive_ci_shards_have_bounded_runs_and_one_complete_aggregation() -
     aggregate = jobs["acceptance"]["steps"][-2]["run"]
     assert aggregate.count("d0-acceptance aggregate") == 2
     assert "acceptance-generator-run" not in aggregate
+    review = next(
+        step
+        for step in jobs["independent-review"]["steps"]
+        if step.get("name") == "Verify current-head independent approval"
+    )
+    assert '--head-sha "${{ github.event.pull_request.head.sha }}"' in review["run"]
+    assert "github.head_sha" not in review["run"]
 
 
 def test_browser_waits_for_explicit_hydration_not_network_idle(tmp_path: Path) -> None:
