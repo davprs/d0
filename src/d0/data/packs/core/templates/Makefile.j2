@@ -12,7 +12,9 @@ COMPOSE = docker compose -f compose.yaml
 BACKEND_NETWORK = $(shell $(COMPOSE) config --format json | python -c 'import json,sys; print(next(network["name"] for network in json.load(sys.stdin)["networks"].values() if network.get("name", "").endswith("_backend")))')
 
 .PHONY: help setup render build up down clean test smoke browser-test backup operations-test restore-test compose-test kube-test kube-secrets helm-up helm-lint check-prod
-help: ## Show applicable commands
+{% if "prometheus" in modules %}.PHONY: observability-test
+{% endif %}{% if "matomo" in modules %}.PHONY: matomo-archive matomo-retention matomo-backup matomo-operations-test
+{% endif %}help: ## Show applicable commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*##' $(MAKEFILE_LIST) | sort
 
 setup: ## Create local secrets once and render both targets through d0.deployment
@@ -26,6 +28,11 @@ build: setup ## Build all local application and operations images
 	docker build -t $(RUNTIME_NAMESPACE)-postgres-operations:$(RUNTIME_IMAGE_TAG) -f docker/postgres-operations.Dockerfile .
 	docker build --target runtime -t $(RUNTIME_NAMESPACE)-frontend:$(RUNTIME_IMAGE_TAG) -f docker/frontend.Dockerfile .
 {% if "angular-ssr" in modules %}	docker build --target frontend-ssr-runtime -t $(RUNTIME_NAMESPACE)-frontend-ssr:$(RUNTIME_IMAGE_TAG) -f docker/frontend.Dockerfile .
+{% endif %}{% if "prometheus" in modules %}	docker build -t $(RUNTIME_NAMESPACE)-prometheus:$(RUNTIME_IMAGE_TAG) -f docker/prometheus.Dockerfile .
+	docker build -t $(RUNTIME_NAMESPACE)-blackbox:$(RUNTIME_IMAGE_TAG) -f docker/blackbox.Dockerfile .
+{% endif %}{% if "grafana" in modules %}	docker build -t $(RUNTIME_NAMESPACE)-grafana:$(RUNTIME_IMAGE_TAG) -f docker/grafana.Dockerfile .
+{% endif %}{% if "matomo" in modules %}	docker build -t $(RUNTIME_NAMESPACE)-matomo:$(RUNTIME_IMAGE_TAG) -f docker/matomo.Dockerfile .
+	docker build -t $(RUNTIME_NAMESPACE)-matomo-operations:$(RUNTIME_IMAGE_TAG) -f docker/matomo-operations.Dockerfile .
 {% endif %}
 up: build ## Build and start the dependency-closed application through the shared engine
 	$(D0) compose-up --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
@@ -66,7 +73,22 @@ operations-test: up ## Run backup failure, retention, online, and fresh isolated
 
 restore-test: operations-test ## Verify exact sentinel restore without promotion (runs the full drill)
 
-compose-test: ## Run the owned Compose/API/Chromium/backup-restore acceptance lifecycle
+{% if "prometheus" in modules %}observability-test: up ## Prove bounded metrics, dashboard queries, and alert firing/recovery
+	@sh scripts/observability-test.sh
+
+{% endif %}{% if "matomo" in modules %}matomo-archive: up ## Run one externally scheduled Matomo archive operation
+	$(COMPOSE) --profile operations run --rm matomo-archive
+
+matomo-retention: up ## Apply bounded raw/report retention and rights-safe maintenance
+	$(COMPOSE) --profile operations run --rm matomo-retention
+
+matomo-backup: up ## Collect an online encrypted Matomo database/configuration snapshot
+	$(COMPOSE) --profile operations run --rm matomo-backup
+
+matomo-operations-test: up ## Prove archiving, retention, rights, online backup, and isolated restore
+	@sh scripts/matomo/operations-test.sh
+
+{% endif %}compose-test: ## Run the owned Compose/API/Chromium/backup-restore acceptance lifecycle
 	@sh scripts/compose-test.sh
 
 kube-test: setup ## Run the owned Kubernetes/Gunicorn/Chromium acceptance lifecycle
@@ -79,7 +101,15 @@ kube-secrets: setup ## Provision local-cluster external Secrets from ignored loc
 	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-app-runtime --from-file=credentials=.runtime/secrets/app-runtime --dry-run=client -o yaml | kubectl apply -f -
 	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-restic-repository --from-file=credentials=.runtime/secrets/restic-repository --dry-run=client -o yaml | kubectl apply -f -
 	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-redis-credentials --from-file=credentials=.runtime/secrets/redis-credentials --dry-run=client -o yaml | kubectl apply -f -
-
+{% if "grafana" in modules %}	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-grafana-secret-key --from-file=credentials=.runtime/secrets/grafana-secret-key --dry-run=client -o yaml | kubectl apply -f -
+{% if "auth" not in modules %}	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-grafana-admin --from-file=credentials=.runtime/secrets/grafana-admin --dry-run=client -o yaml | kubectl apply -f -
+{% endif %}{% if "auth" in modules %}	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-grafana-oauth --from-file=credentials=.runtime/secrets/grafana-oauth --dry-run=client -o yaml | kubectl apply -f -
+{% endif %}{% endif %}{% if "matomo" in modules %}	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-matomo-db-admin --from-file=credentials=.runtime/secrets/matomo-db-admin --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-matomo-db-runtime --from-file=credentials=.runtime/secrets/matomo-db-runtime --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-matomo-db-backup --from-file=credentials=.runtime/secrets/matomo-db-backup --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-matomo-admin --from-file=credentials=.runtime/secrets/matomo-admin --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n $(RUNTIME_NAMESPACE) create secret generic local-matomo-restic-repository --from-file=credentials=.runtime/secrets/matomo-restic-repository --dry-run=client -o yaml | kubectl apply -f -
+{% endif %}
 helm-up: build kube-secrets ## Install/upgrade the generated chart through the shared engine
 	$(D0) helm-up --catalog $(CATALOG) --overlay $(RUNTIME_OVERLAY) --output .
 

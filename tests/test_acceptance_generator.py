@@ -24,6 +24,16 @@ REQUIRED_LIFECYCLE_ARTIFACTS = {
     "scripts/kubernetes-test.sh",
     "scripts/postgres/kubernetes_db_test.py",
 }
+OBSERVABILITY = {"grafana", "matomo", "prometheus"}
+RENDERERS = ("angular-ssr", "angular-static")
+OBSERVABILITY_SHAPES = (
+    (),
+    ("prometheus",),
+    ("grafana", "prometheus"),
+    ("matomo",),
+    ("matomo", "prometheus"),
+    ("grafana", "matomo", "prometheus"),
+)
 
 
 @pytest.mark.parametrize("manifest", (CANONICAL_MANIFEST, MANIFEST))
@@ -74,6 +84,7 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
             if artifact.active(sorted(resolved_modules))
         }
         assertions = {assertion.path: assertion.present for assertion in pruning.assertions}
+        assert assertions.keys() >= selected_targets, configuration.id
         assert assertions.keys() >= REQUIRED_LIFECYCLE_ARTIFACTS
         for path in REQUIRED_LIFECYCLE_ARTIFACTS:
             assert assertions[path] is True
@@ -85,20 +96,26 @@ def test_generator_matrix_exactly_matches_bundled_valid_configurations(manifest:
     assert actual == (
         {CANONICAL_SELECTION} if manifest == CANONICAL_MANIFEST else expected_selections
     )
-    live_renderings = []
+    expected_live = {"core/live-compose", "core/live-kubernetes"}
+    if manifest == MANIFEST:
+        expected_live.add("angular/production-browser")
+    live_shapes = []
     for configuration in matrix.configurations:
-        expected_live = {"core/live-compose", "core/live-kubernetes"}
-        if manifest == MANIFEST:
-            expected_live.add("angular/production-browser")
-        assert expected_live <= set(configuration.checks)
-        renderings = {"angular-static", "angular-ssr"}
-        live_renderings.append(next(iter(renderings & set(configuration.selection.features))))
-    assert len(live_renderings) == expected_configurations
-    assert set(live_renderings) == (
-        {"angular-static"} if manifest == CANONICAL_MANIFEST else {"angular-ssr", "angular-static"}
+        live = expected_live & set(configuration.checks)
+        assert live in (set(), expected_live), configuration.id
+        if not live:
+            continue
+        features = set(configuration.selection.features)
+        renderer = next(iter({"angular-static", "angular-ssr"} & features))
+        live_shapes.append((renderer, tuple(sorted(features & OBSERVABILITY))))
+    # ADR 0018: live runtime evidence covers every runtime-relevant shape exactly once.
+    assert sorted(live_shapes) == sorted(
+        {("angular-static", ())}
+        if manifest == CANONICAL_MANIFEST
+        else {(renderer, shape) for renderer in RENDERERS for shape in OBSERVABILITY_SHAPES}
     )
     assert sum(len(configuration.checks) for configuration in matrix.configurations) == (
-        11 if manifest == CANONICAL_MANIFEST else 5408
+        11 if manifest == CANONICAL_MANIFEST else 29604
     )
 
 

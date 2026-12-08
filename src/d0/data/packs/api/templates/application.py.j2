@@ -6,13 +6,26 @@ from datetime import UTC, datetime
 import os
 from pathlib import Path
 import re
+{% if "prometheus" in modules %}import resource
+from threading import Thread
+from time import monotonic, sleep
+{% endif %}
 from urllib.parse import quote
 from uuid import uuid4
 
 from flask import g, request
 from flask_openapi3 import APIBlueprint, Info, OpenAPI, Tag
 from pydantic import ValidationError
-
+{% if "prometheus" in modules %}from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Histogram,
+    Gauge,
+    generate_latest,
+    multiprocess,
+)
+{% endif %}
 from app.errors import log_unexpected, problem
 from app.schemas import Health{% if "postgres" in modules %}, NoteCreate, NoteList, NotePatch, NotePath, NotePublic{% endif %}, Problem
 {% if "postgres" in modules %}from sqlalchemy import URL, DateTime, String, create_engine, select, text
@@ -46,8 +59,49 @@ from redis.exceptions import RedisError
 {% endif %}
 _CORRELATION = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
+{% if "prometheus" in modules %}# Only OpenAPI route templates, methods, and status classes become labels. Raw paths,
+# query strings, correlation IDs, usernames, IPs, and object identifiers never do.
+HTTP_REQUESTS = Counter(
+    "d0_http_requests",
+    "API requests by bounded route template, method, and status class.",
+    ("route", "method", "status_class"),
+)
+_ALLOWED_METRIC_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"})
+HTTP_DURATION = Histogram(
+    "d0_http_request_duration_seconds",
+    "API request duration by bounded route template and method.",
+    ("route", "method"),
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
+)
+# The standard process collector is absent from a multiprocess registry. Sample
+# each worker independently and sum only live workers without any identity labels.
+API_CPU_SECONDS = Gauge(
+    "d0_api_cpu_seconds_total",
+    "CPU seconds consumed by live API workers.",
+    multiprocess_mode="livesum",
+)
 
-def _secret_file(file_name: str) -> str | None:
+
+def _sample_worker_cpu() -> None:
+    while True:
+        usage = resource.getrusage(resource.RUSAGE_SELF)
+        API_CPU_SECONDS.set(usage.ru_utime + usage.ru_stime)
+        sleep(1)
+
+
+_CPU_THREAD = Thread(target=_sample_worker_cpu, daemon=True)
+_CPU_THREAD.start()
+
+
+def _metrics_response():
+    if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
+        registry = CollectorRegistry()
+        multiprocess.MultiProcessCollector(registry)
+        return generate_latest(registry), 200, {"Content-Type": CONTENT_TYPE_LATEST}
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
+
+
+{% endif %}def _secret_file(file_name: str) -> str | None:
     """Read one deployment-engine secret file without logging its value."""
     if path := os.environ.get(file_name):
         return Path(path).read_text(encoding="utf-8").strip()
@@ -135,7 +189,12 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
     app.extensions["redis"] = redis_client
 {% endif %}
 
-    @app.before_request
+{% if "prometheus" in modules %}    @app.before_request
+    def start_metric_timer() -> None:
+        if request.path != "/metrics":
+            g.d0_metrics_started = monotonic()
+
+{% endif %}    @app.before_request
     def correlation() -> None:
         supplied = request.headers.get("X-Correlation-ID", "")
         g.correlation_id = supplied if _CORRELATION.fullmatch(supplied) else uuid4().hex
@@ -143,9 +202,16 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
     @app.after_request
     def response_headers(response):
         response.headers["X-Correlation-ID"] = g.correlation_id
-        if request.path.startswith("/api/"):
+        if request.path.startswith("/api/") or request.path == "/metrics":
             response.headers["Cache-Control"] = "no-store"
-        return response
+{% if "prometheus" in modules %}        if hasattr(g, "d0_metrics_started"):
+            route = request.url_rule.rule if request.url_rule is not None else "unmatched"
+            method = request.method if request.method in _ALLOWED_METRIC_METHODS else "OTHER"
+            HTTP_REQUESTS.labels(route, method, f"{response.status_code // 100}xx").inc()
+            HTTP_DURATION.labels(route, method).observe(
+                max(0.0, monotonic() - g.d0_metrics_started)
+            )
+{% endif %}        return response
 
     @api.get("/health", responses={200: Health}, summary="Process health")
     def health():
@@ -163,7 +229,12 @@ def create_app(test_config: dict | None = None) -> OpenAPI:
             return problem(503, "Dependencies unavailable", "A required dependency is unavailable.", "dependency_unavailable")
         return {"status": "ok"}
 
-{% if "postgres" in modules %}
+{% if "prometheus" in modules %}    @app.get("/metrics", endpoint="operational_metrics")
+    def operational_metrics():
+        """Scrape-only endpoint; the public Nginx proxy does not forward this path."""
+        return _metrics_response()
+
+{% endif %}{% if "postgres" in modules %}
     @api.get("/notes", responses={200: NoteList}, summary="List notes")
     def list_notes():
         with session() as database:

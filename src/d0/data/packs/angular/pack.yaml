@@ -27,6 +27,8 @@ artifacts:
   - {source: templates/app.config.server.ts, target: frontend/src/app/app.config.server.ts}
   - {source: templates/app.routes.ts, target: frontend/src/app/app.routes.ts}
   - {source: templates/app.routes.server.ts.j2, target: frontend/src/app/app.routes.server.ts}
+  - {source: templates/analytics.ts, target: frontend/src/app/analytics.ts, when: matomo}
+  - {source: templates/analytics.spec.ts, target: frontend/src/app/analytics.spec.ts, when: matomo}
   - {source: templates/home.ts.j2, target: frontend/src/app/home.ts}
   - {source: templates/home.html.j2, target: frontend/src/app/home.html}
   - {source: templates/home.css, target: frontend/src/app/home.css}

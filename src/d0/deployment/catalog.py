@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -129,6 +129,7 @@ class Volume(CatalogModel):
     module: Identifier
     owner: Identifier
     retained: bool = True
+    access_mode: Literal["ReadWriteOnce", "ReadWriteMany"] = "ReadWriteOnce"
     purpose: str = Field(min_length=1, max_length=200)
 
 
@@ -236,6 +237,15 @@ class OperationalJob(Execution):
     retention: bool = False
 
 
+class ReplicaConstraint(CatalogModel):
+    """A module-owned exact replica requirement for an active service."""
+
+    module: Identifier
+    service: Identifier
+    replicas: int = Field(ge=0, le=100)
+    reason: str = Field(min_length=1, max_length=240)
+
+
 @dataclass(frozen=True)
 class CatalogView:
     """The active, deterministically ordered subset of a catalog."""
@@ -245,6 +255,7 @@ class CatalogView:
     jobs: dict[str, InitializationJob]
     operational_jobs: dict[str, OperationalJob]
     networks: dict[str, Network]
+    replica_constraints: dict[str, ReplicaConstraint]
 
     @property
     def images(self) -> tuple[str, ...]:
@@ -281,6 +292,7 @@ class DeploymentCatalog(CatalogModel):
     jobs: dict[Identifier, InitializationJob] = {}
     operational_jobs: dict[Identifier, OperationalJob] = {}
     networks: dict[Identifier, Network] = {"backend": Network()}
+    replica_constraints: dict[Identifier, ReplicaConstraint] = {}
 
     @model_validator(mode="after")
     def catalog_invariants(self) -> Self:
@@ -333,13 +345,23 @@ class DeploymentCatalog(CatalogModel):
                     errors.append(f"job {name}: unknown volume {mount.name}")
                 elif volume.module != job.module:
                     errors.append(f"job {name}: volume {mount.name} has another module owner")
+        for name, constraint in self.replica_constraints.items():
+            if constraint.service not in self.services:
+                errors.append(f"replica constraint {name}: unknown service {constraint.service}")
         return errors
 
     @classmethod
     def merge(cls, *contributions: DeploymentCatalog) -> DeploymentCatalog:
         """Merge contributions without silently replacing another module's entry."""
 
-        sections = ("services", "volumes", "jobs", "operational_jobs", "networks")
+        sections = (
+            "services",
+            "volumes",
+            "jobs",
+            "operational_jobs",
+            "networks",
+            "replica_constraints",
+        )
         merged: dict[str, dict[str, Any]] = {section: {} for section in sections}
         for contribution in contributions:
             for section in sections:
@@ -396,7 +418,12 @@ class DeploymentCatalog(CatalogModel):
             for name, network in sorted(self.networks.items())
             if active(network.module)
         }
-        view = CatalogView(services, volumes, jobs, operational_jobs, networks)
+        replica_constraints = {
+            name: constraint
+            for name, constraint in sorted(self.replica_constraints.items())
+            if active(constraint.module) and constraint.service in services
+        }
+        view = CatalogView(services, volumes, jobs, operational_jobs, networks, replica_constraints)
         errors = _dependency_cycles(view)
         if errors:
             raise ValueError("; ".join(errors))

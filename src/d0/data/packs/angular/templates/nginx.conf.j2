@@ -5,7 +5,8 @@ worker_processes auto;
 env D0_PUBLIC_ORIGINS;
 env D0_EXPOSURE_ALLOWLIST;
 env D0_TLS_ENABLED;
-pid /tmp/nginx.pid;
+{% if "matomo" in modules %}env MATOMO_SITE_ID;
+{% endif %}pid /tmp/nginx.pid;
 error_log /dev/stderr warn;
 events { worker_connections 1024; }
 http {
@@ -32,6 +33,8 @@ http {
   # against the finite generated locale allowlist, never an arbitrary regex target.
   js_set $d0_negotiated_locale d0.locale;
   js_set $d0_access_denied d0.denied;
+{% if "matomo" in modules %}  js_set $d0_matomo_site_id d0.matomoSiteId;
+{% endif %}
   server {
     listen 8081;
     server_name _;
@@ -46,7 +49,13 @@ http {
     absolute_redirect off;
     if ($d0_access_denied) { return 403; }
     root /usr/share/nginx/html;
-    $D0_REAL_IP_DIRECTIVES
+{% if "matomo" in modules %}    # Inject configuration into the document itself: no analytics-specific
+    # request, inline script, cookie, or CSP exception occurs before consent.
+    sub_filter_types text/html;
+    sub_filter_once on;
+    sub_filter 'name="d0-matomo-site-id" content="unconfigured"' 'name="d0-matomo-site-id" content="$d0_matomo_site_id"';
+    proxy_set_header Accept-Encoding "";
+{% endif %}    $D0_REAL_IP_DIRECTIVES
     $D0_EXPOSURE_ALLOW_RULES
     deny all;
 {% if "angular-static" in modules %}    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; $D0_CSP_UPGRADE" always;
@@ -76,6 +85,24 @@ http {
       proxy_connect_timeout 2s;
       proxy_read_timeout 5s;
     }
+{% endif %}{% if "matomo" in modules %}    location = /matomo.js {
+      proxy_pass http://${D0_SERVICE_MATOMO_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
+    location = /matomo.php {
+      proxy_pass http://${D0_SERVICE_MATOMO_HOST}:8080;
+      proxy_http_version 1.1;
+      proxy_set_header Host $host;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_connect_timeout 2s;
+      proxy_read_timeout 30s;
+    }
 {% endif %}
 {% if "angular-static" in modules %}    location = / {
       if ($d0_negotiated_locale) { return 307 $d0_negotiated_locale/; }
@@ -87,7 +114,9 @@ http {
       error_page 404 =404 /{{ locale }}/404/index.html;
       try_files $uri $uri/ =404;
     }
-{% endfor %}{% else %}    # Document URLs always reach Node, even when a same-named prerendered
+{% endfor %}{% else %}    # Node owns each document's nonce-bearing Content-Security-Policy;
+    # script-src 'self' and connect-src 'self' stay exact. No second policy is added.
+    # Document URLs always reach Node, even when a same-named prerendered
     # directory exists in the browser output. Only non-HTML files are static.
     location = / {
       proxy_pass http://${D0_SERVICE_FRONTEND_SSR_HOST}:8080;

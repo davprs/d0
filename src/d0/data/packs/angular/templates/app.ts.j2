@@ -3,7 +3,8 @@
 import { DOCUMENT, Location } from '@angular/common';
 import { afterNextRender, Component, LOCALE_ID, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-{% if "theme" in modules %}import { Theme, ThemePreference } from './theme';
+{% if "matomo" in modules %}import { Analytics } from './analytics';
+{% endif %}{% if "theme" in modules %}import { Theme, ThemePreference } from './theme';
 {% endif %}
 @Component({
   imports: [RouterOutlet],
@@ -16,7 +17,8 @@ export class App {
   protected readonly currentLocale = inject(LOCALE_ID);
   private readonly location = inject(Location);
   private readonly document = inject(DOCUMENT);
-{% if "theme" in modules %}  protected readonly theme = inject(Theme);
+{% if "matomo" in modules %}  protected readonly analytics = inject(Analytics);
+{% endif %}{% if "theme" in modules %}  protected readonly theme = inject(Theme);
 {% endif %}
   protected readonly locales = [
     { id: 'en', label: 'English' },

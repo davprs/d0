@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM grafana/grafana:{{ dependencies["grafana-image"] }}
+COPY observability/grafana.ini /etc/grafana/grafana.ini
+COPY observability/datasource.yml /etc/grafana/provisioning/datasources/d0.yml.template
+COPY observability/dashboard-provider.yml /etc/grafana/provisioning/dashboards/d0.yml
+COPY observability/dashboards /etc/grafana/provisioning/dashboards/d0
+COPY observability/render-grafana.sh /usr/local/bin/d0-render-grafana
+USER root
+RUN chmod 0555 /usr/local/bin/d0-render-grafana && chown -R 472:472 /etc/grafana /var/lib/grafana
+USER 472
+ENTRYPOINT ["/usr/local/bin/d0-render-grafana"]

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+FROM prom/prometheus:v{{ dependencies["prometheus-image"] }}
+COPY observability/prometheus.yml /etc/prometheus/prometheus.yml.template
+COPY observability/rules.yml /etc/prometheus/rules.yml
+COPY observability/rules.test.yml /etc/prometheus/rules.test.yml
+COPY observability/render-prometheus.sh /usr/local/bin/d0-render-prometheus
+USER root
+RUN chmod 0555 /usr/local/bin/d0-render-prometheus && mkdir -p /prometheus && chown -R 65534:65534 /prometheus /etc/prometheus
+USER 65534
+ENTRYPOINT ["/usr/local/bin/d0-render-prometheus"]

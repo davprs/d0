@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 {% set rendering = "angular-ssr" if "angular-ssr" in modules else "angular-static" %}
 environment: local
-modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}]
+modules: [{% if "api" in modules %}api, {% endif %}{% if rendering in modules %}{{ rendering }}, {% endif %}{% if "postgres" in modules %}postgres, {% endif %}{% if "redis" in modules %}redis, {% endif %}{% if "prometheus" in modules %}prometheus, {% endif %}{% if "grafana" in modules %}grafana, {% endif %}{% if "matomo" in modules %}matomo, {% endif %}]
 namespace: {{ project.name }}
 release: {{ project.name }}
 images:
@@ -15,25 +15,67 @@ images:
   postgres-migrate: "{{ project.name }}-postgres-operations:local"
   postgres-backup: "{{ project.name }}-postgres-operations:local"
 {% endif %}{% if "redis" in modules %}  redis: "redis:{{ dependencies["redis-image"] }}"
+{% endif %}{% if "prometheus" in modules %}  prometheus: "{{ project.name }}-prometheus:local"
+  blackbox: "{{ project.name }}-blackbox:local"
+{% endif %}{% if "grafana" in modules %}  grafana: "{{ project.name }}-grafana:local"
+{% endif %}{% if "matomo" in modules %}  matomo: "{{ project.name }}-matomo:local"
+  matomo-db: "mariadb:{{ dependencies["mariadb-image"] }}"
+  matomo-init: "{{ project.name }}-matomo-operations:local"
+  matomo-archive: "{{ project.name }}-matomo-operations:local"
+  matomo-retention: "{{ project.name }}-matomo-operations:local"
+  matomo-backup: "{{ project.name }}-matomo-operations:local"
 {% endif %}resources: {}
 volume_sizes: {}
 replicas: {}
-config: {}
-secrets:
-{% if "postgres" not in modules and "redis" not in modules %}  {}
+config:
+{% if "prometheus" not in modules and "matomo" not in modules and ("auth" not in modules or "grafana" not in modules) %}  {}
+{% endif %}{% if "auth" in modules and "grafana" in modules %}  D0_AUTH_ISSUER: "http://127.0.0.1:8080/auth/realms/d0"
+{% endif %}{% if "prometheus" in modules %}  PROMETHEUS_RETENTION_TIME: 15d
+  PROMETHEUS_RETENTION_SIZE: 10GB
+{% endif %}{% if "matomo" in modules %}  MATOMO_RAW_RETENTION_DAYS: 180
+  MATOMO_REPORT_RETENTION_MONTHS: 24
+  MATOMO_SITE_ID: 1
+{% endif %}secrets:
+{% if "postgres" not in modules and "redis" not in modules and "grafana" not in modules and "matomo" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-admin: {name: local-postgres-admin, key: credentials, file: .runtime/secrets/postgres-admin}
   app-migration: {name: local-app-migration, key: credentials, file: .runtime/secrets/app-migration}
   app-runtime: {name: local-app-runtime, key: credentials, file: .runtime/secrets/app-runtime}
   restic-repository: {name: local-restic-repository, key: credentials, file: .runtime/secrets/restic-repository}
 {% endif %}{% if "redis" in modules %}  redis-credentials: {name: local-redis-credentials, key: credentials, file: .runtime/secrets/redis-credentials}
+{% endif %}{% if "grafana" in modules %}  grafana-secret-key: {name: local-grafana-secret-key, key: credentials, file: .runtime/secrets/grafana-secret-key}
+{% if "auth" not in modules %}  grafana-admin: {name: local-grafana-admin, key: credentials, file: .runtime/secrets/grafana-admin}
+{% endif %}{% if "auth" in modules %}  grafana-oauth: {name: local-grafana-oauth, key: credentials, file: .runtime/secrets/grafana-oauth}
+{% endif %}{% endif %}{% if "matomo" in modules %}  matomo-db-admin: {name: local-matomo-db-admin, key: credentials, file: .runtime/secrets/matomo-db-admin}
+  matomo-db-runtime: {name: local-matomo-db-runtime, key: credentials, file: .runtime/secrets/matomo-db-runtime}
+  matomo-db-backup: {name: local-matomo-db-backup, key: credentials, file: .runtime/secrets/matomo-db-backup}
+  matomo-admin: {name: local-matomo-admin, key: credentials, file: .runtime/secrets/matomo-admin}
+  matomo-restic-repository: {name: local-matomo-restic-repository, key: credentials, file: .runtime/secrets/matomo-restic-repository}
 {% endif %}public_origins: [{% if rendering in modules %}http://127.0.0.1:8080{% endif %}]
 exposures:
 {% if rendering not in modules %}  {}
 {% endif %}{% if rendering in modules %}  frontend: {enabled: true, host: 127.0.0.1, port: 8080}
 {% endif %}schedules:
-{% if "postgres" not in modules %}  {}
+{% if "postgres" not in modules and "matomo" not in modules %}  {}
 {% endif %}{% if "postgres" in modules %}  postgres-backup:
     cron: 0 2 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+{% endif %}{% if "matomo" in modules %}  matomo-archive:
+    cron: 0 * * * *
+    timezone: UTC
+    starting_deadline_seconds: 1800
+    timeout_seconds: 3300
+    concurrency: Forbid
+  matomo-retention:
+    cron: 30 1 * * *
+    timezone: UTC
+    starting_deadline_seconds: 3600
+    timeout_seconds: 3300
+    concurrency: Forbid
+  matomo-backup:
+    cron: 0 3 * * *
     timezone: UTC
     starting_deadline_seconds: 3600
     timeout_seconds: 3300

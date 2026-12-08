@@ -12,7 +12,7 @@ artifacts:
   - {source: templates/application.py.j2, target: src/app/application.py}
   - {source: templates/errors.py, target: src/app/errors.py}
   - {source: templates/schemas.py, target: src/app/schemas.py}
-  - {source: templates/gunicorn.conf.py, target: docker/gunicorn.conf.py}
+  - {source: templates/gunicorn.conf.py.j2, target: docker/gunicorn.conf.py}
   - {source: templates/api.Dockerfile.j2, target: docker/api.Dockerfile}
   - {source: templates/test_api.py.j2, target: tests/test_api.py}
 merges:

@@ -1,0 +1,84 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: prometheus
+requires: [api, angular, postgres, redis]
+dependencies: [blackbox-image, prometheus-client, prometheus-image]
+artifacts:
+  - {source: templates/prometheus.yml.j2, target: observability/prometheus.yml}
+  - {source: templates/rules.yml.j2, target: observability/rules.yml}
+  - {source: templates/rules.test.yml.j2, target: observability/rules.test.yml}
+  - {source: templates/blackbox.yml, target: observability/blackbox.yml}
+  - {source: templates/render-prometheus.sh, target: observability/render-prometheus.sh}
+  - {source: templates/prometheus.Dockerfile.j2, target: docker/prometheus.Dockerfile}
+  - {source: templates/blackbox.Dockerfile.j2, target: docker/blackbox.Dockerfile}
+  - {source: templates/observability-test.sh.j2, target: scripts/observability-test.sh}
+  - {source: templates/kubernetes-observability-test.sh.j2, target: scripts/kubernetes-observability-test.sh}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        prometheus: {enabled: true, owner: prometheus}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        prometheus:
+          tests: {command: make observability-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `prometheus`: bounded nonsensitive metrics, fixed service probes, finite 15-day/10-GB TSDB retention, and availability/failure rules; management access is internal and no HA or long-term archive is implied
+        SBOM/scan declaration: the release pipeline must emit digest-bound SBOM and Trivy vulnerability reports for every retained image; scanner execution and secret-detection failures block release, while vulnerability counts alone follow ADR 0014 and do not block.
+        Metric/cardinality contract: scrape allowlists retain only the named families below and drop every other exporter-native family. `d0_http_requests_total` has only fixed `job`/`instance`/`service`, eight method values, six route templates (including `unmatched`), and five status classes (at most 240 combinations per API target); `d0_api_cpu_seconds_total` is one live-aggregated CPU series per API target. Prometheus contributes one `prometheus_tsdb_head_series` per Prometheus target, Grafana one `grafana_info` per Grafana target, and Blackbox one `probe_success` per declared probe target. Native labels are reduced to fixed `job`/`instance`/`service`; Matomo's `d0_matomo_operation_last_success_timestamp_seconds` additionally has only `operation`, with at most three values (`archive`, `retention`, `backup`). Prometheus-generated scrape bookkeeping is limited to `up`, `scrape_duration_seconds`, `scrape_samples_scraped`, `scrape_samples_post_metric_relabeling`, `scrape_series_added`, and version-dependent `scrape_body_size_bytes`/`scrape_sample_limit`/`scrape_timeout_seconds`, each at most one series per declared target with fixed labels. Active `ALERTS` and `ALERTS_FOR_STATE` series have only source-defined rule/target labels and are bounded by the finite generated rule set. No retained family has request-derived or sensitive labels; all share the reviewed 10,000-active-series TSDB saturation budget.
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Prometheus Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+      Includes configuration for Prometheus and Blackbox Exporter (Apache-2.0).
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      replica_constraints:
+        prometheus-api-singleton:
+          module: prometheus
+          service: api
+          replicas: 1
+          reason: Prometheus requires exactly one API replica for coherent bounded metrics
+      services:
+        prometheus:
+          module: prometheus
+          kind: stateful
+          port: 9090
+          singleton: true
+          scalable: false
+          user_id: 65534
+          group_id: 65534
+          health:
+            startup: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9090/-/healthy], start_period_seconds: 20}
+            readiness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9090/-/ready]}
+            liveness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9090/-/healthy]}
+          config_refs: [PROMETHEUS_RETENTION_TIME, PROMETHEUS_RETENTION_SIZE]
+          volume_mounts:
+            - {name: prometheus-data, path: /prometheus}
+          networks: [backend]
+        blackbox:
+          module: prometheus
+          kind: stateless
+          port: 9115
+          user_id: 65534
+          group_id: 65534
+          health:
+            startup: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9115/-/healthy], start_period_seconds: 10}
+            readiness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9115/-/healthy]}
+            liveness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:9115/-/healthy]}
+          networks: [backend]
+      volumes:
+        prometheus-data:
+          module: prometheus
+          owner: prometheus
+          retained: true
+          purpose: Finite-retention single-node Prometheus TSDB, not archival or replicated storage

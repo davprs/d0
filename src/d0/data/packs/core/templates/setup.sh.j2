@@ -29,6 +29,14 @@ write_secret app-migration
 write_secret app-runtime
 write_secret restic-repository
 {% endif %}{% if "redis" in modules %}write_secret redis-credentials
+{% endif %}{% if "grafana" in modules %}write_secret grafana-secret-key
+{% if "auth" not in modules %}write_secret grafana-admin
+{% endif %}{% if "auth" in modules %}write_secret grafana-oauth
+{% endif %}{% endif %}{% if "matomo" in modules %}write_secret matomo-db-admin
+write_secret matomo-db-runtime
+write_secret matomo-db-backup
+write_secret matomo-admin
+write_secret matomo-restic-repository
 {% endif %}if [ ! -f .env.local ]; then
   {
     echo "# Generated once by make setup; local non-secret settings only."

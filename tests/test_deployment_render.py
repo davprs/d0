@@ -75,6 +75,20 @@ def test_nonretained_mounts_are_ephemeral_and_included_in_semantic_parity(
     assert semantic_parity(ephemeral_catalog, overlay, compose_yaml, chart) == []
 
 
+def test_catalog_volume_access_mode_is_rendered_without_a_helm_only_override(
+    catalog: DeploymentCatalog, production_overlay: ProductionOverlay
+) -> None:
+    volumes = catalog.volumes.copy()
+    volumes["database-data"] = volumes["database-data"].model_copy(
+        update={"access_mode": "ReadWriteMany"}
+    )
+    shared_catalog = catalog.model_copy(update={"volumes": volumes})
+    chart = render_helm(shared_catalog, production_overlay)
+    pvc = named(documents(chart, "PersistentVolumeClaim"), "d0.dev/volume", "database-data")
+    assert pvc["spec"]["accessModes"] == ["ReadWriteMany"]
+    assert validate_helm_artifact(shared_catalog, production_overlay, chart) == []
+
+
 def test_compose_models_health_initialization_exposure_and_external_secrets(
     catalog: DeploymentCatalog, production_overlay: ProductionOverlay
 ) -> None:

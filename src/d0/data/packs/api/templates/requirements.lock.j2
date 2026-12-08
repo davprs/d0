@@ -5,7 +5,8 @@ flask=={{ dependencies["flask"] }}
 flask-openapi3=={{ dependencies["flask-openapi3"] }}
 gunicorn=={{ dependencies["gunicorn"] }}
 pydantic=={{ dependencies["pydantic"] }}
-{% if "postgres" in modules %}sqlalchemy=={{ dependencies["sqlalchemy"] }}
+{% if "prometheus" in modules %}prometheus-client=={{ dependencies["prometheus-client"] }}
+{% endif %}{% if "postgres" in modules %}sqlalchemy=={{ dependencies["sqlalchemy"] }}
 psycopg[binary]=={{ dependencies["psycopg"] }}
 {% endif %}{% if "redis" in modules %}redis=={{ dependencies["redis"] }}
 {% endif %}

@@ -164,7 +164,11 @@ function permitted(r) {
   return allowlist.some((cidr) => inNetwork(remote, cidr));
 }
 
-function denied(r) {
+{% if "matomo" in modules %}function matomoSiteId() {
+  return process.env.MATOMO_SITE_ID || '';
+}
+
+{% endif %}function denied(r) {
   return permitted(r) ? '' : '1';
 }
 
@@ -172,4 +176,4 @@ function locale(r) {
   return negotiate(r.headersIn['Accept-Language'] || '');
 }
 
-export default { denied, locale };
+export default { denied, locale{% if "matomo" in modules %}, matomoSiteId{% endif %} };

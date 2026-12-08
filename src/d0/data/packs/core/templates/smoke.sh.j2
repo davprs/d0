@@ -28,8 +28,9 @@ find "$work/static" -type f -print | while IFS= read -r source; do
 {% if "angular-ssr" in modules %}  case "$relative" in *.html) continue ;; esac
 {% endif %}  mkdir -p "$(dirname "$work/http/$relative")"
   curl --fail --silent --show-error "$base/$relative" --output "$work/http/$relative"
-  cmp "$source" "$work/http/$relative"
-done
+{% if "matomo" in modules %}  python3 scripts/verify_static_response.py "$source" "$work/http/$relative"
+{% else %}  cmp "$source" "$work/http/$relative"
+{% endif %}done
 curl --fail --silent --show-error "$base/api/v1/health" | grep -q '"status":"ok"'
 curl --fail --silent --show-error "$base/api/v1/ready" | grep -q '"status":"ok"'
 curl --fail --silent --show-error "$base/api/v1/openapi.json" --output "$work/openapi"

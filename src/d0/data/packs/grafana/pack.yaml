@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: 2026 Davide Crisante and d0 contributors
+# SPDX-License-Identifier: Apache-2.0
+pack_format: 1
+name: grafana
+requires: [prometheus]
+dependencies: [grafana-image]
+artifacts:
+  - {source: templates/grafana.ini.j2, target: observability/grafana.ini}
+  - {source: templates/datasource.yml, target: observability/datasource.yml}
+  - {source: templates/dashboard-provider.yml, target: observability/dashboard-provider.yml}
+  - {source: templates/dashboard.json.j2, target: observability/dashboards/application.json}
+  - {source: templates/render-grafana.sh, target: observability/render-grafana.sh}
+  - {source: templates/grafana.Dockerfile.j2, target: docker/grafana.Dockerfile}
+merges:
+  - target: config/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        grafana: {enabled: true, owner: grafana}
+  - target: acceptance/modules.yaml
+    kind: yaml
+    value:
+      modules:
+        grafana:
+          tests: {command: make observability-test}
+  - target: docs/modules.md
+    kind: text
+    value: |
+      - `grafana`: authenticated, non-anonymous, code-provisioned Prometheus datasource and conditional read-only dashboards; an independent external secret key is required in both auth modes, external admin credentials are required only without retained auth, while retained auth uses Keycloak OIDC role mapping and disables local login/basic authentication/initial admin creation; UI edits/sign-up are disabled and historical/manual UI state is not backed up
+        SBOM/scan declaration: the release pipeline must emit digest-bound SBOM and Trivy vulnerability reports for every retained image; scanner execution and secret-detection failures block release, while vulnerability counts alone follow ADR 0014 and do not block.
+  - target: NOTICE
+    kind: text
+    value: |
+      d0 Grafana Module Pack
+      Copyright 2026 Davide Crisante and d0 contributors
+      Licensed under Apache-2.0.
+      Grafana is distributed separately under AGPL-3.0.
+  - target: deploy/catalog.yaml
+    kind: yaml
+    value:
+      services:
+        grafana:
+          module: grafana
+          kind: stateful
+          port: 3000
+          singleton: true
+          scalable: false
+          user_id: 472
+          group_id: 472
+          read_only_root: false
+          dependencies:
+            services:
+              - prometheus
+              - {$when: auth, value: keycloak}
+          health:
+            startup: {test: [CMD, wget, -q, -O-, http://127.0.0.1:3000/api/health], start_period_seconds: 20}
+            readiness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:3000/api/health]}
+            liveness: {test: [CMD, wget, -q, -O-, http://127.0.0.1:3000/api/health]}
+          config_refs:
+            - {$when: auth, value: D0_AUTH_ISSUER}
+          secret_refs:
+            - grafana-secret-key
+            - {$when: "!auth", value: grafana-admin}
+            - {$when: auth, value: grafana-oauth}
+          volume_mounts:
+            - {name: grafana-data, path: /var/lib/grafana}
+          networks: [backend]
+      volumes:
+        grafana-data:
+          module: grafana
+          owner: grafana
+          retained: true
+          purpose: Replaceable Grafana runtime state; source-provisioned resources are authoritative and no mandatory backup is implied

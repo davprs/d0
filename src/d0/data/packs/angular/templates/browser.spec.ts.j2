@@ -35,7 +35,93 @@ async function accessibility(page: Page) {
   expect(result.violations).toEqual([]);
 }
 
-test('first paint is themed before Angular and hydration reuses the emitted DOM', async ({ page }, testInfo) => {
+{% if "matomo" in modules %}test('Matomo: zero Matomo requests and cookies before consent, post-opt-in page views, and withdrawal cessation', async ({ page }) => {
+  const requests: string[] = [];
+  const isMatomoRequest = (value: string) => {
+    const path = new URL(value).pathname;
+    return path === '/matomo.js' || path === '/matomo.php' || path === '/d0-matomo-config.js';
+  };
+  const matomoCookies = async () =>
+    (await page.context().cookies()).filter((cookie) => /^(_pk_|mtm_)/.test(cookie.name));
+
+  // Observe every Matomo request before the initial document navigation.
+  page.on('request', (request) => {
+    if (isMatomoRequest(request.url())) requests.push(request.url());
+  });
+  await page.route('**/matomo.js', async (route) => {
+    await route.fulfill({
+      contentType: 'application/javascript',
+      body: `
+        (() => {
+          const queue = window._paq;
+          if (!queue) return;
+          let siteId = '1';
+          let pageUrl = '/';
+          const execute = (command) => {
+            const name = command[0];
+            if (name === 'setSiteId') siteId = String(command[1]);
+            if (name === 'setCustomUrl') pageUrl = String(command[1]);
+            if (name === 'trackPageView') {
+              document.cookie = '_pk_id.' + siteId + '.test=opt-in; Path=/; SameSite=Lax';
+              document.cookie = '_pk_ses.' + siteId + '.test=opt-in; Path=/; SameSite=Lax';
+              const image = new Image();
+              image.src = '/matomo.php?idsite=' + encodeURIComponent(siteId)
+                + '&rec=1&url=' + encodeURIComponent(pageUrl);
+            }
+            if (name === 'forgetConsentGiven') {
+              document.cookie = 'mtm_consent=; Max-Age=0; Path=/; SameSite=Lax';
+            }
+            if (name === 'deleteCookies') {
+              for (const cookie of document.cookie.split(';')) {
+                const cookieName = cookie.split('=')[0].trim();
+                if (/^(_pk_|mtm_)/.test(cookieName)) {
+                  document.cookie = cookieName + '=; Max-Age=0; Path=/; SameSite=Lax';
+                }
+              }
+            }
+          };
+          const pending = queue.splice(0, queue.length);
+          queue.push = (...commands) => {
+            commands.forEach(execute);
+            return 0;
+          };
+          pending.forEach(execute);
+        })();
+      `,
+    });
+  });
+  await page.route(/\/matomo\.php(?:\?.*)?$/, async (route) => {
+    await route.fulfill({ status: 204 });
+  });
+
+  await boot(page, '/deep/link?private=value#private-fragment');
+  await expect(page.locator('meta[name="d0-matomo-site-id"]')).toHaveAttribute('content', '1');
+  expect(requests).toEqual([]);
+  expect(await matomoCookies()).toEqual([]);
+
+  await page.getByRole('button', { name: 'Allow analytics', exact: true }).click();
+  await expect.poll(() => requests.filter((value) => new URL(value).pathname === '/matomo.php').length).toBe(1);
+  await expect.poll(async () => (await matomoCookies()).length).toBeGreaterThan(0);
+  const collection = requests.find((value) => new URL(value).pathname === '/matomo.php');
+  expect(collection).toBeDefined();
+  expect(new URL(collection || '').searchParams.get('idsite')).toBe('1');
+  const collectedUrl = new URL(collection || '').searchParams.get('url');
+  expect(collectedUrl).toBeTruthy();
+  const tracked = new URL(collectedUrl || '');
+  expect(tracked.pathname).toBe('/deep/link');
+  expect(tracked.search).toBe('');
+  expect(tracked.hash).toBe('');
+
+  await page.getByRole('button', { name: 'Withdraw analytics consent', exact: true }).click();
+  await expect.poll(async () => matomoCookies()).toEqual([]);
+  await expect(page.locator('#matomo-tracker')).toHaveCount(0);
+  const requestCountAtWithdrawal = requests.length;
+  await boot(page);
+  expect(requests.slice(requestCountAtWithdrawal)).toEqual([]);
+  expect(await matomoCookies()).toEqual([]);
+});
+
+{% endif %}test('first paint is themed before Angular and hydration reuses the emitted DOM', async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 {% if "theme" in modules %}  await page.emulateMedia({ colorScheme: 'light' });

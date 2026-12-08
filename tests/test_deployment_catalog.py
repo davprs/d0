@@ -6,7 +6,13 @@
 import pytest
 from pydantic import ValidationError
 
-from d0.deployment import Dependencies, DeploymentCatalog, InitializationJob, Service
+from d0.deployment import (
+    Dependencies,
+    DeploymentCatalog,
+    InitializationJob,
+    ReplicaConstraint,
+    Service,
+)
 
 
 def test_conflicting_module_contributions_are_not_silently_replaced(
@@ -77,6 +83,23 @@ def test_inactive_module_dependency_is_pruned_but_active_dependency_is_retained(
         "optional-initialization",
     )
     assert optional.jobs["optional-initialization"].module == "optional"
+
+
+def test_replica_constraints_are_module_owned_and_pruned(catalog: DeploymentCatalog) -> None:
+    constraint = ReplicaConstraint(
+        module="telemetry",
+        service="api",
+        replicas=1,
+        reason="Telemetry requires one API replica",
+    )
+    extended = catalog.model_copy(update={"replica_constraints": {"telemetry-api": constraint}})
+    assert extended.select(frozenset()).replica_constraints == {}
+    assert extended.select(frozenset({"telemetry"})).replica_constraints == {
+        "telemetry-api": constraint
+    }
+
+    with pytest.raises(ValidationError, match="replica constraint telemetry-api: unknown service"):
+        DeploymentCatalog(replica_constraints={"telemetry-api": constraint})
 
 
 def test_stateful_service_cannot_be_scalable() -> None:
