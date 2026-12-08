@@ -399,6 +399,77 @@ def test_prometheus_and_grafana_have_bounded_targets_retention_and_provisioning(
     assert "Prometheus requires exactly one API replica for coherent bounded metrics" in errors
 
 
+def test_compose_metric_activity_replays_counter_reset_and_rejects_stale_samples(
+    tmp_path: Path,
+) -> None:
+    root = generate(tmp_path, ["prometheus"]).destination
+    activity = (
+        (root / "scripts/observability-test.sh")
+        .read_text()
+        .split("# Inspect actual scraped series:", 1)[0]
+    )
+    # PromQL timestamp() filtering uses scrape time; JSON evaluation time remains 1002.
+    for sample_time, expected in ((1001, 0), (999, 1)):
+        replay = tmp_path / f"replay-{sample_time}"
+        replay.mkdir()
+        executable = replay / "activity.sh"
+        executable.write_text(
+            r"""
+docker() {
+  case "$*" in *promtool*) return 0 ;; esac
+  program=$(cat)
+  case "$program" in
+    *text_string_to_metric_families*)
+      printf '%s\n' '{"before":0.0,"after":7.0,"completed":1000.0}'
+      return 0
+      ;;
+  esac
+  for last do :; done
+  case "$last" in
+    'sum(d0_http_requests_total{route="/api/v1/health"})')
+      count=0
+      test ! -f "$D0_REPLAY_ROOT/count" || count=$(cat "$D0_REPLAY_ROOT/count")
+      printf '%s' "$((count + 1))" >"$D0_REPLAY_ROOT/count"
+      if [ "$count" -eq 0 ]; then
+        printf '%s\n' '{"result":[{"metric":{},"value":[999.0,"1"]}],"resultType":"vector"}'
+      else
+        printf '%s\n' '{"result":[{"metric":{},"value":[1001.0,"7"]}],"resultType":"vector"}'
+      fi
+      ;;
+    *'timestamp(d0_http_requests_total'*)
+      if [ "$D0_REPLAY_SAMPLE_TIME" -lt 1000 ]; then
+        printf '%s\n' '{"result":[],"resultType":"vector"}'
+      else
+        printf '%s\n' '{"result":[{"metric":{},"value":[1002.0,"7"]}],"resultType":"vector"}'
+      fi
+      ;;
+    -) ;;
+    *) return 2 ;;
+  esac
+}
+sleep() { :; }
+"""
+            + activity
+        )
+        completed = subprocess.run(  # noqa: S603 - fixed shell replaying a generated script
+            ["/bin/sh", str(executable)],
+            env={
+                "PATH": "/usr/local/bin:/usr/bin:/bin",
+                "D0_OBSERVABILITY_EVIDENCE": str(replay / "evidence"),
+                "D0_REPLAY_ROOT": str(replay),
+                "D0_REPLAY_SAMPLE_TIME": str(sample_time),
+            },
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert completed.returncode == expected, completed.stderr
+        if expected:
+            assert "known activity was not" in completed.stderr
+            assert "scraped yet" in completed.stderr
+
+
 def test_kubernetes_observability_python_heredocs_forward_stdin(tmp_path: Path) -> None:
     root = generate(tmp_path, ["prometheus"]).destination
     script = (root / "scripts/kubernetes-observability-test.sh").read_text()

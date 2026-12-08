@@ -28,25 +28,57 @@ print(json.dumps(payload["data"], separators=(",", ":"), sort_keys=True))
 PY
 }
 
-prometheus_query 'sum(d0_http_requests_total{route="/api/v1/health"})' >"$evidence/metric-before.json"
-kubectl -n "$namespace" exec -i "deploy/$release-api" -- python - <<'PY'
+# Prove activity against this API process, then require a fresh Prometheus sample.
+# Prometheus baselines can predate a workload rollout and reset the API counters.
+kubectl -n "$namespace" exec -i "deploy/$release-api" -- python - >"$evidence/api-metric-activity.json" <<'PY'
+import json
+from time import time
 from urllib.request import urlopen
+
+from prometheus_client.parser import text_string_to_metric_families
+
+
+def health_requests():
+    with urlopen("http://127.0.0.1:8000/metrics", timeout=5) as response:
+        text = response.read().decode()
+    return sum(
+        sample.value
+        for family in text_string_to_metric_families(text)
+        for sample in family.samples
+        if sample.name == "d0_http_requests_total"
+        and sample.labels.get("route") == "/api/v1/health"
+    )
+
+
+before = health_requests()
 for _ in range(7):
     with urlopen("http://127.0.0.1:8000/api/v1/health", timeout=5) as response:
         assert response.status == 200
+after = health_requests()
+completed = time()
+assert after >= before + 7, "API workers did not record the known activity"
+print(json.dumps({"before": before, "after": after, "completed": completed}, sort_keys=True))
 PY
-attempts=0
-until prometheus_query 'sum(d0_http_requests_total{route="/api/v1/health"})' >"$evidence/metric-after.json" \
-  && python3 - "$evidence/metric-before.json" "$evidence/metric-after.json" <<'PY'
+completed=$(python3 - "$evidence/api-metric-activity.json" <<'PY'
 import json
 from pathlib import Path
 import sys
 
-def value(path):
-    result = json.loads(Path(path).read_text())["result"]
-    return float(result[0]["value"][1]) if result else 0.0
+print(json.loads(Path(sys.argv[1]).read_text())["completed"])
+PY
+)
+health_metric='d0_http_requests_total{route="/api/v1/health"}'
+attempts=0
+until prometheus_query "sum($health_metric and on(instance,job,service,method,route,status_class) (timestamp($health_metric) >= $completed))" >"$evidence/metric-after.json" \
+  && python3 - "$evidence/api-metric-activity.json" "$evidence/metric-after.json" <<'PY'
+import json
+from pathlib import Path
+import sys
 
-assert value(sys.argv[2]) >= value(sys.argv[1]) + 7, "known activity was not scraped yet"
+activity = json.loads(Path(sys.argv[1]).read_text())
+samples = json.loads(Path(sys.argv[2]).read_text())["result"]
+value = sum(float(sample["value"][1]) for sample in samples)
+assert value >= activity["after"], "known activity was not freshly scraped yet"
 PY
 do
   attempts=$((attempts + 1))
