@@ -58,7 +58,7 @@ jobs:
         run: make acceptance-run LIVE=1 ACCEPTANCE_SOURCE_REVISION="${{ github.sha }}"
       - name: Retain canonical per-engine JSON, screenshots, and traces
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: canonical-acceptance-${{ github.sha }}
           path: artifacts/acceptance
@@ -91,7 +91,7 @@ jobs:
           ACCEPTANCE_SHARD_COUNT=16
       - name: Retain shard results, per-engine JSON, screenshots, and traces
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generator-acceptance-${{ matrix.shard }}-${{ github.sha }}
           path: artifacts/generator-acceptance
@@ -112,12 +112,12 @@ jobs:
       - name: Install locked development tools
         run: uv sync --frozen
       - name: Download canonical evidence
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: canonical-acceptance-${{ github.sha }}
           path: artifacts/acceptance
       - name: Download and merge all 16 generator shards
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: generator-acceptance-*
           path: artifacts/generator-acceptance
@@ -138,7 +138,7 @@ jobs:
             --output artifacts/generator-acceptance/summary.json --live
       - name: Retain complete successful summaries
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: acceptance-summaries-${{ github.sha }}
           path: |
